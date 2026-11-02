@@ -105,3 +105,17 @@ def test_week_error_stays_in_its_section(athlete):
     data = read_model.today_page(TODAY)
     assert data["week"] == {"error": "Couldn't read this data"}
     assert len(data["rings"]) == 4
+
+
+def test_goal_without_any_result_has_no_chart_data(athlete):
+    import yaml
+
+    path = athlete / "data" / "athlete" / "profile.yaml"
+    profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+    profile["personal_bests"] = {}
+    path.write_text(yaml.safe_dump(profile), encoding="utf-8")
+    goal = read_model.today_page(TODAY)["goal"]
+    assert goal["title"] == "10K in 50:00"
+    assert goal["now_seconds"] is None
+    assert goal["estimate"] == []
+    assert goal["needed"] is None

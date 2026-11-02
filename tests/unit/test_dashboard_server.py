@@ -88,3 +88,11 @@ def test_sync_overlap_returns_409(client, monkeypatch):
 
 def test_bad_month_is_client_error(client):
     assert client.get("/api/calendar?month=nope").status_code == 400
+
+
+def test_proxied_request_needs_allowed_login_even_with_local_host(client):
+    proxied = {"X-Forwarded-For": "100.64.0.9"}
+    assert client.get("/api/today", headers=proxied).status_code == 403
+    assert client.get("/", headers={"X-Forwarded-Host": TAILNET}).status_code == 403
+    allowed = {"X-Forwarded-For": "100.64.0.9", "Tailscale-User-Login": LOGIN}
+    assert client.get("/api/today", headers=allowed).status_code == 200

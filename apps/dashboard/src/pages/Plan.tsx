@@ -1,4 +1,4 @@
-import type { ReadError } from "../api";
+import { isError, type ReadError } from "../api";
 import { Section } from "../components/Section";
 import { dateRange, fullDate } from "../format";
 import { useApi } from "../useApi";
@@ -20,9 +20,10 @@ details{border-bottom:1px solid var(--line);padding:7px 0}summary{display:flex;j
 .gr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px 12px;margin:8px 0 6px 14px;font-size:14px}`;
 
 export function Plan() {
-  const { data, error } = useApi<PlanData>("/api/plan");
+  const { data, error } = useApi<PlanData | ReadError>("/api/plan");
   if (error) return <p className="notice">{error}</p>;
   if (!data) return <p className="notice">Loading</p>;
+  if (isError(data)) return <p className="notice">Couldn't read this data</p>;
   if (data.plan_missing) return <p className="notice">No plan found</p>;
   const max = Math.max(...data.weeks.map((w) => Math.max(w.planned_km, w.logged_km ?? 0)));
   return (

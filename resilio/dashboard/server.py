@@ -51,7 +51,9 @@ def create_app(
         if host not in allowed_hosts:
             return _error("forbidden", "Unknown host.", 403)
         login = request.headers.get("tailscale-user-login")
-        if (host == tailscale_host or login) and login not in logins:
+        # A forwarding header means a proxy such as Tailscale Serve, whatever Host claims.
+        proxied = "x-forwarded-for" in request.headers or "x-forwarded-host" in request.headers
+        if (host == tailscale_host or login or proxied) and login not in logins:
             return _error("forbidden", "This account can't open the dashboard.", 403)
         method, path = request.method, request.url.path
         if method not in SAFE_METHODS and not (method == "POST" and path == SYNC_PATH):

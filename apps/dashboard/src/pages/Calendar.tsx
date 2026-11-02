@@ -43,6 +43,7 @@ export function Calendar() {
   const day = allDays.find((d) => d.date === selected);
   const meta = selected ? Object.entries(data.week_meta).find(([start, w]) => start <= selected && selected <= w.end)?.[1] : undefined;
   const open = (date: string) => setSelected(date);
+  const weekIsEmpty = data.weeks.find((w) => w.days.some((d) => d.date === selected))?.days.every((d) => d.entries.length === 0);
 
   return (
     <>
@@ -76,7 +77,7 @@ export function Calendar() {
           {selected && <h2>{dayMonth(selected)}</h2>}
           <p className="lbl" style={{ marginBottom: 14 }}>{meta ? `Week ${meta.number} of ${meta.total} · ${meta.phase[0].toUpperCase()}${meta.phase.slice(1)}` : "Outside the plan"}</p>
           {day && day.entries.length === 0 && (
-            <div className="card"><p className="lbl">{meta && selected! > data.today ? `Sessions not set yet. Week target: ${meta.km} km.` : "Nothing planned or logged."}</p></div>
+            <div className="card"><p className="lbl">{meta && weekIsEmpty && selected! > data.today ? `Sessions not set yet. Week target: ${meta.km} km.` : "Nothing planned or logged."}</p></div>
           )}
           {!day && <div className="card"><p className="lbl">Select a day in this month.</p></div>}
           {day?.entries.map((entry, i) => (

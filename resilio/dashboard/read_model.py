@@ -82,7 +82,7 @@ def _goal(profile: dict, plan: Optional[dict], today: date) -> Optional[dict]:
         "needed": {
             "from": {"date": start.isoformat(), "seconds": at_start},
             "to": {"date": target_date.isoformat(), "seconds": target_seconds},
-        },
+        } if at_start is not None else None,
     }
 
 

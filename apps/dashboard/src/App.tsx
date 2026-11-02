@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Today } from "./pages/Today";
 import { Calendar } from "./pages/Calendar";
 import { Plan } from "./pages/Plan";
@@ -30,11 +31,13 @@ export function App() {
           ))}
         </nav>
       </header>
-      {page === "today" && <Today />}
-      {page === "calendar" && <Calendar />}
-      {page === "plan" && <Plan />}
-      {page === "progress" && <Progress />}
-      {page === "sources" && <Sources />}
+      <ErrorBoundary key={page}>
+        {page === "today" && <Today />}
+        {page === "calendar" && <Calendar />}
+        {page === "plan" && <Plan />}
+        {page === "progress" && <Progress />}
+        {page === "sources" && <Sources />}
+      </ErrorBoundary>
     </div>
   );
 }

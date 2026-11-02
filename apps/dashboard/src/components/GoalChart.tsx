@@ -3,14 +3,16 @@ import { clock } from "../format";
 interface Point { date: string; seconds: number }
 export interface Goal {
   title: string; target_seconds: number; target_date: string; days_left: number;
-  now_seconds: number | null; estimate: Point[]; needed: { from: Point; to: Point };
+  now_seconds: number | null; estimate: Point[]; needed: { from: Point; to: Point } | null;
 }
 
 const W = 680, H = 210, L = 44, R = 70, T = 12, B = 26;
 const ms = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).getTime();
 
 export function GoalChart({ goal, today }: { goal: Goal; today: string }) {
-  const all = [...goal.estimate, goal.needed.from, goal.needed.to];
+  const needed = goal.needed;
+  if (!needed || goal.estimate.length === 0) return <p className="lbl" style={{ marginTop: 12 }}>No race or test yet</p>;
+  const all = [...goal.estimate, needed.from, needed.to];
   const seconds = all.map((p) => p.seconds);
   const top = Math.floor(Math.min(...seconds) / 120) * 120;
   const bottom = Math.ceil(Math.max(...seconds) / 120) * 120 + 60;
@@ -44,8 +46,8 @@ export function GoalChart({ goal, today }: { goal: Goal; today: string }) {
       {months.map((m) => <text key={m.iso} x={x(m.iso)} y={H - 6} textAnchor="middle" fontSize="12" fill="var(--t2)">{m.label}</text>)}
       <line x1={x(today)} x2={x(today)} y1={T} y2={H - B} stroke="#bbb" />
       <text x={x(today)} y={T - 2} textAnchor="middle" fontSize="11" fill="var(--t2)">Today</text>
-      <line x1={x(goal.needed.from.date)} y1={y(goal.needed.from.seconds)} x2={x(goal.needed.to.date)} y2={y(goal.needed.to.seconds)} stroke="#999" strokeWidth="1.5" strokeDasharray="5 4" />
-      <text x={(x(today) + x(goal.target_date)) / 2 + 18} y={y((goal.needed.from.seconds + goal.needed.to.seconds) / 2) - 4} fontSize="12" fill="var(--t2)">Needed</text>
+      <line x1={x(needed.from.date)} y1={y(needed.from.seconds)} x2={x(needed.to.date)} y2={y(needed.to.seconds)} stroke="#999" strokeWidth="1.5" strokeDasharray="5 4" />
+      <text x={(x(today) + x(goal.target_date)) / 2 + 18} y={y((needed.from.seconds + needed.to.seconds) / 2) - 4} fontSize="12" fill="var(--t2)">Needed</text>
       {goal.estimate.slice(1).map((p, i) => (
         <line key={p.date} x1={x(goal.estimate[i].date)} y1={y(goal.estimate[i].seconds)} x2={x(p.date)} y2={y(goal.estimate[i].seconds)} stroke="#111" strokeWidth="2" />
       ))}
