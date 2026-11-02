@@ -186,6 +186,15 @@ def _duration(minutes: float) -> str:
     return f"{round(minutes * 60)} s" if minutes < 1 else f"{minutes:g} min"
 
 
+def _main_set(block: dict) -> str:
+    """Plans store intervals with repetitions or reps, and a duration or a distance."""
+    count = block.get("repetitions") or block.get("reps")
+    minutes = block.get("duration_minutes")
+    size = _duration(minutes) if minutes else block.get("distance")
+    text = " × ".join(str(part) for part in (count, size) if part)
+    return f"{text} at {block['pace']}" if block.get("pace") else text
+
+
 def _entry_detail(entry: dict) -> dict:
     rows: list[dict] = []
     exercises: list[dict] = []
@@ -200,10 +209,9 @@ def _entry_detail(entry: dict) -> dict:
         if planned.get("warmup_km"):
             rows.append({"label": "Warm-up", "value": f"{planned['warmup_km']:g} km"})
         for block in planned.get("intervals") or []:
-            rows.append({"label": "Main set",
-                         "value": f"{block['repetitions']} × {_duration(block['duration_minutes'])} at {block['pace']}"})
-            rows.append({"label": "Recovery",
-                         "value": _RECOVERY_NOTE.sub("", block.get("recovery") or "")})
+            rows.append({"label": "Main set", "value": _main_set(block)})
+            if block.get("recovery"):
+                rows.append({"label": "Recovery", "value": _RECOVERY_NOTE.sub("", block["recovery"])})
         if planned.get("cooldown_km"):
             rows.append({"label": "Cool-down", "value": f"{planned['cooldown_km']:g} km"})
     if planned and entry["kind"] == "lift":

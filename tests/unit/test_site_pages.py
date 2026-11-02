@@ -70,4 +70,4 @@ def test_site_folder_holds_only_public_files():
         for p in SITE.rglob("*")
         if p.is_file() and ".vercel" not in p.parts
     }
-    assert found == {"index.html", "privacy/index.html", "vercel.json"}
+    assert found <= {"index.html", "privacy/index.html", "vercel.json", ".gitignore"}

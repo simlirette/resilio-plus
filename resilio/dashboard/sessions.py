@@ -31,6 +31,8 @@ def _planned(plan: Optional[dict]) -> list[dict]:
     rows: list[dict] = []
     for week in (plan or {}).get("weeks") or []:
         for w in week.get("workouts") or []:
+            if w.get("workout_type") == "rest":
+                continue
             rows.append({"kind": "run", "date": str(w["date"]), "type": w["workout_type"], "plan": w})
         for s in week.get("strength_sessions") or []:
             rows.append({"kind": "lift", "date": str(s["date"]), "type": s["session_type"], "plan": s})

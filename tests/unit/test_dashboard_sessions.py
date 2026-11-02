@@ -78,3 +78,9 @@ def test_every_run_sport_counts_as_a_run():
     assert sessions.entries_by_day(plan, trail, TODAY)["2030-01-08"][0]["state"] == "done"
     extra = [{"date": "2030-01-09", "sport_type": "treadmill_run", "name": "Gym", "distance_km": 5.0}]
     assert sessions.entries_by_day(None, extra, TODAY)["2030-01-09"][0]["label"] == "Run 5.0 km"
+
+
+def test_rest_rows_are_not_sessions():
+    plan = {"weeks": [{"workouts": [{"date": "2030-01-08", "workout_type": "rest", "distance_km": 0}]}]}
+    assert sessions.entries_by_day(plan, [], TODAY) == {}
+    assert sessions.next_session(plan, date(2030, 1, 1)) is None

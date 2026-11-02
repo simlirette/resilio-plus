@@ -83,3 +83,9 @@ def test_calendar_detail_omits_missing_distance(athlete):
     labels = [r["label"] for r in days["2030-01-17"]["entries"][0]["detail"]["rows"]]
     assert "Planned" not in labels
     assert "Pace" in labels
+
+
+def test_main_set_accepts_every_interval_shape():
+    assert read_model._main_set({"distance": "1000m", "reps": 4}) == "4 × 1000m"
+    assert read_model._main_set({"duration_minutes": 4, "pace": "5:00"}) == "4 min at 5:00"
+    assert read_model._main_set({"repetitions": 3, "duration_minutes": 4, "pace": "5:00"}) == "3 × 4 min at 5:00"
