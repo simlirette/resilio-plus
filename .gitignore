@@ -281,3 +281,10 @@ context-snapshot.json
 session-log.md
 state.md
 state-*.md
+
+# Personal dashboard: private data and build output
+data/wellness/
+telegram_history/
+resilio/dashboard/static/
+apps/dashboard/dist/
+apps/site/.vercel/
