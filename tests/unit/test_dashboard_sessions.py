@@ -1,0 +1,54 @@
+from datetime import date
+
+from resilio.dashboard import sessions
+
+TODAY = date(2030, 1, 16)
+PLAN = {"weeks": [{
+    "workouts": [
+        {"date": "2030-01-08", "workout_type": "easy", "distance_km": 4.0},
+        {"date": "2030-01-09", "workout_type": "long_run", "distance_km": 6.0},
+        {"date": "2030-01-17", "workout_type": "intervals", "distance_km": 5.5},
+    ],
+    "strength_sessions": [{"date": "2030-01-17", "session_type": "legs", "time_of_day": "18:00"}],
+}]}
+ACTIVITIES = [
+    {"date": "2030-01-08", "sport_type": "run", "name": "Run", "distance_km": 4.2},
+    {"date": "2030-01-12", "sport_type": "strength", "name": "Resilio · Thu · Arms (optional)"},
+]
+
+
+def by_day():
+    return sessions.entries_by_day(PLAN, ACTIVITIES, TODAY)
+
+
+def test_states():
+    days = by_day()
+    assert days["2030-01-08"][0]["state"] == "done"
+    assert days["2030-01-09"][0]["state"] == "missed"
+    assert days["2030-01-12"][0]["state"] == "extra"
+    assert {e["state"] for e in days["2030-01-17"]} == {"planned"}
+
+
+def test_today_with_no_activity_stays_planned():
+    plan = {"weeks": [{"workouts": [{"date": "2030-01-16", "workout_type": "easy", "distance_km": 3.0}]}]}
+    assert sessions.entries_by_day(plan, [], TODAY)["2030-01-16"][0]["state"] == "planned"
+
+
+def test_labels():
+    days = by_day()
+    assert days["2030-01-08"][0]["label"] == "Easy 4.2 km"
+    assert days["2030-01-08"][0]["title"] == "Easy run"
+    assert days["2030-01-12"][0]["label"] == "Arms"
+    assert days["2030-01-17"][1]["label"] == "Legs"
+
+
+def test_verdict_joins_sessions_or_rests():
+    assert sessions.day_verdict(by_day()["2030-01-17"]) == "Intervals + Legs"
+    assert sessions.day_verdict([]) == "Rest"
+
+
+def test_next_session_skips_today():
+    assert sessions.next_session(PLAN, date(2030, 1, 9)) == {
+        "label": "Intervals + Legs", "date": "2030-01-17", "time": "18:00",
+    }
+    assert sessions.next_session(PLAN, date(2030, 2, 1)) is None
