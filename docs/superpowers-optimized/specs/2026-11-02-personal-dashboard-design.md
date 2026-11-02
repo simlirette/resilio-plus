@@ -65,7 +65,7 @@ All responses use the CLI's existing success and error envelope.
 
 | Route | Purpose |
 |---|---|
-| `GET /api/today` | Today's session, goal chart, four rings, current week |
+| `GET /api/today` | Today's session, steps, goal chart, four rings, current week |
 | `GET /api/calendar?month=YYYY-MM` | Month grid with session statuses and day details |
 | `GET /api/plan` | Phases, 11 weeks, paces, lifting program by muscle |
 | `GET /api/progress` | Rings, load, running, strength, hard sets |
@@ -131,7 +131,7 @@ The mockups are the reference for layout.
 
 ### Today
 
-1. **Top left:** date, today's planned session in large type or `Rest`, then `Next: session, day, time`. Several sessions on one day are joined with `+`.
+1. **Top left:** date, today's planned session in large type or `Rest`, then `Next: session, day, time`. Several sessions on one day are joined with `+`. Below that, a column chart of daily steps for the last 7 days, today included, from Garmin through Intervals.icu. A day with no value has no column, and today's value may be partial.
 2. **Top right:** `Goal`, goal title, `Now` estimate, goal date and days left. Below it, the progress chart.
 3. **Rings:** Fitness, Fatigue, Form, Last activity, with the raw value beside each.
 4. **Week:** seven columns, Monday to Sunday, with today on a light grey background.
