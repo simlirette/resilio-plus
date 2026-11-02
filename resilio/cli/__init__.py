@@ -59,7 +59,7 @@ def main(
 
 
 # Import and register commands
-from resilio.cli.commands import auth, metrics, plan, profile, vdot, guardrails, analysis, memory, activity, dates, performance, goal, approvals, weather, calendar, lift, wellness
+from resilio.cli.commands import auth, metrics, plan, profile, vdot, guardrails, analysis, memory, activity, dates, performance, goal, approvals, weather, calendar, lift, wellness, dashboard
 from resilio.cli.commands.init_cmd import init_command
 from resilio.cli.commands.status import status_command
 from resilio.cli.commands.sync import sync_command
@@ -92,3 +92,4 @@ app.add_typer(approvals.app, name="approvals", help="Manage approval state for p
 app.add_typer(calendar.app, name="calendar", help="Sync training plan to Google Calendar")
 app.add_typer(lift.app, name="lift", help="Lifting (Hevy): sync, analysis, prescription, push")
 app.add_typer(wellness.app, name="wellness", help="Wellness data from Intervals.icu")
+app.add_typer(dashboard.app, name="dashboard", help="Personal dashboard")
