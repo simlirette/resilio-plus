@@ -11,7 +11,6 @@ import uvicorn
 
 from resilio.cli.output import create_error_envelope, create_success_envelope, output_json
 from resilio.core.config import ConfigError, load_config
-from resilio.dashboard.server import create_app
 
 app = typer.Typer(help="Personal dashboard")
 STATIC_DIR = Path(__file__).resolve().parents[2] / "dashboard" / "static"
@@ -43,6 +42,9 @@ def serve_command(
     google_production: bool = typer.Option(False, "--google-production", help="The Google app has been published"),
 ) -> None:
     """Serve the dashboard on 127.0.0.1."""
+    # Imported here: server imports resilio.cli.output, which loads this module.
+    from resilio.dashboard.server import create_app
+
     if not (STATIC_DIR / "index.html").exists():
         _fail("The dashboard isn't built. Run: pnpm --filter @resilio/dashboard build")
     if tailscale_host and not tailscale_login:
