@@ -78,3 +78,30 @@ def test_section_survives_wrong_yaml_shape(athlete):
     target.parent.mkdir(parents=True)
     target.write_text("- not\n- a mapping\n", encoding="utf-8")
     assert read_model.today_page(TODAY)["steps"] == {"error": "Couldn't read this data"}
+
+
+def _blank_run_distance(root):
+    import yaml
+
+    path = root / "data" / "plans" / "current_plan.yaml"
+    plan = yaml.safe_load(path.read_text(encoding="utf-8"))
+    plan["weeks"][1]["workouts"][0]["distance_km"] = None
+    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+
+
+def test_run_without_distance_keeps_page_alive(athlete):
+    _blank_run_distance(athlete)
+    week = read_model.today_page(TODAY)["week"]
+    assert week["days"][3]["items"][0] == {"label": "Intervals", "detail": ""}
+
+
+def test_week_error_stays_in_its_section(athlete):
+    import yaml
+
+    path = athlete / "data" / "plans" / "current_plan.yaml"
+    plan = yaml.safe_load(path.read_text(encoding="utf-8"))
+    del plan["weeks"][1]["target_volume_km"]
+    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    data = read_model.today_page(TODAY)
+    assert data["week"] == {"error": "Couldn't read this data"}
+    assert len(data["rings"]) == 4

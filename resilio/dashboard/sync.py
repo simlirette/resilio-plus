@@ -42,6 +42,9 @@ def _strava() -> Optional[str]:
         return RATE_LIMITED
     if hasattr(report, "error_type"):
         return RATE_LIMITED if report.error_type == "rate_limit" else "Last sync failed"
+    phase = getattr(getattr(report, "phase", None), "value", None)
+    if phase == "failed" or getattr(report, "activities_failed", 0):
+        return "Last sync failed"
     return None
 
 

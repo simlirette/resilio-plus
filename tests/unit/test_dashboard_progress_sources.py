@@ -98,3 +98,30 @@ def test_sources_lists_malformed_files_and_calculations(athlete):
     names = [c["number"] for c in data["calculations"]]
     assert names[:3] == ["Fitness", "Fatigue", "Form"]
     assert "VO2max" in names
+
+
+def test_load_chart_skips_incomplete_rows(athlete, volume):
+    bad = athlete / "data" / "metrics" / "daily" / "2030-01-12.yaml"
+    bad.write_text("date: '2030-01-12'\nctl_atl: null\n", encoding="utf-8")
+    dates = [r["date"] for r in read_model.progress_page(TODAY)["load"]]
+    assert dates == ["2030-01-09", "2030-01-16"]
+
+
+def test_sources_survives_bad_sync_time(athlete):
+    path = athlete / "data" / "athlete" / "training_history.yaml"
+    path.write_text("last_strava_sync_at: not-a-date\n", encoding="utf-8")
+    rows = {c["source"]: c for c in read_model.sources_page(TODAY, False)["connections"]}
+    assert rows["Strava"]["last_sync"] is None
+    assert rows["Hevy"]["status"] == "Connected"
+
+
+def test_strength_follows_the_current_program(athlete, volume):
+    workout = athlete / "data" / "lifting" / "workouts" / "2030-01" / "w2.yaml"
+    workout.write_text(
+        "id: w2\ntitle: Test\nstart_time: '2030-01-09T17:00:00Z'\nexercises:\n"
+        "- {index: 0, title: Forearm Curl, exercise_template_id: A4, sets: [{index: 0, type: normal, weight_kg: 20.0, reps: 10}]}\n"
+        "- {index: 1, title: Dropped Lift, exercise_template_id: A9, sets: [{index: 0, type: normal, weight_kg: 50.0, reps: 5}]}\n",
+        encoding="utf-8",
+    )
+    names = [l["name"] for l in read_model.progress_page(TODAY)["strength"]]
+    assert names == ["Incline Bench Press (Dumbbell)", "Forearm Curl"]

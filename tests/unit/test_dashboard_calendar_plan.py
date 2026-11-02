@@ -70,3 +70,16 @@ def test_logged_km_includes_all_run_sports():
         {"date": "2030-01-09", "sport_type": "walk", "distance_km": 9.0},
     ]
     assert read_model._logged_run_km(acts) == {"2030-01-07": 6.5}
+
+
+def test_calendar_detail_omits_missing_distance(athlete):
+    import yaml
+
+    path = athlete / "data" / "plans" / "current_plan.yaml"
+    plan = yaml.safe_load(path.read_text(encoding="utf-8"))
+    plan["weeks"][1]["workouts"][0]["distance_km"] = None
+    path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    days = {d["date"]: d for w in read_model.calendar_page("2030-01", TODAY)["weeks"] for d in w["days"]}
+    labels = [r["label"] for r in days["2030-01-17"]["entries"][0]["detail"]["rows"]]
+    assert "Planned" not in labels
+    assert "Pace" in labels

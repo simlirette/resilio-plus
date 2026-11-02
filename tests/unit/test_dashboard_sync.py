@@ -101,3 +101,17 @@ def test_dashboard_package_has_no_hevy_write_path():
         modules = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
         assert not names & FORBIDDEN, f"{path.name}: {names & FORBIDDEN}"
         assert "resilio.core.lifting.push" not in modules, path.name
+
+
+def test_failed_strava_report_is_a_failure(athlete, ok_sources, monkeypatch):
+    from resilio.schemas.sync import SyncPhase, SyncReport
+
+    monkeypatch.setattr(sync, "sync_strava", lambda: SyncReport(phase=SyncPhase.FAILED))
+    assert sync.run_sync()["Strava"] == {"ok": False, "error": "Last sync failed"}
+
+
+def test_strava_activity_failures_are_a_failure(athlete, ok_sources, monkeypatch):
+    from resilio.schemas.sync import SyncReport
+
+    monkeypatch.setattr(sync, "sync_strava", lambda: SyncReport(activities_failed=2))
+    assert sync.run_sync()["Strava"]["ok"] is False

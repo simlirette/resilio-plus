@@ -122,7 +122,8 @@ def _day_item(entry: dict) -> dict:
     if not planned:
         return {"label": entry["title"], "detail": "Not in plan"}
     if entry["kind"] == "run":
-        return {"label": entry["title"], "detail": f"{planned.get('distance_km'):g} km"}
+        km = planned.get("distance_km")
+        return {"label": entry["title"], "detail": f"{km:g} km" if km else ""}
     return {"label": entry["title"], "detail": planned.get("time_of_day") or ""}
 
 
@@ -165,7 +166,7 @@ def today_page(today: date) -> dict:
         "steps": section(lambda: _steps(today)),
         "goal": section(lambda: _goal(loaders.load_profile(), plan_ok, today)),
         "rings": section(lambda: _today_rings(today)),
-        "week": _week(plan_ok, by_day, today),
+        "week": section(lambda: _week(plan_ok, by_day, today)),
         "updated_at": section(_updated_at),
     }
 
@@ -190,11 +191,12 @@ def _entry_detail(entry: dict) -> dict:
     exercises: list[dict] = []
     planned, activity = entry["plan"], entry["activity"]
     if planned and entry["kind"] == "run":
-        rows += [
-            {"label": "Planned", "value": f"{planned.get('distance_km'):g} km"},
-            {"label": "Pace", "value": f"{planned.get('pace_range')}/km"},
-            {"label": "Effort", "value": f"RPE {planned.get('target_rpe')}"},
-        ]
+        if planned.get("distance_km"):
+            rows.append({"label": "Planned", "value": f"{planned['distance_km']:g} km"})
+        if planned.get("pace_range"):
+            rows.append({"label": "Pace", "value": f"{planned['pace_range']}/km"})
+        if planned.get("target_rpe") is not None:
+            rows.append({"label": "Effort", "value": f"RPE {planned['target_rpe']}"})
         if planned.get("warmup_km"):
             rows.append({"label": "Warm-up", "value": f"{planned['warmup_km']:g} km"})
         for block in planned.get("intervals") or []:
@@ -391,7 +393,11 @@ def _progress_rings(today: date) -> list[dict]:
 
 def _load_series(today: date) -> list[dict]:
     rows = loaders.load_daily_metrics(since=today - timedelta(days=84))
-    return [{"date": str(r["date"]), "fitness": r["ctl_atl"]["ctl"], "fatigue": r["ctl_atl"]["atl"]} for r in rows]
+    return [
+        {"date": str(r["date"]), "fitness": r["ctl_atl"]["ctl"], "fatigue": r["ctl_atl"]["atl"]}
+        for r in rows
+        if (r.get("ctl_atl") or {}).get("ctl") is not None and r["ctl_atl"].get("atl") is not None
+    ]
 
 
 def _running(today: date) -> list[dict]:
@@ -401,22 +407,37 @@ def _running(today: date) -> list[dict]:
     return [{"start": w.isoformat(), "km": logged.get(w.isoformat(), 0.0)} for w in weeks]
 
 
+def _program_lifts() -> set[str]:
+    return {
+        exercise.get("title")
+        for session in loaders.load_program().get("sessions") or []
+        for exercise in session.get("exercises") or []
+        if exercise.get("kind") != "mobility" and exercise.get("title") not in ("Warm Up", "Stretching")
+    }
+
+
 def _strength() -> list[dict]:
+    program = _program_lifts()
     per_lift: dict[str, dict[date, float]] = {}
     for workout in LiftingStore().load_workouts():
         for exercise in workout.exercises:
-            if exercise.title not in STRENGTH_LIFTS:
+            if exercise.title not in program:
                 continue
             best = [e1rm(s.weight_kg, s.reps) for s in exercise.sets if s.type == "normal"]
             best = [b for b in best if b]
             if best:
                 sessions_for = per_lift.setdefault(exercise.title, {})
                 sessions_for[workout.local_date] = max(sessions_for.get(workout.local_date, 0), max(best))
+    # Preferred lifts first, then the program's most logged, so a swap never empties the table.
+    last = len(STRENGTH_LIFTS)
+    ranked = sorted(
+        per_lift,
+        key=lambda n: (STRENGTH_LIFTS.index(n) if n in STRENGTH_LIFTS else last, -len(per_lift[n]), n),
+    )[:6]
     out = []
-    for name in STRENGTH_LIFTS:
-        if name in per_lift:
-            values = [v for _, v in sorted(per_lift[name].items())]
-            out.append({"name": name, "values": values, "best": round(max(values)), "latest": round(values[-1])})
+    for name in ranked:
+        values = [v for _, v in sorted(per_lift[name].items())]
+        out.append({"name": name, "values": values, "best": round(max(values)), "latest": round(values[-1])})
     return out
 
 
@@ -501,7 +522,10 @@ def _wellness_note(today: date) -> str:
 def _short_time(value: Any) -> Optional[str]:
     if not value:
         return None
-    moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    try:
+        moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
     if moment.tzinfo is None:
         # Sync state files store naive UTC.
         moment = moment.replace(tzinfo=timezone.utc)
@@ -529,7 +553,7 @@ def sources_page(today: date, google_production: bool) -> dict:
         {"source": "Strava", "provides": "Runs and activities", "provides_note": "",
          "status": _status("Strava", "Connected" if history.get("last_strava_sync_at") else "Not connected", results),
          "note": "", "last_sync": _short_time(history.get("last_strava_sync_at")), "last_sync_note": "",
-         "latest": scores.short_date(_d(acts[-1]["date"])) if acts else None, "records": len(acts)},
+         "latest": _safe(lambda: scores.short_date(_d(acts[-1]["date"])), None) if acts else None, "records": len(acts)},
         {"source": "Hevy", "provides": "Lifting sessions and program", "provides_note": "",
          "status": _status("Hevy", "Connected" if hevy.get("last_sync_at") else "Not connected", results),
          "note": "Read only", "last_sync": _short_time(hevy.get("last_sync_at")), "last_sync_note": "",

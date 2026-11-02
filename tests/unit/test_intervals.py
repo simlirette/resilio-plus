@@ -100,3 +100,11 @@ def test_cli_outputs_envelope_without_secret(root, monkeypatch):
     assert result.exit_code == 0
     assert '"ok": true' in result.stdout
     assert SECRET not in result.stdout
+
+
+def test_unexpected_payload_does_not_mark_synced(root, monkeypatch):
+    monkeypatch.setattr(intervals.requests, "get", fake_get({"status": "busy"}))
+    with pytest.raises(intervals.IntervalsError) as err:
+        intervals.sync_wellness(today=date(2030, 1, 16))
+    assert err.value.error_type == "network"
+    assert not (root / "data/wellness/sync_state.yaml").exists()

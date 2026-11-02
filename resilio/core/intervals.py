@@ -60,7 +60,9 @@ def _fetch(oldest: date, newest: date) -> list[dict]:
     if response.status_code != 200:
         raise IntervalsError("network", f"Intervals.icu returned {response.status_code}.")
     rows = response.json()
-    return rows if isinstance(rows, list) else []
+    if not isinstance(rows, list):
+        raise IntervalsError("network", "Intervals.icu returned an unexpected response.")
+    return rows
 
 
 def _dump(path: Path, data: dict) -> None:
