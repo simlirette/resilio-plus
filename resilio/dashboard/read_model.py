@@ -362,3 +362,195 @@ def plan_page(today: date) -> dict:
         "paces": section(lambda: _paces(plan, loaders.load_profile())),
         "program": section(_program),
     }
+
+
+STRENGTH_LIFTS = [
+    "Incline Bench Press (Dumbbell)", "Lat Pulldown (Cable)", "Shoulder Press (Dumbbell)",
+    "Low Cable Fly Crossovers", "Overhead Triceps Extension (Cable)", "Seated Lateral Raise (Dumbbell)",
+]
+SET_ORDER = ["chest", "back", "shoulders", "biceps", "triceps", "core", "quads", "hamstrings", "glutes", "calves"]
+
+
+def _progress_rings(today: date) -> list[dict]:
+    rows = loaders.load_daily_metrics()
+    latest = rows[-1] if rows else {}
+    readiness = (latest.get("readiness") or {})
+    coverage = readiness.get("data_coverage")
+    ratio = (latest.get("acwr") or {}).get("acwr")
+    return [
+        scores.ring("Readiness", "Objective data only" if coverage == "objective_only" else "",
+                    readiness.get("score")),
+        scores.ring("Load ratio", f"{ratio:.2f}" if ratio is not None else "—",
+                    scores.load_ratio_score(ratio) if ratio is not None else None),
+        scores.sleep_ring(loaders.load_wellness_series("sleepScore"), today),
+        scores.hrv_ring(loaders.load_wellness_series("hrv"), today),
+        scores.resting_hr_ring(loaders.load_wellness_series("restingHR"), today),
+        scores.vo2max_ring(loaders.load_wellness_series("vo2max"), today),
+    ]
+
+
+def _load_series(today: date) -> list[dict]:
+    rows = loaders.load_daily_metrics(since=today - timedelta(days=84))
+    return [{"date": str(r["date"]), "fitness": r["ctl_atl"]["ctl"], "fatigue": r["ctl_atl"]["atl"]} for r in rows]
+
+
+def _running(today: date) -> list[dict]:
+    logged = _logged_run_km(loaders.load_activities())
+    monday = today - timedelta(days=today.weekday())
+    weeks = [monday - timedelta(weeks=12 - i) for i in range(13)]
+    return [{"start": w.isoformat(), "km": logged.get(w.isoformat(), 0.0)} for w in weeks]
+
+
+def _strength() -> list[dict]:
+    per_lift: dict[str, dict[date, float]] = {}
+    for workout in LiftingStore().load_workouts():
+        for exercise in workout.exercises:
+            if exercise.title not in STRENGTH_LIFTS:
+                continue
+            best = [e1rm(s.weight_kg, s.reps) for s in exercise.sets if s.type == "normal"]
+            best = [b for b in best if b]
+            if best:
+                sessions_for = per_lift.setdefault(exercise.title, {})
+                sessions_for[workout.local_date] = max(sessions_for.get(workout.local_date, 0), max(best))
+    out = []
+    for name in STRENGTH_LIFTS:
+        if name in per_lift:
+            values = [v for _, v in sorted(per_lift[name].items())]
+            out.append({"name": name, "values": values, "best": round(max(values)), "latest": round(values[-1])})
+    return out
+
+
+def _hard_sets() -> Optional[dict]:
+    workouts = LiftingStore().load_workouts()
+    if not workouts:
+        return None
+    day = workouts[-1].local_date
+    monday = day - timedelta(days=day.weekday())
+    report = get_lift_volume(week_start=monday.isoformat())
+    if is_lift_error(report):
+        return dict(READ_ERROR)
+    groups = {g.group: g for g in report.groups}
+    return {
+        "week_start": monday.isoformat(),
+        "week_end": (monday + timedelta(days=6)).isoformat(),
+        "groups": [{"group": name.capitalize(), "sets": round(groups[name].hard_sets),
+                    "mev": groups[name].mev, "mav": groups[name].mav}
+                   for name in SET_ORDER if name in groups],
+    }
+
+
+def progress_page(today: date) -> dict:
+    return {
+        "rings": section(lambda: _progress_rings(today)),
+        "load": section(lambda: _load_series(today)),
+        "running": section(lambda: _running(today)),
+        "strength": section(_strength),
+        "hard_sets": section(_hard_sets),
+    }
+
+
+CALCULATIONS = [
+    ("Fitness", "42-day weighted average of daily load", "Change over 7 days", "metrics/daily/DATE.yaml"),
+    ("Fatigue", "7-day weighted average of daily load", "Fatigue ÷ fitness", "metrics/daily/DATE.yaml"),
+    ("Form", "Fitness − fatigue", "Distance from +5", "metrics/daily/DATE.yaml"),
+    ("Last activity", "Latest Strava or Hevy session", "Days since", "activities/"),
+    ("Readiness", "Form and load trend, from the coach", "The value itself", "metrics/daily/DATE.yaml"),
+    ("Load ratio", "7-day load ÷ 28-day load", "Distance from 1.05", "metrics/daily/DATE.yaml"),
+    ("10K estimate", "VDOT table, from the latest race or test", None, "athlete/profile.yaml"),
+    ("Needed line", "Straight line from the plan start to the goal", None, "plans/current_plan.yaml"),
+    ("Estimated 1RM", "Epley: weight × (1 + reps ÷ 30), best set per session", None, "lifting/workouts/"),
+    ("Hard sets", "Logged working sets by muscle, against MEV and MAV", None, "lifting/workouts/"),
+    ("Sleep", "Intervals.icu wellness", "Sleep score", "wellness/"),
+    ("HRV", "Intervals.icu wellness", "Against 28-day average", "wellness/"),
+    ("Resting HR", "Intervals.icu wellness", "Against 28-day average", "wellness/"),
+    ("VO2max", "Intervals.icu wellness, Garmin estimate", "Against 12-month best", "wellness/"),
+    ("Steps", "Intervals.icu wellness, from Garmin", None, "wellness/"),
+]
+
+
+def _sync_results() -> dict:
+    path = loaders.data_dir() / "state" / "dashboard_sync.json"
+    if not path.exists():
+        return {}
+    try:
+        return (json.loads(path.read_text(encoding="utf-8")) or {}).get("results") or {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _status(source: str, default: str, results: dict) -> str:
+    result = results.get(source) or {}
+    if result and not result.get("ok", True):
+        return result.get("error") or "Last sync failed"
+    return default
+
+
+def _wellness_note(today: date) -> str:
+    sleep = loaders.load_wellness_series("sleepScore")
+    hrv = loaders.load_wellness_series("hrv")
+    stale = [s for s in (sleep, hrv) if s and (today - s[-1][0]).days > 3]
+    if stale and len(stale) == 2 and sleep[-1][0] == hrv[-1][0]:
+        return f"Sleep and HRV stopped on {scores.short_date(sleep[-1][0])}"
+    if sleep and (today - sleep[-1][0]).days > 3:
+        return f"Sleep stopped on {scores.short_date(sleep[-1][0])}"
+    if hrv and (today - hrv[-1][0]).days > 3:
+        return f"HRV stopped on {scores.short_date(hrv[-1][0])}"
+    return "From Garmin and Polar Loop"
+
+
+def _short_time(value: Any) -> Optional[str]:
+    if not value:
+        return None
+    moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        # Sync state files store naive UTC.
+        moment = moment.replace(tzinfo=timezone.utc)
+    moment = moment.astimezone()
+    return f"{scores.short_date(moment.date())}, {moment:%H:%M}"
+
+
+def sources_page(today: date, google_production: bool) -> dict:
+    results = _sync_results()
+    activities = section(loaders.load_activities)
+    acts = activities if isinstance(activities, list) else []
+    workouts = _safe(lambda: LiftingStore().load_workouts(), [])
+    hevy = section(loaders.load_hevy_state)
+    history = section(loaders.load_training_history)
+    wellness_state = section(loaders.load_wellness_state)
+    has_key = bool(os.environ.get("INTERVALS_ICU_API_KEY") and os.environ.get("INTERVALS_ICU_ATHLETE_ID"))
+    latest_lift = max((w.local_date for w in workouts), default=None)
+    wellness_days = _safe(lambda: sorted(
+        d for field in ("restingHR", "hrv", "sleepScore", "vo2max")
+        for d, _ in loaders.load_wellness_series(field)
+    ), [])
+    token = loaders.data_dir() / "google_calendar" / "token.json"
+    token_time = datetime.fromtimestamp(token.stat().st_mtime).astimezone() if token.exists() else None
+    connections = [
+        {"source": "Strava", "provides": "Runs and activities", "provides_note": "",
+         "status": _status("Strava", "Connected" if history.get("last_strava_sync_at") else "Not connected", results),
+         "note": "", "last_sync": _short_time(history.get("last_strava_sync_at")), "last_sync_note": "",
+         "latest": scores.short_date(_d(acts[-1]["date"])) if acts else None, "records": len(acts)},
+        {"source": "Hevy", "provides": "Lifting sessions and program", "provides_note": "",
+         "status": _status("Hevy", "Connected" if hevy.get("last_sync_at") else "Not connected", results),
+         "note": "Read only", "last_sync": _short_time(hevy.get("last_sync_at")), "last_sync_note": "",
+         "latest": scores.short_date(latest_lift) if latest_lift else None, "records": len(workouts)},
+        {"source": "Intervals.icu", "provides": "Resting HR, VO2max, sleep, HRV, steps",
+         "provides_note": _safe(lambda: _wellness_note(today), ""),
+         "status": _status("Intervals.icu", "Connected" if has_key else "Not connected", results),
+         "note": "Read only" if has_key else "API key missing",
+         "last_sync": _short_time(wellness_state.get("last_sync_at")), "last_sync_note": "",
+         "latest": scores.short_date(wellness_days[-1]) if wellness_days else None,
+         "records": len(set(wellness_days)) or None},
+        {"source": "Google Calendar", "provides": "Receives plan sessions", "provides_note": "",
+         "status": "Connected" if token_time else "Not connected",
+         "note": "" if google_production else "App in Testing mode",
+         "last_sync": _short_time(token_time), "last_sync_note": "Token refresh" if token_time else "",
+         "latest": None, "records": None},
+    ]
+    return {
+        "connections": connections,
+        "malformed": loaders.scan_malformed(),
+        "calculations": [
+            {"number": n, "calculation": c, "score": s, "stored_in": p} for n, c, s, p in CALCULATIONS
+        ],
+    }
