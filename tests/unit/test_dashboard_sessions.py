@@ -42,6 +42,24 @@ def test_labels():
     assert days["2030-01-17"][1]["label"] == "Legs"
 
 
+def test_run_labels_without_distance():
+    plan = {"weeks": [{"workouts": [
+        {"date": "2030-01-08", "workout_type": "easy", "distance_km": None},
+        {"date": "2030-01-09", "workout_type": "easy", "distance_km": 3.0},
+    ]}]}
+    treadmill = [{"date": "2030-01-09", "sport_type": "run", "name": "Treadmill", "distance_km": None}]
+    days = sessions.entries_by_day(plan, treadmill, TODAY)
+    assert days["2030-01-08"][0]["label"] == "Easy"
+    assert days["2030-01-09"][0]["label"] == "Easy 3 km (planned)"
+
+
+def test_unnamed_activity_falls_back_to_sport():
+    walk = [{"date": "2030-01-09", "sport_type": "walk", "name": None}]
+    entry = sessions.entries_by_day(None, walk, TODAY)["2030-01-09"][0]
+    assert entry["label"] == "Walk"
+    assert entry["title"] == "Walk"
+
+
 def test_verdict_joins_sessions_or_rests():
     assert sessions.day_verdict(by_day()["2030-01-17"]) == "Intervals + Legs"
     assert sessions.day_verdict([]) == "Rest"

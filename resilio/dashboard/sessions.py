@@ -40,17 +40,25 @@ def _entry(state: str, planned: Optional[dict], activity: Optional[dict]) -> dic
     if planned:
         kind = planned["type"]
         if planned["kind"] == "run":
-            km = activity.get("distance_km") if activity else planned["plan"].get("distance_km")
-            shown = f"{float(km):.1f}" if activity and km else f"{km:g}" if km else ""
-            label = f"{_kind_label(kind)} {shown} km".strip()
+            logged = activity.get("distance_km") if activity else None
+            target = planned["plan"].get("distance_km")
+            if logged:
+                label = f"{_kind_label(kind)} {float(logged):.1f} km"
+            elif target and activity:
+                label = f"{_kind_label(kind)} {target:g} km (planned)"
+            elif target:
+                label = f"{_kind_label(kind)} {target:g} km"
+            else:
+                label = _kind_label(kind)
             title = _kind_title(kind)
         else:
             label = title = kind.capitalize()
     else:
         is_run = activity["sport_type"] == "run"
         km = activity.get("distance_km")
-        label = f"Run {float(km):.1f} km" if is_run and km else clean_name(activity.get("name"))
-        title = "Run" if is_run else clean_name(activity.get("name"))
+        name = clean_name(activity.get("name")) or str(activity["sport_type"]).capitalize()
+        label = f"Run {float(km):.1f} km" if is_run and km else name
+        title = "Run" if is_run else name
     return {"state": state, "label": label, "title": title,
             "plan": planned["plan"] if planned else None,
             "kind": planned["kind"] if planned else None,
