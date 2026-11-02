@@ -308,3 +308,29 @@ Rejected:
 Open:
 - First real session: answer the 3 questions; check Hevy rep_range rendering on first push.
 - Profile VDOT 36 vs approved 35; hamstring memory tagged resolved — fix in session.
+
+## 2026-11-02 12:45 [saved]
+Goal: Design a private training dashboard and public Google OAuth pages.
+Decisions:
+- Dashboard runs locally through FastAPI over `data/`; health data stays off third-party hosting.
+- Skip `backend/` and Postgres because neither reads the coach's `data/` files.
+- Public pages deploy alone from `apps/site` to keep the public repo and data separate.
+- Plain white system-font style in English; athlete rejected styled engineering and dark looks as forced.
+- Rings show 0-100 scores; stale or thin wellness data shows no score.
+Rejected:
+- Coaching sentences on the dashboard; conversation stays in Claude Code.
+- Hosting health data in the cloud for PC-off access.
+- Using `resilio auth status` for Strava health; it misreports expiry.
+Open:
+- Athlete must supply consent-screen app name and contact address.
+- Test whether Google accepts a `*.vercel.app` domain.
+
+## 2026-11-02 13:05 [saved]
+Goal: Plan dashboard implementation on an isolated branch.
+Decisions:
+- Work in `.worktrees/personal-dashboard`; the main checkout is shared with other sessions.
+- Build wellness sync before the UI so Progress and Sources verify on real data.
+Rejected:
+- Running real-data checks without `python -P`; the main checkout shadows worktree code.
+Open:
+- Execution awaits the go-ahead; plan is uncommitted on the branch.
