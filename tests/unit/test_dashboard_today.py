@@ -71,3 +71,10 @@ def test_steps_cover_last_seven_days_with_gaps(athlete):
 def test_steps_are_empty_days_without_wellness(athlete):
     steps = read_model.today_page(TODAY)["steps"]
     assert [s["steps"] for s in steps] == [None] * 7
+
+
+def test_section_survives_wrong_yaml_shape(athlete):
+    target = athlete / "data" / "wellness" / "2030-01.yaml"
+    target.parent.mkdir(parents=True)
+    target.write_text("- not\n- a mapping\n", encoding="utf-8")
+    assert read_model.today_page(TODAY)["steps"] == {"error": "Couldn't read this data"}

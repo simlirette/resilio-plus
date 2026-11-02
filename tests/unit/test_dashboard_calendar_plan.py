@@ -61,3 +61,12 @@ def test_program_grouped_by_muscle_without_optional(athlete):
         {"group": "Forearms", "exercises": ["Forearm Curl"]},
     ]
     assert legs["groups"] == [{"group": "Quads", "exercises": ["Goblet Squat"]}]
+
+
+def test_logged_km_includes_all_run_sports():
+    acts = [
+        {"date": "2030-01-08", "sport_type": "run", "distance_km": 4.0},
+        {"date": "2030-01-09", "sport_type": "track_run", "distance_km": 2.5},
+        {"date": "2030-01-09", "sport_type": "walk", "distance_km": 9.0},
+    ]
+    assert read_model._logged_run_km(acts) == {"2030-01-07": 6.5}

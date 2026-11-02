@@ -70,3 +70,11 @@ def test_next_session_skips_today():
         "label": "Intervals + Legs", "date": "2030-01-17", "time": "18:00",
     }
     assert sessions.next_session(PLAN, date(2030, 2, 1)) is None
+
+
+def test_every_run_sport_counts_as_a_run():
+    plan = {"weeks": [{"workouts": [{"date": "2030-01-08", "workout_type": "easy", "distance_km": 3.0}]}]}
+    trail = [{"date": "2030-01-08", "sport_type": "trail_run", "name": "Hills", "distance_km": 3.4}]
+    assert sessions.entries_by_day(plan, trail, TODAY)["2030-01-08"][0]["state"] == "done"
+    extra = [{"date": "2030-01-09", "sport_type": "treadmill_run", "name": "Gym", "distance_km": 5.0}]
+    assert sessions.entries_by_day(None, extra, TODAY)["2030-01-09"][0]["label"] == "Run 5.0 km"

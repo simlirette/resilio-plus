@@ -23,7 +23,7 @@ from resilio.schemas.vdot import RaceDistance
 
 READ_ERROR = {"error": "Couldn't read this data"}
 # ValueError covers pydantic validation errors from the Hevy store.
-BAD_DATA = (loaders.DataFileError, yaml.YAMLError, ValueError, KeyError, TypeError)
+BAD_DATA = (loaders.DataFileError, yaml.YAMLError, ValueError, KeyError, TypeError, AttributeError)
 
 
 def section(build: Callable[[], Any]) -> Any:
@@ -268,7 +268,7 @@ def calendar_page(month: str, today: date) -> dict:
 def _logged_run_km(acts: list[dict]) -> dict[str, float]:
     totals: dict[str, float] = {}
     for activity in acts:
-        if activity.get("sport_type") == "run":
+        if activity.get("sport_type") in sessions.RUN_SPORTS:
             day = _d(activity["date"])
             monday = (day - timedelta(days=day.weekday())).isoformat()
             totals[monday] = round(totals.get(monday, 0.0) + (activity.get("distance_km") or 0.0), 1)

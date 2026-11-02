@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Optional
 
+RUN_SPORTS = {"run", "trail_run", "treadmill_run", "track_run"}
 SHORT = {"easy": "Easy", "long_run": "Long", "intervals": "Intervals", "strides": "Strides"}
 TITLE = {"easy": "Easy run", "long_run": "Long run"}
 _PREFIX = re.compile(r"^Resilio\s*.\s*")
@@ -54,7 +55,7 @@ def _entry(state: str, planned: Optional[dict], activity: Optional[dict]) -> dic
         else:
             label = title = kind.capitalize()
     else:
-        is_run = activity["sport_type"] == "run"
+        is_run = activity["sport_type"] in RUN_SPORTS
         km = activity.get("distance_km")
         name = clean_name(activity.get("name")) or str(activity["sport_type"]).capitalize()
         label = f"Run {float(km):.1f} km" if is_run and km else name
@@ -78,8 +79,8 @@ def entries_by_day(plan: Optional[dict], activities: list[dict], today: date) ->
         remaining = list(acts_by_day[day])
         entries = []
         for row in planned_by_day[day]:
-            sport = "run" if row["kind"] == "run" else "strength"
-            match = next((a for a in remaining if a["sport_type"] == sport), None)
+            sports = RUN_SPORTS if row["kind"] == "run" else {"strength"}
+            match = next((a for a in remaining if a["sport_type"] in sports), None)
             if match:
                 remaining.remove(match)
                 entries.append(_entry("done", row, match))
