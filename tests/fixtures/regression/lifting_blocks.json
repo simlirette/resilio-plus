@@ -1,0 +1,5 @@
+{"blocks": [
+  {"start_week": 1, "end_week": 3, "focus": "hypertrophy", "sessions_per_week": 2, "weekly_sets": {"quads": 8, "back": 10}},
+  {"start_week": 4, "end_week": 4, "focus": "deload", "sessions_per_week": 2},
+  {"start_week": 5, "end_week": 8, "focus": "maintenance", "sessions_per_week": 2}
+]}

@@ -1,0 +1,16 @@
+{
+  "template_version": "macro_template_v1",
+  "total_weeks": 8,
+  "weekly_volumes_km": [24.0, 26.0, 28.0, 22.0, 29.0, 31.0, 26.0, 18.0],
+  "target_systemic_load_au": [150.0, 160.0, 170.0, 130.0, 175.0, 185.0, 150.0, 110.0],
+  "workout_structure_hints": [
+    {"quality": {"max_sessions": 1, "types": ["strides_only"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.85}},
+    {"quality": {"max_sessions": 1, "types": ["tempo"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.85}},
+    {"quality": {"max_sessions": 1, "types": ["tempo"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.85}},
+    {"quality": {"max_sessions": 0, "types": ["strides_only"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.90}},
+    {"quality": {"max_sessions": 2, "types": ["tempo", "intervals"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.80}},
+    {"quality": {"max_sessions": 2, "types": ["tempo", "intervals"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.80}},
+    {"quality": {"max_sessions": 1, "types": ["intervals"]}, "long_run": {"emphasis": "steady", "pct_range": [25, 35]}, "intensity_balance": {"low_intensity_pct": 0.85}},
+    {"quality": {"max_sessions": 1, "types": ["strides_only"]}, "long_run": {"emphasis": "steady", "pct_range": [20, 30]}, "intensity_balance": {"low_intensity_pct": 0.90}}
+  ]
+}
