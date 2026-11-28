@@ -335,3 +335,18 @@ def test_load_suggestion_report_has_display_with_pounds():
 
     report = apply_load_suggestions(week, suggest)
     assert report[0]["display"] == "120 lb (54.4 kg)"
+
+
+# ------------------------------------------------------------------ HYROX station sets (spec D2)
+
+
+def test_hyrox_extra_sets_join_planned_volume_and_mrv():
+    from resilio.core.lifting.prescription import mrv_warnings
+
+    base = validate_lifting_week([], [], CAT, PROFILE, week_start=MON, week_number=1)
+    with_extra = validate_lifting_week([], [], CAT, PROFILE, week_start=MON, week_number=1,
+                                       extra_sets={"quads": 30.0, "grip": 2.0})
+    assert base.planned_volume.get("quads", 0) == 0
+    assert with_extra.planned_volume["quads"] == 30.0 and with_extra.planned_volume["grip"] == 2.0
+    assert any(w.startswith("quads:") for w in with_extra.warnings)
+    assert mrv_warnings({"quads": 1.0}, "high") == []

@@ -124,6 +124,7 @@ def weekly_volume(
     catalog: dict[str, CatalogEntry],
     week_start: date,
     hybrid: bool = True,
+    extra_sets: Optional[dict[str, float]] = None,
 ) -> VolumeReport:
     """Hard (non-warm-up) sets per landmark group for the Monday-Sunday week.
 
@@ -153,6 +154,10 @@ def weekly_volume(
             for g in entry.secondary_groups:
                 if g in totals:
                     totals[g] += n * SECONDARY_WEIGHT
+    # HYROX station sets (spec D2), already deduplicated against Hevy by the caller.
+    for g, n in (extra_sets or {}).items():
+        if g in totals:
+            totals[g] += n
     groups = []
     for g, lm in landmarks.items():
         mrv = lm["MRV"] * (1 - lm.get("hybrid_reduction", 0.0)) if hybrid else lm["MRV"]
