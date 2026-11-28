@@ -1,0 +1,36 @@
+{
+  "source": "HYROX Singles Rulebook 2026/27 (R1), verified in research/by-claude/hyrox/01_hyrox_coaching_reference.md §3",
+  "tier": "rulebook",
+  "caveat": "Singles only. Sled loads include the sled. Re-check every June when the new rulebook is published.",
+  "review_by": "2027-06-30",
+  "season": "2026/27",
+  "format": "singles",
+  "run": {"segments": 8, "distance_m_each": 1000},
+  "erg_presets": {"damper": 6, "rower_footplate": 4},
+  "stations": [
+    {"order": 1, "key": "ski_erg", "distance_m": 1000},
+    {"order": 2, "key": "sled_push", "distance_m": 50, "layout": "4 x 12.5 m", "load_includes_sled": true},
+    {"order": 3, "key": "sled_pull", "distance_m": 50, "layout": "4 x 12.5 m", "load_includes_sled": true},
+    {"order": 4, "key": "burpee_broad_jump", "distance_m": 80},
+    {"order": 5, "key": "row_erg", "distance_m": 1000},
+    {"order": 6, "key": "farmers_carry", "distance_m": 200},
+    {"order": 7, "key": "sandbag_lunges", "distance_m": 100},
+    {"order": 8, "key": "wall_balls", "reps": 100}
+  ],
+  "divisions": {
+    "women_open": {"sled_push_kg": 102, "sled_pull_kg": 78, "farmers_kg_each": 16, "sandbag_kg": 10, "wall_ball_kg": 4, "wall_ball_target_m": 2.70},
+    "women_pro": {"sled_push_kg": 152, "sled_pull_kg": 103, "farmers_kg_each": 24, "sandbag_kg": 20, "wall_ball_kg": 6, "wall_ball_target_m": 2.70},
+    "men_open": {"sled_push_kg": 152, "sled_pull_kg": 103, "farmers_kg_each": 24, "sandbag_kg": 20, "wall_ball_kg": 6, "wall_ball_target_m": 3.00},
+    "men_pro": {"sled_push_kg": 202, "sled_pull_kg": 153, "farmers_kg_each": 32, "sandbag_kg": 30, "wall_ball_kg": 9, "wall_ball_target_m": 3.00}
+  },
+  "penalties": [
+    {"code": "sandbag_off_shoulders", "seconds": 15},
+    {"code": "lunge_knee_or_stand_tall", "seconds": 15},
+    {"code": "bbj_after_warning", "seconds": 15},
+    {"code": "implement_returned_incorrectly", "seconds": 30},
+    {"code": "chalk_outside_sled_pull_and_farmers", "seconds": 120},
+    {"code": "wrong_roxzone_arch", "seconds": 120},
+    {"code": "incomplete_station", "result": "disqualification"}
+  ],
+  "notes": ["A third-party claim of 75 wall balls for Women Open is wrong; the rulebook says 100 for all divisions."]
+}
