@@ -348,3 +348,18 @@ Rejected:
 Open:
 - Athlete approval of D1–D7 before HX1 starts.
 - Commit untracked research/ so data files' sources exist in git.
+
+## 2026-11-28 [saved] — HYROX decisions approved; HX1 shipped
+Goal: Lock HYROX decisions and ship HX1 (data, rules, sport types, classification).
+Decisions:
+- HYROX is an add-on to running + lifting, gated on goal hyrox or profile.hyrox; skills extended, never forked.
+- D5 changed to TR3: substitutes from a fixed table, always warnings with a trace, never errors.
+- D2 changed: HYROX station work adds hard sets to lifting volume (1.0/0.5) to avoid double-dosing legs.
+- D3 changed: existing lifting goals per HYROX phase/archetype in hyrox_macro.md; athlete's choice wins.
+- R1 regression goldens captured pre-HYROX in tests/fixtures/regression/golden; never regenerate inside an HX phase.
+Rejected:
+- Golden snapshots with *_ts/*_at keys or CRLF-sensitive compare; both made the test flaky.
+- Calendar CLI in tests; it needs real config/auth. Build events offline instead.
+Open:
+- Sled pull has no table substitute; developer to pick one.
+- HX2 next on feat/hyrox-hx2 (profile, goal type, results, analysis).
