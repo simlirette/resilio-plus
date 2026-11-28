@@ -21,6 +21,7 @@ from typing import Optional
 from resilio.core.notes import detect_treadmill
 from resilio.core.paths import activities_month_dir
 from resilio.core.repository import RepositoryIO
+from resilio.core.hyrox.classify import classify_hyrox
 from resilio.schemas.activity import (
     DataQuality,
     NormalizedActivity,
@@ -145,7 +146,7 @@ def normalize_activity(
         raise InvalidActivityError("duration_seconds must be positive")
 
     # Normalize sport type
-    sport_type = normalize_sport_type(raw.sport_type, raw.sub_type)
+    sport_type = normalize_sport_type(raw.sport_type, raw.sub_type, name=raw.name)
 
     # Detect surface type
     surface_type, surface_confidence = determine_surface_type(
@@ -282,6 +283,7 @@ def normalize_and_persist(
 def normalize_sport_type(
     sport_type: str,
     sub_type: Optional[str] = None,
+    name: Optional[str] = None,
 ) -> SportType:
     """
     Normalize sport type to canonical value.
@@ -298,6 +300,11 @@ def normalize_sport_type(
     Returns:
         Canonical SportType enum value
     """
+    # HYROX sessions (spec D7): keyword-named, non-run activities only.
+    hyrox_type = classify_hyrox(sport_type, name, sub_type)
+    if hyrox_type is not None:
+        return hyrox_type
+
     # Try sub_type first (more specific)
     if sub_type:
         normalized = SPORT_ALIASES.get(sub_type.lower())
