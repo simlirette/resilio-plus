@@ -1,0 +1,20 @@
+{
+  "source": "Muscle emphasis per station from research/by-claude/hyrox/01 §8, mapped to the lifting landmark groups (Resilio synthesis)",
+  "tier": "R",
+  "caveat": "PROVISIONAL. One station segment counts as 1 hard set per round (primary 1.0, secondary 0.5, as in lifting volume). 'grip' has no landmark: it is counted and reported, never graded. Ergs and burpee broad jumps are aerobic/power work and add no hard sets.",
+  "review_by": "2027-06-30",
+  "stations": {
+    "sled_push": {"primary": ["quads"], "secondary": ["glutes", "calves"]},
+    "sled_pull": {"primary": ["back"], "secondary": ["hamstrings", "glutes", "grip"]},
+    "sandbag_lunges": {"primary": ["quads", "glutes"], "secondary": ["hamstrings", "core"]},
+    "wall_balls": {"primary": ["quads"], "secondary": ["glutes", "shoulders"]},
+    "farmers_carry": {"primary": ["grip"], "secondary": ["core", "back"]}
+  },
+  "hevy_title_patterns": {
+    "sled_push": "\\b(sled push|prowler)\\b",
+    "sled_pull": "\\b(sled pull|sled drag|rope pull)\\b",
+    "sandbag_lunges": "\\blunges?\\b",
+    "wall_balls": "\\bwall[\\s-]?balls?\\b",
+    "farmers_carry": "\\b(farmers?|carry)\\b"
+  }
+}
