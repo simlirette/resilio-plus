@@ -55,6 +55,7 @@ class GoalType(str, Enum):
     HALF_MARATHON = "half_marathon"
     MARATHON = "marathon"
     GENERAL_FITNESS = "general_fitness"
+    HYROX = "hyrox"  # HYROX race (spec 2026-11-28); configures the running + lifting pipeline
 
 
 
@@ -109,6 +110,14 @@ class Goal(BaseModel):
     type: GoalType
     target_date: Optional[str] = None  # ISO date string
     target_time: Optional[str] = None  # HH:MM:SS format
+    division: Optional[str] = None  # HYROX only: divisions.json key, e.g. "men_open"
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_division(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("division") is None:
+            data.pop("division", None)
+        return data
 
 
 class TrainingConstraints(BaseModel):

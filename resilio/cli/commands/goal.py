@@ -20,6 +20,18 @@ from resilio.utils.dates import get_next_monday
 # Create subcommand app
 app = typer.Typer(help="Manage race goals")
 
+VALID_RACE_TYPES = ["5k", "10k", "half_marathon", "marathon", "general_fitness", "hyrox"]
+
+# Default plan horizon (weeks) when no target date is given.
+DEFAULT_HORIZON_WEEKS = {
+    "general_fitness": 4,
+    "5k": 8,
+    "10k": 12,
+    "half_marathon": 16,
+    "marathon": 20,
+    "hyrox": 16,  # HYROX ref §9.1 16-week template
+}
+
 
 @app.command(name="set")
 def goal_set_command(
@@ -65,7 +77,7 @@ def goal_set_command(
         resilio goal set --type 10k --horizon-weeks 12
     """
     # Validate race_type
-    valid_race_types = ["5k", "10k", "half_marathon", "marathon", "general_fitness"]
+    valid_race_types = VALID_RACE_TYPES
     if race_type not in valid_race_types:
         envelope = create_error_envelope(
             error_type="validation",
@@ -113,14 +125,7 @@ def goal_set_command(
             output_json(envelope)
             raise typer.Exit(code=5)  # Validation error
     else:
-        default_horizons = {
-            "general_fitness": 4,
-            "5k": 8,
-            "10k": 12,
-            "half_marathon": 16,
-            "marathon": 20,
-        }
-        weeks = horizon_weeks if horizon_weeks is not None else default_horizons[race_type]
+        weeks = horizon_weeks if horizon_weeks is not None else DEFAULT_HORIZON_WEEKS[race_type]
         if horizon_weeks is None:
             warnings.append(f"No target date provided; using default horizon of {weeks} weeks.")
         start_date = get_next_monday(date.today())
@@ -166,7 +171,8 @@ def goal_set_command(
 
     # 3. Calculate required VDOT (if target_time provided)
     vdot_for_goal: Optional[int] = None
-    if target_time and goal_time_seconds:
+    # HYROX has no running race distance: its goal check is the run-pace bracket (H13), not a VDOT.
+    if target_time and goal_time_seconds and race_type != "hyrox":
         # Map race_type to race distance for VDOT calculation
         race_distance_map = {
             "5k": "5k",
