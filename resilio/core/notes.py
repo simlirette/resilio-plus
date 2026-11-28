@@ -383,6 +383,12 @@ def estimate_rpe_from_duration(
         "climb": 6,
         "strength": 6,
         "crossfit": 7,
+        # HYROX family: same as crossfit, which these sessions mapped to before HX1.
+        # Ergs fall through to the default 5 (no sourced value).
+        "hyrox_sim": 7,
+        "hyrox_station": 7,
+        "hyrox_sled": 7,
+        "hyrox_lunge_wb": 7,
         "hike": 4,
         "walk": 2,
         "yoga": 2,

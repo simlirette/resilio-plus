@@ -73,3 +73,18 @@ def test_normalize_activity_uses_name():
     raw = RawActivity(id="a1", source="strava", sport_type="HIIT", name="HYROX half sim",
                       date="2030-01-08", duration_seconds=3600)
     assert normalize_activity(raw).sport_type == SportType.HYROX_SIM
+
+
+@pytest.mark.parametrize("sport", ["hyrox_sim", "hyrox_station", "hyrox_sled", "hyrox_lunge_wb"])
+def test_duration_fallback_rpe_for_hyrox_family(sport):
+    from resilio.core.notes import estimate_rpe_from_duration
+
+    # Same as crossfit, today's mapping for these sessions (spec HX1).
+    assert estimate_rpe_from_duration(sport, 60).value == 7
+
+
+@pytest.mark.parametrize("sport", ["ski_erg", "row_erg"])
+def test_duration_fallback_rpe_for_ergs_uses_default(sport):
+    from resilio.core.notes import estimate_rpe_from_duration
+
+    assert estimate_rpe_from_duration(sport, 60).value == 5
