@@ -94,11 +94,3 @@ def elite_time(sex: str, segment: str) -> Optional[int]:
 def elite_comparable(segment: str) -> bool:
     seg = load_json("elite_reference.json")["segments"].get(segment)
     return bool(seg and seg["comparable_across_venues"])
-
-
-def substitutes_for(station: str) -> list[dict[str, Any]]:
-    return list(load_json("station_substitutes.json")["substitutes"].get(station, []))
-
-
-def station_requires(station: str) -> list[str]:
-    return list(load_json("station_substitutes.json")["station_requires"].get(station, []))

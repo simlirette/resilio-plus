@@ -335,7 +335,7 @@ Rejected:
 Open:
 - Execution awaits the go-ahead; plan is uncommitted on the branch.
 
-## 2026-11-28 [saved] — HYROX design (HX1–HX5 spec + plan)
+## 2026-11-28 [saved] — HYROX design (HX1–HX5 spec + plan) [D5 superseded by 2026-11-28]
 Goal: Design HYROX as a first-class sport in the Claude Code coach.
 Decisions:
 - Recos D1–D7 in spec: HYROX race dominant goal; Strava+RPE record; no new lifting goal; Singles only; sourced substitutes only.
@@ -349,7 +349,7 @@ Open:
 - Athlete approval of D1–D7 before HX1 starts.
 - Commit untracked research/ so data files' sources exist in git.
 
-## 2026-11-28 [saved] — HYROX decisions approved; HX1 shipped
+## 2026-11-28 [saved] — HYROX decisions approved; HX1 shipped [D5 superseded by 2026-11-28]
 Goal: Lock HYROX decisions and ship HX1 (data, rules, sport types, classification).
 Decisions:
 - HYROX is an add-on to running + lifting, gated on goal hyrox or profile.hyrox; skills extended, never forked.
@@ -363,3 +363,14 @@ Rejected:
 Open:
 - Sled pull has no table substitute; developer to pick one.
 - HX2 next on feat/hyrox-hx2 (profile, goal type, results, analysis).
+
+## 2026-11-28 [saved] — HYROX D5 superseded: full equipment assumed
+Goal: Drop equipment modelling from HYROX; athletes must have full race equipment.
+Decisions:
+- HYROX athletes need full race equipment; intake asks once, no plan built with gaps.
+- No equipment fields, equipment check or substitutes; table archived to docs/archive/station_substitutes_2026-11-28.json.
+- Equipment missing for one session (travel, closed gym): coach adapts it in chat as a one-off, not a rule.
+Rejected:
+- Substitute tables, substitution traces and pending-approval substitutes (earlier D5).
+Open:
+- HX2 on feat/hyrox-hx2.

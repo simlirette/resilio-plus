@@ -61,7 +61,7 @@ def test_presets_and_penalties():
 
 
 def test_data_files_carry_provenance():
-    for name in ("divisions.json", "run_pace_by_finish.json", "elite_reference.json", "station_substitutes.json"):
+    for name in ("divisions.json", "run_pace_by_finish.json", "elite_reference.json"):
         doc = data.load_json(name)
         for field in ("source", "tier", "caveat", "review_by"):
             assert doc.get(field), f"{name} missing {field}"
@@ -104,26 +104,13 @@ def test_elite_reference():
     assert data.elite_comparable("ski_erg") is True
 
 
-def test_substitutes_table():
-    assert [s["key"] for s in data.substitutes_for("sled_push")] == [
-        "nm_treadmill_push", "heavy_prowler", "backward_drag"]
-    assert [s["key"] for s in data.substitutes_for("ski_erg")] == ["row_erg_rpe", "bike_rpe"]
-    assert [s["key"] for s in data.substitutes_for("row_erg")] == ["ski_erg_rpe", "bike_rpe"]
-    assert [s["key"] for s in data.substitutes_for("wall_balls")] == ["wall_ball_marked_height", "thruster"]
-    assert [s["key"] for s in data.substitutes_for("sandbag_lunges")] == [
-        "db_front_rack_lunge", "kb_front_rack_lunge"]
-    assert [s["key"] for s in data.substitutes_for("farmers_carry")] == ["db_farmers"]
-    assert data.substitutes_for("sled_pull") == []  # D5: no table entry yet
-    for station in ("sled_push", "ski_erg", "row_erg", "wall_balls", "sandbag_lunges", "farmers_carry"):
-        for sub in data.substitutes_for(station):
-            assert sub["load_rule"] in {"race_load_total", "race_load_each", "rpe_matched", "none"}
-            assert sub["source"] and sub["tier"] and sub["text"]
-
-
-def test_station_requirements():
-    assert data.station_requires("sled_push") == ["sled_and_turf"]
-    assert data.station_requires("ski_erg") == ["ski_erg"]
-    assert data.station_requires("burpee_broad_jump") == []
+def test_no_substitute_table():
+    """D5 superseded 2026-11-28: full HYROX equipment is assumed, so there is no substitute table."""
+    assert not (data.DATA_DIR / "station_substitutes.json").exists()
+    assert not hasattr(data, "substitutes_for")
+    assert not hasattr(data, "station_requires")
+    archived = data.DATA_DIR.parents[2] / "docs" / "archive" / "station_substitutes_2026-11-28.json"
+    assert archived.exists()
 
 
 def test_malformed_file_names_the_file(tmp_path, monkeypatch):
