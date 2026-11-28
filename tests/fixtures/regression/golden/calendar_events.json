@@ -1,0 +1,137 @@
+[
+  {
+    "description": "Pace: 6:00-6:30/km\nRPE: 4/10\n\nEasy aerobic",
+    "end": {
+      "dateTime": "2030-01-08T19:42:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "extendedProperties": {
+      "private": {
+        "resilio_managed": "1",
+        "resilio_uid": "resilio-2030-01-08-easy-w1"
+      }
+    },
+    "reminders": {
+      "overrides": [
+        {
+          "method": "popup",
+          "minutes": 30
+        }
+      ],
+      "useDefault": false
+    },
+    "start": {
+      "dateTime": "2030-01-08T19:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "summary": "🏃 Easy 7km"
+  },
+  {
+    "description": "Pace: 6:00-6:30/km\nRPE: 4/10\n\nEasy with 4 strides",
+    "end": {
+      "dateTime": "2030-01-10T09:42:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "extendedProperties": {
+      "private": {
+        "resilio_managed": "1",
+        "resilio_uid": "resilio-2030-01-10-easy-w1"
+      }
+    },
+    "reminders": {
+      "overrides": [
+        {
+          "method": "popup",
+          "minutes": 30
+        }
+      ],
+      "useDefault": false
+    },
+    "start": {
+      "dateTime": "2030-01-10T09:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "summary": "🏃 Easy 7km"
+  },
+  {
+    "description": "Pace: 6:10-6:40/km\nRPE: 5/10\n\nSteady long run",
+    "end": {
+      "dateTime": "2030-01-12T10:01:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "extendedProperties": {
+      "private": {
+        "resilio_managed": "1",
+        "resilio_uid": "resilio-2030-01-12-long_run-w1"
+      }
+    },
+    "reminders": {
+      "overrides": [
+        {
+          "method": "popup",
+          "minutes": 60
+        }
+      ],
+      "useDefault": false
+    },
+    "start": {
+      "dateTime": "2030-01-12T09:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "summary": "🏃 Long run 10km"
+  },
+  {
+    "description": "3×6–10 Bench Press (Barbell) · RIR 2 · rest 150s\n3×8–12 Bent Over Row (Barbell) · RIR 2 · rest 120s\n\nRoutine dans Hevy : dossier « Resilio ».",
+    "end": {
+      "dateTime": "2030-01-07T20:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "extendedProperties": {
+      "private": {
+        "resilio_managed": "1",
+        "resilio_uid": "resilio-2030-01-07-upper-w1"
+      }
+    },
+    "reminders": {
+      "overrides": [
+        {
+          "method": "popup",
+          "minutes": 30
+        }
+      ],
+      "useDefault": false
+    },
+    "start": {
+      "dateTime": "2030-01-07T19:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "summary": "🏋️ Upper"
+  },
+  {
+    "description": "3×6–10 Romanian Deadlift (Barbell) · RIR 2 · rest 150s\n3×8–12 Split Squat (Dumbbell) · RIR 2 · rest 90s\n\nRoutine dans Hevy : dossier « Resilio ».",
+    "end": {
+      "dateTime": "2030-01-09T20:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "extendedProperties": {
+      "private": {
+        "resilio_managed": "1",
+        "resilio_uid": "resilio-2030-01-09-legs-w1"
+      }
+    },
+    "reminders": {
+      "overrides": [
+        {
+          "method": "popup",
+          "minutes": 30
+        }
+      ],
+      "useDefault": false
+    },
+    "start": {
+      "dateTime": "2030-01-09T19:00:00-05:00",
+      "timeZone": "America/Toronto"
+    },
+    "summary": "🏋️ Legs"
+  }
+]

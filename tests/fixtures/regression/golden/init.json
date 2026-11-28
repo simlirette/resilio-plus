@@ -1,0 +1,27 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "created": [
+        "<path>",
+        "<path>",
+        "<path>",
+        "<path>",
+        "config",
+        "<path>",
+        "<path>"
+      ],
+      "next_steps": [
+        "Edit config/secrets.local.yaml with your Strava credentials",
+        "Run: resilio auth url to get OAuth authorization link"
+      ],
+      "skipped": [
+        "<path>"
+      ]
+    },
+    "error_type": null,
+    "message": "Initialized data directory structure (7 created, 1 already existed)",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}

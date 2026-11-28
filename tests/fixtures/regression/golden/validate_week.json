@@ -1,0 +1,24 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "lifting_planned_volume": {},
+      "stages_passed": [
+        "syntax",
+        "semantic"
+      ],
+      "warnings": [
+        "Exercise catalog not synced — template ids not checked (run: resilio lift templates sync)",
+        "2030-01-07 Upper: Bench Press (Barbell) 6-10 reps outside goal range 10-15",
+        "2030-01-07 Upper: Bent Over Row (Barbell) 8-12 reps outside goal range 10-15",
+        "2030-01-09 Legs: Romanian Deadlift (Barbell) 6-10 reps outside goal range 10-15",
+        "2030-01-09 Legs: Split Squat (Dumbbell) 8-12 reps outside goal range 10-15",
+        "No power/plyo exercise this week (profile include_power=true)",
+        "No undulation (DUP): all 2 sessions are in the moderate rep zone; vary heavy (6-8) / moderate (8-12) / light (12-15) across the week"
+      ],
+      "warnings_count": 7
+    },
+    "message": "Weekly plan is valid and ready to populate!",
+    "success": true
+  }
+}

@@ -1,0 +1,512 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "baseline_vdot": 45.0,
+      "conflict_policy": "ask_each_time",
+      "constraints_applied": [],
+      "current_vdot": 45.0,
+      "end_date": "2030-03-03",
+      "goal": {
+        "target_date": "2030-03-03",
+        "target_time": "0:45:00",
+        "type": "10k"
+      },
+      "lifting_blocks": [
+        {
+          "end_week": 3,
+          "focus": "hypertrophy",
+          "notes": null,
+          "sessions_per_week": 2,
+          "start_week": 1,
+          "weekly_sets": {
+            "back": 10,
+            "quads": 8
+          }
+        },
+        {
+          "end_week": 4,
+          "focus": "deload",
+          "notes": null,
+          "sessions_per_week": 2,
+          "start_week": 4,
+          "weekly_sets": {}
+        },
+        {
+          "end_week": 8,
+          "focus": "maintenance",
+          "notes": null,
+          "sessions_per_week": 2,
+          "start_week": 5,
+          "weekly_sets": {}
+        }
+      ],
+      "peak_volume_km": 31.0,
+      "phases": [
+        {
+          "end_date": "2030-01-20",
+          "end_week": 2,
+          "phase": "base",
+          "start_date": "2030-01-07",
+          "start_week": 1,
+          "weeks": 2
+        },
+        {
+          "end_date": "2030-02-17",
+          "end_week": 6,
+          "phase": "build",
+          "start_date": "2030-01-21",
+          "start_week": 3,
+          "weeks": 4
+        },
+        {
+          "end_date": "2030-02-24",
+          "end_week": 7,
+          "phase": "peak",
+          "start_date": "2030-02-18",
+          "start_week": 7,
+          "weeks": 1
+        },
+        {
+          "end_date": "2030-03-03",
+          "end_week": 8,
+          "phase": "taper",
+          "start_date": "2030-02-25",
+          "start_week": 8,
+          "weeks": 1
+        }
+      ],
+      "plan_state": null,
+      "start_date": "2030-01-07",
+      "starting_volume_km": 24.0,
+      "total_weeks": 8,
+      "vdot_history": [],
+      "weeks": [
+        {
+          "end_date": "2030-01-13",
+          "is_recovery_week": false,
+          "notes": null,
+          "phase": "base",
+          "start_date": "2030-01-07",
+          "strength_sessions": [
+            {
+              "date": "2030-01-07",
+              "day_of_week": 0,
+              "duration_minutes": 60,
+              "exercises": [
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_BENCH",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    6,
+                    10
+                  ],
+                  "rest_seconds": 150,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Bench Press (Barbell)",
+                  "warmup_sets": 0
+                },
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_ROW",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    8,
+                    12
+                  ],
+                  "rest_seconds": 120,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Bent Over Row (Barbell)",
+                  "warmup_sets": 0
+                }
+              ],
+              "key_session": false,
+              "notes": null,
+              "session_type": "upper",
+              "source_tool": "hevy",
+              "status": "scheduled",
+              "time_of_day": "18:00",
+              "title": "Upper",
+              "week_number": 1
+            },
+            {
+              "date": "2030-01-09",
+              "day_of_week": 2,
+              "duration_minutes": 60,
+              "exercises": [
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_RDL",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    6,
+                    10
+                  ],
+                  "rest_seconds": 150,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Romanian Deadlift (Barbell)",
+                  "warmup_sets": 0
+                },
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_SPLIT",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    8,
+                    12
+                  ],
+                  "rest_seconds": 90,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Split Squat (Dumbbell)",
+                  "warmup_sets": 0
+                }
+              ],
+              "key_session": false,
+              "notes": null,
+              "session_type": "legs",
+              "source_tool": "hevy",
+              "status": "scheduled",
+              "time_of_day": "18:00",
+              "title": "Legs",
+              "week_number": 1
+            }
+          ],
+          "target_systemic_load_au": 150.0,
+          "target_volume_km": 24.0,
+          "week_number": 1,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.85
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "strides_only"
+              ]
+            }
+          },
+          "workouts": [
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-08",
+              "day_of_week": 1,
+              "distance_km": 7.0,
+              "duration_minutes": 42,
+              "execution": null,
+              "hr_range_high": 141,
+              "hr_range_low": 122,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": false,
+              "notes": "Easy aerobic",
+              "pace_range": "6:00-6:30",
+              "pace_range_max_km": "6:30",
+              "pace_range_min_km": "6:00",
+              "phase": "base",
+              "purpose": "Build aerobic endurance and maintain base fitness",
+              "status": "scheduled",
+              "target_rpe": 4,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "easy"
+            },
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-10",
+              "day_of_week": 3,
+              "distance_km": 7.0,
+              "duration_minutes": 42,
+              "execution": null,
+              "hr_range_high": 141,
+              "hr_range_low": 122,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": false,
+              "notes": "Easy with 4 strides",
+              "pace_range": "6:00-6:30",
+              "pace_range_max_km": "6:30",
+              "pace_range_min_km": "6:00",
+              "phase": "base",
+              "purpose": "Build aerobic endurance and maintain base fitness",
+              "status": "scheduled",
+              "target_rpe": 4,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "easy"
+            },
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-12",
+              "day_of_week": 5,
+              "distance_km": 10.0,
+              "duration_minutes": 61,
+              "execution": null,
+              "hr_range_high": 146,
+              "hr_range_low": 131,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": true,
+              "notes": "Steady long run",
+              "pace_range": "6:10-6:40",
+              "pace_range_max_km": "6:40",
+              "pace_range_min_km": "6:10",
+              "phase": "base",
+              "purpose": "Develop endurance and mental toughness for sustained efforts",
+              "status": "scheduled",
+              "target_rpe": 5,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "long_run"
+            }
+          ]
+        },
+        {
+          "end_date": "2030-01-20",
+          "is_recovery_week": false,
+          "notes": "Base phase",
+          "phase": "base",
+          "start_date": "2030-01-14",
+          "strength_sessions": [],
+          "target_systemic_load_au": 160.0,
+          "target_volume_km": 26.0,
+          "week_number": 2,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.85
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "tempo"
+              ]
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-01-27",
+          "is_recovery_week": false,
+          "notes": "Build phase",
+          "phase": "build",
+          "start_date": "2030-01-21",
+          "strength_sessions": [],
+          "target_systemic_load_au": 170.0,
+          "target_volume_km": 28.0,
+          "week_number": 3,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.85
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "tempo"
+              ]
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-02-03",
+          "is_recovery_week": true,
+          "notes": "Build phase",
+          "phase": "build",
+          "start_date": "2030-01-28",
+          "strength_sessions": [],
+          "target_systemic_load_au": 130.0,
+          "target_volume_km": 22.0,
+          "week_number": 4,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.9
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 0,
+              "types": []
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-02-10",
+          "is_recovery_week": false,
+          "notes": "Build phase",
+          "phase": "build",
+          "start_date": "2030-02-04",
+          "strength_sessions": [],
+          "target_systemic_load_au": 175.0,
+          "target_volume_km": 29.0,
+          "week_number": 5,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.8
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 2,
+              "types": [
+                "tempo",
+                "intervals"
+              ]
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-02-17",
+          "is_recovery_week": false,
+          "notes": "Build phase",
+          "phase": "build",
+          "start_date": "2030-02-11",
+          "strength_sessions": [],
+          "target_systemic_load_au": 185.0,
+          "target_volume_km": 31.0,
+          "week_number": 6,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.8
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 2,
+              "types": [
+                "tempo",
+                "intervals"
+              ]
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-02-24",
+          "is_recovery_week": false,
+          "notes": "Peak phase",
+          "phase": "peak",
+          "start_date": "2030-02-18",
+          "strength_sessions": [],
+          "target_systemic_load_au": 150.0,
+          "target_volume_km": 26.0,
+          "week_number": 7,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.85
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "intervals"
+              ]
+            }
+          },
+          "workouts": []
+        },
+        {
+          "end_date": "2030-03-03",
+          "is_recovery_week": false,
+          "notes": "Taper phase",
+          "phase": "taper",
+          "start_date": "2030-02-25",
+          "strength_sessions": [],
+          "target_systemic_load_au": 110.0,
+          "target_volume_km": 18.0,
+          "week_number": 8,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.9
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                20.0,
+                30.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "strides_only"
+              ]
+            }
+          },
+          "workouts": []
+        }
+      ]
+    },
+    "error_type": null,
+    "message": "Current plan: 8 weeks for unknown",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}

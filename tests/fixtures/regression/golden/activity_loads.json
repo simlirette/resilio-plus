@@ -1,0 +1,65 @@
+[
+  {
+    "activity": "reg_run_1",
+    "lower_body_load_au": 38.0,
+    "lower_body_multiplier": 0.9,
+    "session_type": "easy",
+    "sport_type": "run",
+    "systemic_load_au": 42.2,
+    "systemic_multiplier": 1.0
+  },
+  {
+    "activity": "reg_trail_1",
+    "lower_body_load_au": 94.1,
+    "lower_body_multiplier": 1.2000000000000002,
+    "session_type": "moderate",
+    "sport_type": "trail_run",
+    "systemic_load_au": 86.2,
+    "systemic_multiplier": 1.1
+  },
+  {
+    "activity": "reg_lift_1",
+    "lower_body_load_au": 49.9,
+    "lower_body_multiplier": 0.65,
+    "session_type": "quality",
+    "sport_type": "strength",
+    "systemic_load_au": 42.2,
+    "systemic_multiplier": 0.55
+  },
+  {
+    "activity": "reg_hiit_1",
+    "lower_body_load_au": 23.4,
+    "lower_body_multiplier": 0.55,
+    "session_type": "quality",
+    "sport_type": "crossfit",
+    "systemic_load_au": 31.9,
+    "systemic_multiplier": 0.75
+  },
+  {
+    "activity": "reg_workout_1",
+    "lower_body_load_au": 25.8,
+    "lower_body_multiplier": 0.4,
+    "session_type": "moderate",
+    "sport_type": "strength",
+    "systemic_load_au": 35.5,
+    "systemic_multiplier": 0.55
+  },
+  {
+    "activity": "reg_row_1",
+    "lower_body_load_au": 10.1,
+    "lower_body_multiplier": 0.3,
+    "session_type": "moderate",
+    "sport_type": "other",
+    "systemic_load_au": 23.5,
+    "systemic_multiplier": 0.7
+  },
+  {
+    "activity": "reg_ride_1",
+    "lower_body_load_au": 9.9,
+    "lower_body_multiplier": 0.35,
+    "session_type": "easy",
+    "sport_type": "cycle",
+    "systemic_load_au": 24.0,
+    "systemic_multiplier": 0.85
+  }
+]

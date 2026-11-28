@@ -76,6 +76,7 @@ def athlete_repo(tmp_path, monkeypatch):
 
 def test_running_lifting_pipeline_unchanged(athlete_repo):
     repo = athlete_repo
+    _check("init", _invoke(["init"]))
     _check("approve_vdot", _invoke(["approvals", "approve-vdot", "--value", "45"]))
     _check("create_macro", _invoke([
         "plan", "create-macro", "--goal-type", "10k", "--race-date", "2030-03-03",
@@ -89,6 +90,21 @@ def test_running_lifting_pipeline_unchanged(athlete_repo):
     _check("populate", _invoke(["plan", "populate", "--from-json", str(repo / "week1.json")]))
     _check("plan_week", _invoke(["plan", "week", "--week", "1"]))
     _check("plan_show", _invoke(["plan", "show"]))
+    _check("calendar_events", _calendar_events())
+
+
+def _calendar_events() -> list:
+    """Calendar events for the populated week, built offline (no config, no auth, no network)."""
+    from resilio.api.plan import get_current_plan
+    from resilio.core.calendar_sync import build_run_event, build_strength_event
+    from resilio.schemas.config import GoogleCalendarSettings
+
+    settings = GoogleCalendarSettings()
+    plan = get_current_plan()
+    week = next(w for w in plan.weeks if w.week_number == 1)
+    events = [build_run_event(w, week, settings) for w in week.workouts]
+    events += [build_strength_event(s, settings) for s in week.strength_sessions]
+    return _scrub(events)
 
 
 def test_activity_normalization_and_load_unchanged():

@@ -1,0 +1,38 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": [
+      {
+        "end_week": 3,
+        "focus": "hypertrophy",
+        "notes": null,
+        "sessions_per_week": 2,
+        "start_week": 1,
+        "weekly_sets": {
+          "back": 10,
+          "quads": 8
+        }
+      },
+      {
+        "end_week": 4,
+        "focus": "deload",
+        "notes": null,
+        "sessions_per_week": 2,
+        "start_week": 4,
+        "weekly_sets": {}
+      },
+      {
+        "end_week": 8,
+        "focus": "maintenance",
+        "notes": null,
+        "sessions_per_week": 2,
+        "start_week": 5,
+        "weekly_sets": {}
+      }
+    ],
+    "error_type": null,
+    "message": "Saved 3 lifting block(s)",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}

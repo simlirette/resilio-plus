@@ -1,0 +1,13 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "approved_baseline_vdot": 45.0,
+      "vdot_approval_ts": "2026-11-28T12:36:26.751744+00:00"
+    },
+    "error_type": null,
+    "message": "Baseline VDOT approved",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}
