@@ -141,3 +141,16 @@ def test_malformed_file_names_the_file(tmp_path, monkeypatch):
 def test_data_files_are_valid_json_on_disk():
     for path in data.DATA_DIR.glob("*.json"):
         json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_hyrox_rules_h1_to_h25():
+    from pathlib import Path
+
+    path = Path(__file__).parent.parent.parent / "docs" / "knowledge" / "hyrox_coach_rules.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert doc["target_agent"] == "Head Coach"  # D6
+    names = [r["rule_name"] for r in doc["extracted_rules"]]
+    assert [n.split(" ")[0] for n in names] == [f"H{i}" for i in range(1, 26)]
+    for rule in doc["extracted_rules"]:
+        assert "hyrox" in rule["applies_to"]
+        assert "(tier " in rule["source"] or "(rulebook)" in rule["source"]
