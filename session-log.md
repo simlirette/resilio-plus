@@ -334,3 +334,17 @@ Rejected:
 - Running real-data checks without `python -P`; the main checkout shadows worktree code.
 Open:
 - Execution awaits the go-ahead; plan is uncommitted on the branch.
+
+## 2026-11-28 [saved] — HYROX design (HX1–HX5 spec + plan)
+Goal: Design HYROX as a first-class sport in the Claude Code coach.
+Decisions:
+- Recos D1–D7 in spec: HYROX race dominant goal; Strava+RPE record; no new lifting goal; Singles only; sourced substitutes only.
+- Knowledge JSON target_agent "Head Coach"; shared agent enum untouched, only JSON_FILES list grows.
+- Strava mapping by name keywords on non-run types only, so non-HYROX athletes see no change.
+- Unsourced cut-offs become warnings or report-only fields; three provisional (R) numbers flagged.
+Rejected:
+- Scraping results.hyrox.com or third-party sites (cease-and-desist, Oct 2026).
+- Coach-judgment station substitutes; untestable invented prescriptions.
+Open:
+- Athlete approval of D1–D7 before HX1 starts.
+- Commit untracked research/ so data files' sources exist in git.
