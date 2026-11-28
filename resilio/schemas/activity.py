@@ -168,6 +168,14 @@ class SportType(str, Enum):
     HIKE = "hike"
     WALK = "walk"
     OTHER = "other"
+    # HYROX (spec 2026-11-28, HX1). Assigned only from activity-name keywords
+    # (resilio/core/hyrox/classify.py), so athletes without HYROX never get them.
+    HYROX_SIM = "hyrox_sim"  # simulation / brick (runs + stations)
+    HYROX_STATION = "hyrox_station"  # mixed station strength-endurance
+    HYROX_SLED = "hyrox_sled"  # sled push / pull
+    HYROX_LUNGE_WB = "hyrox_lunge_wb"  # lunge / wall-ball dominant
+    SKI_ERG = "ski_erg"
+    ROW_ERG = "row_erg"
 
 
 class SurfaceType(str, Enum):

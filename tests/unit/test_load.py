@@ -631,3 +631,38 @@ class TestLoadIntegration:
         # Run: 30min, RPE 4 (IF 0.75): 0.5h × 0.75² × 100 = 28.125 TSS, multiplier 1.0 = 28.125 lower-body
         # Climb: 90min, RPE 6 (IF 0.88): 1.5h × 0.88² × 100 = 116.16 TSS, multiplier 0.1 = 11.616 lower-body
         assert run_load.lower_body_load_au > climb_load.lower_body_load_au
+
+
+# ============================================================
+# HYROX (HX1): provisional multipliers, REF §11 (tier R)
+# ============================================================
+
+HYROX_MULTIPLIERS = {
+    "hyrox_sim": (1.00, 0.85),
+    "hyrox_station": (0.75, 0.70),
+    "hyrox_sled": (0.65, 0.60),
+    "hyrox_lunge_wb": (0.70, 0.85),
+    "ski_erg": (0.85, 0.20),
+    "row_erg": (0.90, 0.40),
+}
+
+PRE_HYROX_MULTIPLIERS = {
+    "run": (1.0, 1.0), "trail_run": (1.05, 1.10), "treadmill_run": (1.0, 0.9), "track_run": (1.0, 1.0),
+    "cycle": (0.85, 0.35), "swim": (0.70, 0.10), "climb": (0.60, 0.10), "strength": (0.55, 0.40),
+    "crossfit": (0.75, 0.55), "yoga": (0.35, 0.10), "hike": (0.60, 0.50), "walk": (0.40, 0.30),
+    "other": (0.70, 0.30),
+}
+
+
+@pytest.mark.parametrize("sport", sorted(HYROX_MULTIPLIERS))
+def test_hyrox_multipliers(sport):
+    from resilio.core.load import get_multipliers
+
+    assert get_multipliers(sport) == HYROX_MULTIPLIERS[sport]
+
+
+@pytest.mark.parametrize("sport", sorted(PRE_HYROX_MULTIPLIERS))
+def test_pre_hyrox_multipliers_unchanged(sport):
+    from resilio.core.load import get_multipliers
+
+    assert get_multipliers(sport) == PRE_HYROX_MULTIPLIERS[sport]
