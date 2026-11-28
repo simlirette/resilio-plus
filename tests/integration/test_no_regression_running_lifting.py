@@ -26,6 +26,7 @@ VOLATILE_KEYS = {
     "id", "created_at", "updated_at", "approved_at", "approved_file", "file", "path", "paths",
     "plan_path", "file_path", "saved_to", "timestamp", "generated_at", "review_path",
 }
+VOLATILE_SUFFIXES = ("_ts", "_at", "_timestamp")
 
 runner = CliRunner()
 
@@ -33,7 +34,7 @@ runner = CliRunner()
 def _scrub(obj):
     """Drop keys whose values depend on tmp paths, uuids or wall-clock time."""
     if isinstance(obj, dict):
-        return {k: _scrub(v) for k, v in sorted(obj.items()) if k not in VOLATILE_KEYS}
+        return {k: _scrub(v) for k, v in sorted(obj.items()) if k not in VOLATILE_KEYS and not k.endswith(VOLATILE_SUFFIXES)}
     if isinstance(obj, list):
         return [_scrub(v) for v in obj]
     if isinstance(obj, str) and ("\\" in obj or "/tmp" in obj or "pytest-" in obj):
@@ -58,7 +59,7 @@ def _check(name: str, actual) -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
         return
     assert path.exists(), f"missing golden file {path}; capture it on the pre-HYROX code"
-    expected = path.read_text(encoding="utf-8")
+    expected = path.read_text(encoding="utf-8").replace("\r\n", "\n")  # git autocrlf on Windows
     assert text == expected, f"R1 regression in {name}: output differs from {path.name}"
 
 
@@ -101,6 +102,7 @@ def _calendar_events() -> list:
 
     settings = GoogleCalendarSettings()
     plan = get_current_plan()
+    assert not hasattr(plan, "error_type"), plan
     week = next(w for w in plan.weeks if w.week_number == 1)
     events = [build_run_event(w, week, settings) for w in week.workouts]
     events += [build_strength_event(s, settings) for s in week.strength_sessions]
