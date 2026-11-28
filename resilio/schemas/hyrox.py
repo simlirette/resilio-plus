@@ -6,6 +6,7 @@ nothing HYROX-specific runs. Full race equipment is assumed (D5, 2026-11-28), so
 
 from __future__ import annotations
 
+import uuid
 from datetime import date as Date
 from enum import Enum
 from typing import Optional
@@ -150,3 +151,104 @@ class HyroxRaceResult(BaseModel):
 
     def split_sum_s(self) -> int:
         return sum(self.runs_s) + sum(self.stations_s.values()) + self.roxzone_s
+
+
+# ============================================================
+# HX3 — sessions in week plans and macro blocks
+# ============================================================
+
+
+class HyroxSessionKind(str, Enum):
+    BRICK = "brick"
+    HALF_SIM = "half_sim"
+    FULL_SIM = "full_sim"
+    STATION_CAPACITY = "station_capacity"
+    SLED_INTERVALS = "sled_intervals"
+    ERG_THRESHOLD = "erg_threshold"
+    TECHNIQUE = "technique"
+
+
+class SegmentType(str, Enum):
+    RUN = "run"
+    STATION = "station"
+    REST = "rest"
+
+
+class PaceSource(str, Enum):
+    VDOT_EASY = "vdot_easy"
+    VDOT_THRESHOLD = "vdot_threshold"
+    VDOT_INTERVAL = "vdot_interval"
+    GOAL_BRACKET = "goal_bracket"
+
+
+class HyroxSegment(BaseModel):
+    """One block of a HYROX session, repeated ``rounds`` times by the session."""
+
+    segment_type: SegmentType
+    station: Optional[HyroxStation] = None
+    distance_m: Optional[int] = Field(default=None, gt=0)
+    reps: Optional[int] = Field(default=None, gt=0)
+    duration_seconds: Optional[int] = Field(default=None, gt=0)
+    load_pct_of_race: Optional[int] = Field(default=None, gt=0, le=200, description="100 = race load")
+    load_kg: Optional[float] = Field(default=None, gt=0, description="Filled from divisions.json; never typed")
+    pace_source: Optional[PaceSource] = None
+    pace_s_per_km: Optional[int] = Field(default=None, gt=0)
+    split_s_per_500m: Optional[int] = Field(default=None, gt=0)
+    damper: Optional[int] = Field(default=None, ge=1, le=10)
+    target_rpe: Optional[int] = Field(default=None, ge=1, le=10)
+    rest_after_seconds: Optional[int] = Field(default=None, ge=0)
+    notes: Optional[str] = None
+
+    model_config = ConfigDict(use_enum_values=True, extra="forbid")
+
+    @model_validator(mode="after")
+    def _station_matches_type(self) -> "HyroxSegment":
+        if self.segment_type == SegmentType.STATION.value and self.station is None:
+            raise ValueError("station segments need a station")
+        if self.segment_type != SegmentType.STATION.value and self.station is not None:
+            raise ValueError("only station segments name a station")
+        return self
+
+
+class HyroxSession(BaseModel):
+    """A planned HYROX session in a week plan, next to ``workouts`` and ``strength_sessions``."""
+
+    date: Date
+    day_of_week: int = Field(..., ge=0, le=6, description="0=Monday, 6=Sunday")
+    week_number: int = Field(..., ge=1)
+    kind: HyroxSessionKind
+    title: Optional[str] = None
+    time_of_day: Optional[str] = Field(default=None, description="HH:MM; needed for same-day separation (H8)")
+    duration_minutes: int = Field(..., gt=0)
+    target_rpe: int = Field(..., ge=1, le=10, description="Session RPE; drives the load estimate")
+    rounds: int = Field(default=1, ge=1)
+    segments: list[HyroxSegment] = Field(default_factory=list)
+    rest_between_rounds_seconds: Optional[int] = Field(default=None, ge=0)
+    key_session: bool = False
+    notes: Optional[str] = None
+    id: str = Field(default_factory=lambda: f"h_{uuid.uuid4().hex[:8]}")
+    status: str = Field(default="scheduled", description="scheduled | completed | skipped")
+
+    model_config = ConfigDict(use_enum_values=True, extra="forbid")
+
+
+class HyroxTrainingBlock(BaseModel):
+    """HYROX focus for a range of plan weeks, aligned with the running phases (REF §9)."""
+
+    start_week: int = Field(..., ge=1)
+    end_week: int = Field(..., ge=1)
+    focus: str = Field(..., pattern="^(foundation|specific_build|race_specificity|taper|deload)$")
+    hyrox_sessions_per_week: int = Field(..., ge=0, le=3, description="H7: at most 3")
+    allowed_kinds: list[HyroxSessionKind] = Field(default_factory=list)
+    full_sim_week: Optional[int] = Field(default=None, ge=1, description="At most one full sim per block (H17)")
+    notes: Optional[str] = None
+
+    model_config = ConfigDict(use_enum_values=True, extra="forbid")
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "HyroxTrainingBlock":
+        if self.end_week < self.start_week:
+            raise ValueError("end_week must be >= start_week")
+        if self.full_sim_week is not None and not (self.start_week <= self.full_sim_week <= self.end_week):
+            raise ValueError("full_sim_week must fall inside the block")
+        return self

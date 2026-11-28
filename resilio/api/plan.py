@@ -839,7 +839,8 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
         # Workouts and strength sessions inherit the week number when omitted
         # (export-week output and hand-written weeks often leave it out).
         if week_data.get("week_number") is not None:
-            for item in list(week_data.get("workouts") or []) + list(week_data.get("strength_sessions") or []):
+            for item in (list(week_data.get("workouts") or []) + list(week_data.get("strength_sessions") or [])
+                         + list(week_data.get("hyrox_sessions") or [])):
                 if isinstance(item, dict):
                     item.setdefault("week_number", week_data["week_number"])
 
@@ -937,6 +938,8 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
             # update omits them (run regeneration must not wipe the gym schedule)
             if not new_week.strength_sessions and plan.weeks[existing_idx].strength_sessions:
                 new_week.strength_sessions = plan.weeks[existing_idx].strength_sessions
+            if not new_week.hyrox_sessions and plan.weeks[existing_idx].hyrox_sessions:
+                new_week.hyrox_sessions = plan.weeks[existing_idx].hyrox_sessions
             plan.weeks[existing_idx] = new_week
         else:
             plan.weeks.append(new_week)
