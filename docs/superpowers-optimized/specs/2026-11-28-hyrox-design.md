@@ -606,6 +606,9 @@ multiplier calibration, dashboard HYROX views, backend agents, nutrition plans b
 
 ## Open items to re-check later
 - Sled pull substitute: none in the table (D5); add one when the developer picks it.
+- Historical activities: `resilio sync` skips Strava ids already stored (`core/workflows.py`, existing-id index), so
+  past HYROX sessions keep their old type (`crossfit` / `strength` / `other`). A reclassify command is out of scope for v1;
+  adherence (HX3) still matches them as `generic` (checked 2026-11-28).
 - Full texts: Fernández-Navarrete 2026 (percentiles → limiter v2), Davids 2026, the "80/20 for HYROX" review.
 - Multipliers: calibrate after ~8 weeks of logged session RPE and next-day run quality.
 - Rulebook 2027/28 (June 2027): update `divisions.json` and bump `season`.
