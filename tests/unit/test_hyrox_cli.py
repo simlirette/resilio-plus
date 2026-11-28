@@ -146,3 +146,61 @@ def test_goal_check_without_time(repo):
     _set_profile()
     code, out = run("hyrox", "goal-check")
     assert code != 0 and "target time" in out["message"]
+
+
+# ------------------------------------------------------------------ goal set --type hyrox (Task 2.6)
+
+
+def test_goal_set_hyrox_saves_division_and_checks_goal(repo):
+    _set_profile()
+    run("approvals", "approve-vdot", "--value", "45")
+    code, out = run("goal", "set", "--type", "hyrox", "--date", "2030-03-31", "--time", "01:15:00",
+                    "--division", "men_open")
+    assert code == 0, out
+    assert out["data"]["goal"]["division"] == "men_open"
+    assert out["data"]["hyrox_goal_check"]["status"] in {"plausible", "needs_faster_running", "runs_not_limiting"}
+    import yaml
+
+    saved = yaml.safe_load((repo / "data" / "athlete" / "profile.yaml").read_text(encoding="utf-8"))
+    assert saved["goal"] == {"type": "hyrox", "target_date": "2030-03-31", "target_time": "01:15:00",
+                             "division": "men_open"}
+
+
+def test_goal_set_hyrox_division_defaults_to_profile(repo):
+    _set_profile()
+    code, out = run("goal", "set", "--type", "hyrox", "--date", "2030-03-31")
+    assert code == 0, out
+    assert out["data"]["goal"]["division"] == "men_open"
+    assert out["data"]["hyrox_goal_check"] is None  # no target time -> nothing to check
+
+
+def test_goal_set_hyrox_without_division_or_profile(repo):
+    code, out = run("goal", "set", "--type", "hyrox", "--date", "2030-03-31")
+    assert code != 0 and out["error_type"] == "validation" and "division" in out["message"]
+
+
+def test_goal_set_hyrox_unknown_division(repo):
+    _set_profile()
+    code, out = run("goal", "set", "--type", "hyrox", "--date", "2030-03-31", "--division", "mixed_doubles")
+    assert code != 0 and "unknown division" in out["message"]
+
+
+def test_goal_set_division_only_for_hyrox(repo):
+    code, out = run("goal", "set", "--type", "10k", "--date", "2030-03-31", "--division", "men_open")
+    assert code != 0 and "--division" in out["message"]
+
+
+def test_goal_set_10k_output_shape_unchanged(repo):
+    code, out = run("goal", "set", "--type", "10k", "--date", "2030-03-31", "--time", "00:45:00")
+    assert code == 0, out
+    assert set(out["data"]) == {"goal", "validation", "warnings"}
+    assert set(out["data"]["goal"]) == {"race_type", "target_date", "target_time"}
+
+
+def test_goal_validate_hyrox_runs_goal_check(repo):
+    _set_profile()
+    run("approvals", "approve-vdot", "--value", "45")
+    run("goal", "set", "--type", "hyrox", "--date", "2030-03-31", "--time", "01:15:00")
+    code, out = run("goal", "validate")
+    assert code == 0, out
+    assert out["data"]["hyrox_goal_check"]["rule"] == "H13"
