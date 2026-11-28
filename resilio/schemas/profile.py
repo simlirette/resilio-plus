@@ -2,7 +2,7 @@
 Profile schemas - Athlete profile data models.
 """
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 from typing import Optional, List
 from datetime import date
 from enum import Enum
@@ -11,6 +11,7 @@ import warnings
 from resilio.schemas.adaptation import AdaptationThresholds
 from resilio.schemas.weather import WeatherLocation
 from resilio.schemas.lifting import LiftingProfile
+from resilio.schemas.hyrox import HyroxProfile
 
 
 # ============================================================
@@ -278,11 +279,22 @@ class AthleteProfile(BaseModel):
     # Lifting (Hevy-executed strength training; see resilio lift)
     lifting: Optional[LiftingProfile] = None
 
+    # HYROX add-on (see resilio hyrox). Omitted from dumps when absent, so profiles
+    # without HYROX serialise exactly as before (spec R1).
+    hyrox: Optional[HyroxProfile] = None
+
     # Adaptation Thresholds (Phase 5: Toolkit Paradigm)
     adaptation_thresholds: AdaptationThresholds = Field(
         default_factory=AdaptationThresholds,
         description="Athlete-specific thresholds for adaptation triggers"
     )
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_hyrox(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("hyrox") is None:
+            data.pop("hyrox", None)
+        return data
 
     @model_validator(mode="after")
     def validate_multi_sport_awareness(self) -> "AthleteProfile":
