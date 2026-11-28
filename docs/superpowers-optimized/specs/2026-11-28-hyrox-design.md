@@ -1,70 +1,82 @@
 # HX1–HX5 — HYROX in the Claude Code coach
 
-Date: 2026-11-28 · Precedent: `2026-10-14-sp2-sp5-lifting-design.md` · Status: **draft, awaiting approval of decisions D1–D7**
+Date: 2026-11-28 · Precedent: `2026-10-14-sp2-sp5-lifting-design.md` · Status: **approved 2026-11-28** (decisions below are final)
 
 Domain truth: `research/by-claude/hyrox/01_hyrox_coaching_reference.md` (cited `REF §n`). The Gemini file is used only
 through `03_gemini_audit.md`. Scope: `resilio/` package, CLI, skills, docs, tests. **No change in `backend/`, `apps/`, `packages/`.**
 
 ---
 
-## Product decisions (answer before HX1 starts)
+## Guiding principle (approved 2026-11-28)
 
-Each has a recommendation (**reco**). Nothing below is built until these are confirmed or changed.
+HYROX is an **add-on to the existing running + lifting pipeline, not a parallel system**. One main coach (Head Coach)
+plans for the hybrid athlete. HYROX adds a goal type, a profile section, a session type and rules; everything else reuses
+what exists. Everything HYROX is gated on `goal.type == hyrox` or a `profile.hyrox` section.
 
-### D1 — Goal model
-- **A (reco):** the HYROX race is the single dominant goal (`goal.type = hyrox`). Running phases, VDOT paces and lifting
-  blocks are derived from it (TR1). A running race inside the block is a tune-up: a week note + memory, not a second goal.
-- B: HYROX as a secondary goal next to a running goal. Needs a multi-goal model; every `GoalType`-keyed table, the macro
-  skill and `goal validate` would need two goals. Large change for a case nobody has asked for.
+## Approved decisions (2026-11-28)
 
-### D2 — How station sessions are logged
-- **A (reco):** Strava activity + session RPE is the record for load and adherence (the load model already reads Strava
-  activities). Sessions are named "HYROX …" (or contain a station keyword) so the mapping is deterministic. Hevy is
-  optional and read-only for HYROX: if the athlete logs sleds/carries as distance sets in Hevy, `hyrox adherence` shows the
-  station detail from the already-synced Hevy data. No HYROX writes to Hevy in v1.
-- B: also push HYROX sessions to Hevy as routines. Conflicts with the "Hevy program fixed for 3–4 months" rule (one routine
-  per lifting session) and adds slot management for sessions that change every week.
+### D1 — Goal model: A, with a constraint
+The HYROX race is the single dominant goal (`goal.type = hyrox`). It **configures** the existing pipeline; it does not
+replace it.
+- Running is still planned by the current VDOT, volume-progression, 80/20 and guardrail logic, with HYROX targets: the
+  goal run-pace bracket for race-pace work, long run ≤ ~90 min (H6), and the run share of total time (H5, reported).
+- Lifting is still planned by the current lifting program, blocks and validator.
+- The HYROX layer only adds `hyrox_sessions`, `hyrox_blocks` and the HYROX rules on top.
+- A running race inside the block is a tune-up (week note + memory), not a second goal.
 
-### D3 — Strength program
-- **A (reco):** no new lifting goal. The athlete keeps their lifting goal (Simon: `hypertrophy_athletic`); the existing
-  `strength` goal stays available at intake. HYROX strength-endurance (sleds, carries, lunges, wall balls) lives inside
-  `HyroxSession` segments and never counts as Hevy hard sets. Lifting blocks follow REF §9 (foundation 2× whole-body,
-  specific 1 heavy lift + maintenance, taper reduced not removed; H24 for strength athletes). The start of a HYROX block is a
-  natural mesocycle boundary, so one `lift push` there is allowed by the fixed-program rule.
-- B: new `hyrox_strength` goal (heavier compounds + strength-endurance). Rejected for now: REF §0.2 and §16 — strength is a
-  threshold, and no study links 1RM to sled times, so there is nothing sourced to parameterise a new goal with.
+### D2 — Logging: A, plus station work counts in lifting volume
+Strava activity + session RPE is the record for load and adherence. Hevy is read-only for HYROX; **nothing is written to
+Hevy**. Station work from planned **or** completed `hyrox_sessions` adds hard sets to the existing lifting volume analysis
+(`planned_volume`, `weekly_volume`, `lift volume`, the MRV warning in `validate_lifting_week`) with the same primary 1.0 /
+secondary 0.5 logic, so lifting and HYROX cannot double-dose the legs. Mapping in `station_muscles.json` (see HX3).
 
-### D4 — Doubles / relay
-- **A (reco):** store `format` now (`singles | doubles | relay`, plus `doubles_category women|men|mixed`), but loads,
-  goal-pace table, analysis and validation are **Singles-only in v1**. A non-Singles profile gets a warning ("Singles rules
-  applied"); `result add` accepts Singles results only. REF has no Doubles loads or pace table and lists Doubles pacing as
-  open (§16); we do not invent numbers.
-- B: specify Doubles fully now. Blocked on missing sourced data.
+### D3 — Strength program: changed
+No new lifting goal, and `hypertrophy_athletic` is not forced. The existing `lifting.goal` values (`strength`,
+`hypertrophy_athletic`, `maintenance`; `hypertrophy` also exists) are used. `hyrox_macro.md` says which one fits each
+HYROX phase and archetype (e.g. foundation: `strength` or `hypertrophy_athletic`; specific build / race specificity /
+taper: `maintenance`). **The athlete's chosen goal always wins**; the reference only drives the coach's proposal.
 
-### D5 — Station substitutes when equipment is missing
-- **A (reco):** fixed data table `resilio/core/hyrox/station_substitutes.json` containing **only** substitutes REF gives
-  (§8: sled push → non-motorised treadmill push, heavy prowler, backward drag; tier E). A station the athlete cannot do and
-  that has no table entry → validator **error**; the coach asks the athlete, and an athlete-approved substitute is stored in
-  `profile.hyrox.approved_substitutes` (station → text + approval date), which the validator then accepts.
-  Expected friction: SkiErg and sled pull have no sourced substitute, so the first athlete without them triggers a question.
-- B: coach judgment guided by the methodology doc. Faster, but it is exactly the "invented prescription" the constraints
-  forbid, and it is not testable.
+### D4 — Doubles / relay: A
+`format` stored now; loads, pace table, analysis and validation are Singles-only in v1 (warning for other formats;
+`result add` accepts Singles only).
 
-### D6 — Knowledge JSON `target_agent` (extra)
-- **A (reco):** `"Head Coach"`. The shared enum in `docs/knowledge/schemas/common_rule.schema.json` stays unchanged; this
-  matches REF README §7 (HYROX is a goal the Head Coach orchestrates across Running and Lifting). The only test change is
-  adding the file name to the hard-coded `JSON_FILES` list in `tests/backend/test_knowledge_jsons.py` (a test file, not
-  `backend/` code; the backend does not load `docs/knowledge/`, checked by grep).
-- B: add `"HYROX Coach"` to the enum and to `KNOWN_AGENTS`. Widens a contract that mirrors the backend's 7 agents.
+### D5 — Substitutes: changed (TR3: always prescribe, never refuse, trace degradations)
+Missing equipment never makes the plan fail. Fixed table `station_substitutes.json`:
 
-### D7 — Strava mapping scope (extra)
-- **A (reco):** name keywords only, and only for non-run Strava types (`HIIT`, `HighIntensityIntervalTraining`, `Workout`,
-  `Crossfit`, `WeightTraining`, `Rowing`, `VirtualRow`). An activity with no keyword keeps today's type (`crossfit`,
-  `strength`, `other`), so athletes without HYROX see no change. `Run` activities always stay runs (their km are real
-  running). For a HYROX athlete, an unnamed `HIIT`/`Crossfit`/`Workout` activity can still match a planned HYROX session in
-  adherence, without changing its stored type.
-- B: map the generic types to HYROX types whenever the profile has a `hyrox` section. Normalization has no profile access
-  today, and the stored type would depend on profile state at sync time.
+| Station | Table substitutes | Source |
+|---|---|---|
+| sled_push | non-motorised treadmill push · heavy prowler · backward drag | REF §8 (tier E) |
+| ski_erg | RowErg at matched RPE · bike at matched RPE | developer decision D5 (tier R) |
+| row_erg | SkiErg at matched RPE · bike at matched RPE | developer decision D5 (tier R) |
+| wall_balls (no target) | wall ball to a marked height · thruster | developer decision D5 (tier R) |
+| sandbag_lunges | dumbbell front-rack lunge · kettlebell front-rack lunge | developer decision D5 (tier R) |
+| farmers_carry | dumbbell farmers carry | developer decision D5 (tier R) |
+
+- A table substitution is a validator **warning**, never an error, with a trace on the segment:
+  `substitution: {station, substitute_key, source: "table" | "approved" | "pending_approval", reason}`.
+- A substitute the coach invents outside the table goes into the week as `source: "pending_approval"` (warning). It is
+  shown to the athlete with the week; when the athlete approves the week, `weekly-plan-apply` stores it once in
+  `profile.hyrox.approved_substitutes` (`hyrox substitute approve`), and later weeks trace it as `"approved"`.
+- **Sled pull has no table entry** (the developer list does not name one and REF gives none). Until one is added to the
+  table, a sled pull the athlete cannot do follows the coach-invented path above.
+
+### D6 — Knowledge JSON owner: A
+`target_agent "Head Coach"` (the "main coach" vision). Shared agent enum unchanged; only `JSON_FILES` grows.
+
+### D7 — Strava mapping: A
+Name keywords only, non-run Strava types only; `Run` activities stay runs; no change for athletes without HYROX.
+
+### Additional requirements (approved 2026-11-28)
+- **R1 No regression.** A regression test with an existing-style running + lifting fixture athlete snapshots the macro
+  plan, week JSON, validate-week output and load numbers, captured **before** HX1 code. They must be identical after
+  every HX phase; the test runs in every phase gate.
+- **R2 GoalType tables.** Explicit hyrox entries in every table listed in HX2, plus a test that iterates every `GoalType`
+  value over every table, so a future goal type cannot break lookups. Inline tables are lifted to module constants
+  (behavior-preserving) so the test can reach them.
+- **R3 Skills extended, not forked.** `macro-plan-create`, `weekly-plan-generate`, `first-session`, `weekly-analysis`
+  (and `weekly-plan-apply`) gain HYROX references and branches. No separate HYROX planning skill. Same approval protocol.
+- **R4 One combined weekly view.** Runs, strength sessions and HYROX sessions in one week plan, one validate-week report,
+  one load total, one calendar, and one `resilio week` output.
 
 ---
 
@@ -77,7 +89,8 @@ Each has a recommendation (**reco**). Nothing below is built until these are con
 | `resilio/core/hyrox/divisions.json` | 26/27 loads, reps, targets, presets, penalties (REF §3) |
 | `resilio/core/hyrox/run_pace_by_finish.json` | Finish bracket → avg run pace (REF §5.2) |
 | `resilio/core/hyrox/elite_reference.json` | Top-100 Season 7 segment times (REF §5.3) |
-| `resilio/core/hyrox/station_substitutes.json` | Sourced substitutes only (D5) |
+| `resilio/core/hyrox/station_substitutes.json` | Fixed substitute table (D5) |
+| `resilio/core/hyrox/station_muscles.json` | Station → landmark muscle groups for lifting volume (D2, HX3) |
 | `resilio/core/hyrox/data.py` | Loaders + typed lookups (`race_load`, `bracket_pace`, `elite_time`, `substitutes_for`) |
 | `resilio/core/hyrox/classify.py` | Activity name → HYROX sport type (D7) |
 | `resilio/core/hyrox/analysis.py` | Pure functions: goal check, run decay, Roxzone share, compromised-run penalty, station gaps, limiter |
@@ -143,9 +156,11 @@ Top 100, Season 7, Rappelt26, tier A: men/women times for running 8 km, the 8 st
 "station times include the walk-in". Sled rows carry `"comparable_across_venues": false` (H20).
 
 ### `station_substitutes.json` (D5)
-`{"source": "REF §8", "tier": "E", "substitutes": {"sled_push": [{"key": "nm_treadmill_push", "text": "Non-motorised
-treadmill push"}, {"key": "heavy_prowler", "text": "Heavy prowler"}, {"key": "backward_drag", "text": "Backward drag"}]}}`.
-No other stations in v1.
+One entry per table row in D5: `{"substitutes": {"<station>": [{"key", "text", "needs": "<equipment field or null>",
+"load_rule": "race_load_total | race_load_each | rpe_matched | none", "source", "tier"}]}}`. Keys: `nm_treadmill_push`,
+`heavy_prowler`, `backward_drag` (sled_push); `row_erg_rpe`, `bike_rpe` (ski_erg); `ski_erg_rpe`, `bike_rpe` (row_erg);
+`wall_ball_marked_height`, `thruster` (wall_balls); `db_front_rack_lunge`, `kb_front_rack_lunge` (sandbag_lunges);
+`db_farmers` (farmers_carry). No sled_pull entry (see D5).
 
 ### Knowledge JSON `docs/knowledge/hyrox_coach_rules.json`
 - Header: `schema_version "1.0"`, `target_agent "Head Coach"` (D6), `language "en"`, `last_updated "2026-11-28"`,
@@ -286,6 +301,11 @@ class HyroxProfile(BaseModel):
 | `core/guardrails/volume.py::goal_adjustments` | `.get` default 1.0 — unchanged, documented | — |
 | `core/guardrails/recovery.py` race-distance branch | no HYROX recovery-days source → existing default branch, documented | — |
 
+R2: the inline tables (`goal.py` horizons, `validation.py` `PHASE_STANDARDS` / `RECOMMENDED_CTL` /
+`TYPICAL_TRAINING_DURATION`) are lifted to module constants without changing values, and
+`tests/unit/test_goal_type_tables.py` iterates every `GoalType` value (both enums) over every table: each lookup either
+returns an explicit entry or the table is documented as `.get`-with-default. A new enum value without entries fails it.
+
 ### Goal check (H13) — `analysis.goal_check(vdot, division, target_s)`
 1. `bracket_pace(division, target_s)` from `run_pace_by_finish.json`; outside the table or `null` → `status: "no_reference"`.
 2. T pace = midpoint of `calculate_training_paces(vdot).threshold_pace_range` (s/km).
@@ -347,10 +367,17 @@ class SegmentType(str, Enum): RUN = "run"; STATION = "station"; REST = "rest"
 class PaceSource(str, Enum):
     VDOT_EASY = "vdot_easy"; VDOT_THRESHOLD = "vdot_threshold"; VDOT_INTERVAL = "vdot_interval"; GOAL_BRACKET = "goal_bracket"
 
+class SubstitutionTrace(BaseModel):
+    station: HyroxStation
+    substitute_key: str                             # table key, or "custom"
+    text: str
+    source: Literal["table", "approved", "pending_approval"]
+    reason: str                                     # e.g. "no sled_and_turf in profile equipment"
+
 class HyroxSegment(BaseModel):
     segment_type: SegmentType
     station: Optional[HyroxStation] = None          # required when segment_type == station
-    substitute: Optional[str] = None                # table key, or "approved"
+    substitution: Optional[SubstitutionTrace] = None  # D5 trace, set by fill-targets or the coach
     distance_m: Optional[int] = None
     reps: Optional[int] = None
     duration_seconds: Optional[int] = None
@@ -406,7 +433,11 @@ last block must be `taper` and cover the final 1–2 weeks (H18). CLI `resilio h
 
 ### Target fill — `resilio hyrox fill-targets --file week.json [--overwrite]`
 Like `lift suggest-loads`. Station `load_kg = race_load(division, station) × load_pct_of_race / 100`, rounded to 0.5 kg;
-wall ball, sandbag and kettlebell loads snap to the athlete's available implement, else stay null with a reason. Run
+wall ball, sandbag and kettlebell loads snap to the athlete's available implement, else stay null with a reason.
+Equipment check (D5): a station the athlete cannot do gets the first table substitute whose `needs` the profile meets
+(an approved substitute takes precedence), with a `substitution` trace; loads follow the substitute's `load_rule`
+(`race_load_total` → total of the race load, `race_load_each` → per hand, `rpe_matched` → no load, target RPE kept).
+No table entry and nothing approved → the segment is left for the coach, who writes a `pending_approval` substitute. Run
 `pace_s_per_km` from `pace_source` (VDOT zones via `calculate_training_paces`, or `bracket_pace(goal)`). Erg
 `split_s_per_500m` = latest 1k benchmark average per 500 m (no benchmark → null, "prescribe by RPE"). The report lists
 every filled and unfilled field with its source. It never writes a number without a source.
@@ -422,7 +453,7 @@ adds `hyrox_planned_load`.
 |---|---|---|---|
 | V1 | Week has `hyrox_sessions` but the profile has no `hyrox` section, or the division is unknown | error | — |
 | V2 | More than 3 HYROX sessions in the week (all kinds count) | error | H7, Ketzer26 |
-| V3 | A station needs equipment the athlete lacks and has no table or approved substitute | error | D5 |
+| V3 | A station needs equipment the athlete lacks: substituted from the table or an approved substitute → warning with the trace; `pending_approval` → warning "athlete approval needed with this week"; missing equipment and no substitution at all → warning "unprescribable as written, add a substitution" (never an error, TR3) | warning | D5 |
 | V4 | Sandbag lunges at ≥ 100 % race load, or ≥ 75 wall balls in one session, 1–2 days before a key run (`key_workout`, or long_run / tempo / intervals / race) | error | H10 |
 | V5 | Same day as a run or strength session: < 3 h apart → error; 3–6 h → warning; a time missing → warning "cannot check" | error / warning | H8 |
 | V6 | `full_sim` < 14 days before the race, or a second full sim in the same block | error | H17 |
@@ -438,9 +469,40 @@ adds `hyrox_planned_load`.
 | V16 | Profile format is not singles | warning | D4 |
 | V17 | Station segment with null `load_kg`, or run segment with null pace, after fill | warning | "prescribe by RPE" |
 | V18 | Session kind not in the block's `allowed_kinds`, or more sessions than `hyrox_sessions_per_week` | warning | macro |
+| V19 | HYROX goal and a `long_run` workout planned > 90 min (estimated duration) | warning | H6 (D1) |
+| V20 | Planned hard sets per muscle group (lifting + HYROX stations, D2) above the hybrid-adjusted MRV | warning | existing lifting rule |
 
 Sled sessions never count as a legs day for the existing lifting placement rule (H11); `validate_lifting_week` does not
 change. Report-only fields, so no thresholds are invented: `run_time_share` (H5 ≈ 50 %) and `hard_time_share` (H4 ≈ 20 %).
+
+### Station work in lifting volume (D2)
+`station_muscles.json` (tier R, provisional; muscles from REF §8) maps stations to the existing landmark groups:
+
+| Station | Primary (1.0) | Secondary (0.5) |
+|---|---|---|
+| sled_push | quads | glutes, calves |
+| sled_pull | back | hamstrings, glutes, grip |
+| sandbag_lunges | quads, glutes | hamstrings, core |
+| wall_balls | quads | glutes, shoulders |
+| farmers_carry | grip | core, back |
+| ski_erg, row_erg, burpee_broad_jump | not counted (aerobic / power) | — |
+
+One station segment = 1 hard set per round (`# PROVISIONAL (R)`); `rpe_matched` substitutes (ergs, bike) count nothing,
+load-based substitutes count like their station. `grip` has no landmark in `volume_landmarks.json`, so it is reported as
+a count with no MEV/MAV/MRV status (nothing invented). Wiring:
+- Planned: `resilio/core/lifting/prescription.py::planned_volume` gains an optional `hyrox_sessions` argument;
+  `validate_week_lifting` passes the week's `hyrox_sessions` (V20 uses the combined total). When the week has no HYROX
+  sessions the argument is empty and the result is identical (R1).
+- Completed: `lift volume --week-start D` adds the segments of planned HYROX sessions that adherence matched to an
+  activity in that week (Strava has no per-station detail). Output gains a `hyrox_sets` breakdown only when non-zero.
+
+### One combined weekly view (R4)
+- `plan validate-week`: one report. For weeks with `hyrox_sessions` the data gains `week_planned_load: {runs, strength,
+  hyrox, total}` (systemic and lower body; runs and strength from the same RPE × duration × multiplier path), next to
+  the existing fields. Weeks without HYROX keep exactly today's output.
+- `resilio week` and `resilio plan week`: `hyrox_sessions` appear in the same week payload as `workouts` and
+  `strength_sessions` (key present only when non-empty).
+- Calendar: one sync covers runs, gym and HYROX events.
 
 ### Load estimate
 `estimate_session_load(session) -> (systemic_au, lower_body_au)` = `calculate_base_effort_tss(target_rpe,
@@ -473,14 +535,20 @@ with distance sets for sled or carry templates is listed under the session.
 - `docs/coaching/hyrox_methodology.md` (like `lifting_methodology.md`): philosophy, diagnosis (archetype + limiter),
   periodization and compressed versions, weekly templates, placement rules, station playbook (tiers shown), taper, pacing,
   fuelling, injury monitoring, provisional multipliers.
+- Skills are **extended, not forked** (R3): HYROX is a reference file plus a branch ("if goal type is hyrox …") inside each
+  existing skill; same approval protocol; no new planning skill.
 - `.claude/skills/macro-plan-create/references/hyrox_macro.md`: phase mapping, `hyrox blocks set`, load targets with
-  `hyrox estimate-load`, lifting block alignment (D3), sim placement.
+  `hyrox estimate-load`, sim placement, and the lifting goal table (D3): which existing `lifting.goal` fits each HYROX
+  phase × archetype (e.g. foundation → `strength` or `hypertrophy_athletic`; specific build / race specificity / taper →
+  `maintenance`), proposed to the athlete; the athlete's choice wins; a goal change at a block boundary is a program change
+  (one `lift push` after approval).
 - `.claude/skills/weekly-plan-generate/references/hyrox_weekly.md`: session library → `HyroxSession` JSON examples,
   `fill-targets`, placement rules, what each validator message means.
 - `first-session`: HYROX intake (level, sex category, format, race date + target time, archetype, equipment, benchmarks,
   pasted previous result → `result add`, double days). Factual items batched; injury questions paced.
 - `weekly-analysis`: HYROX section (`hyrox adherence`, run decay on any sim, station work vs plan, logged RPE).
-- `weekly-plan-apply`: validation now covers HYROX; no Hevy push for HYROX.
+- `weekly-plan-apply`: validation now covers HYROX; after week approval it stores `pending_approval` substitutes
+  (`hyrox substitute approve`); no Hevy push for HYROX.
 - Every skill change mirrored in `.agents/skills/`. `CLAUDE.md` + `AGENTS.md`: a "HYROX" section after "Lifting (Hevy)"
   (data, planning, rules) and a methodology list entry. `docs/coaching/cli/cli_hyrox.md` + link in
   `docs/coaching/cli/index.md`.
@@ -492,11 +560,12 @@ with distance sets for sled or carry templates is listed under the session.
 Fixture athlete: Men Open, singles, race 12 weeks out (dates from the existing date helpers in a far-future window, no
 `freeze_time`), runner archetype, approved VDOT, equipment ski + row + treadmill + wall ball 6 kg / 3.00 m, **no sled**.
 Flow in a `tmp_path` repo with a `.git` marker: profile + `hyrox profile set` → `goal set --type hyrox` (goal check
-present) → macro with `hyrox_blocks` (foundation / specific_build / race_specificity / taper) → week 1 JSON (technique
-session + brick with ski, row and wall balls, no sled pull) → `hyrox fill-targets` → `plan validate-week` passes →
-`hyrox_planned_load.systemic_au > 0` and `target_systemic_load_au > 0` → `calendar sync --dry-run` shows the segment
-lines. Negative case in the same test: adding a sled-pull segment fails V3. Dashboard loaders read the plan without error
-(the field is ignored).
+present) → macro with `hyrox_blocks` (foundation / specific_build / race_specificity / taper) plus the athlete's lifting
+blocks → week 1 JSON with runs, strength sessions and HYROX sessions (technique + brick with a sled push) →
+`hyrox fill-targets` substitutes the sled push from the table with a trace → `plan validate-week` passes with a V3
+warning → `week_planned_load.total > 0`, `target_systemic_load_au > 0`, and lifting planned volume includes station
+sets → `calendar sync --dry-run` shows runs, gym and HYROX events → `hyrox adherence --week 1`. A sled-pull segment with no
+substitution gives a warning, never an error (TR3). Dashboard loaders read the plan without error.
 
 ---
 
@@ -517,22 +586,26 @@ names the file.
 | `tests/unit/test_hyrox_schemas.py` | profile round-trip; `AthleteProfile` without `hyrox` loads; division property; sled benchmark needs surface; session/segment validation |
 | `tests/unit/test_hyrox_analysis.py` | decay, Roxzone share, penalty with/without fresh 1k, station gaps exclude sleds, limiter cut-offs, goal-check bands (worked example T 4:00 → 4:33–5:00) |
 | `tests/unit/test_hyrox_store.py` | result add/list/show, duplicate → error, `--replace` archives |
-| `tests/unit/test_hyrox_prescription.py` | V1–V18, one pass + one fail each; load estimate per kind; fill-targets sources and nulls |
+| `tests/unit/test_hyrox_prescription.py` | V1–V20, one pass + one fail each; substitution traces; load estimate per kind; fill-targets sources and nulls |
 | `tests/unit/test_hyrox_api.py`, `tests/unit/test_hyrox_cli.py` | envelopes, exit codes; CLI tests `chdir` to `tmp_path` with `.git` |
 | `tests/unit/test_plan.py`, `test_api_plan.py`, `test_validation_api.py` (extend) | hyrox entries in goal tables; `validate_week_plan` wiring; a week without `hyrox_sessions` is unchanged |
 | `tests/unit/test_calendar_sync.py` (extend) | HYROX event title, description, UID |
 | `tests/integration/test_skill_hyrox_contract.py` | skills ↔ CLI contract, both trees |
 | `tests/integration/test_hyrox_e2e.py` | HX5 flow |
+| `tests/integration/test_no_regression_running_lifting.py` + `tests/fixtures/regression/` | R1: running + lifting athlete (no `hyrox`); macro plan, week JSON, validate-week output, load numbers equal golden files captured before HX1 |
+| `tests/unit/test_goal_type_tables.py` | R2: every `GoalType` value × every goal-keyed table |
+| `tests/unit/test_lifting_prescription.py` (extend) | D2: station sets added with 1.0/0.5 weights; no HYROX sessions → identical volume |
 
 Gate per phase: `poetry run pytest tests/unit tests/integration -q` and
 `poetry run pytest tests/backend/test_knowledge_jsons.py -q` green (the known pre-existing failures listed in
-`backend/CLAUDE.md` excepted), and no change for athletes without `hyrox`.
+`backend/CLAUDE.md` excepted), including the R1 regression test (no change for athletes without `hyrox`).
 
 ## Non-goals (v1)
 Doubles/relay prescription (D4), results scraping, HYROX writes to Hevy (D2), a new lifting goal (D3), percentile tables,
 multiplier calibration, dashboard HYROX views, backend agents, nutrition plans beyond the methodology text.
 
 ## Open items to re-check later
+- Sled pull substitute: none in the table (D5); add one when the developer picks it.
 - Full texts: Fernández-Navarrete 2026 (percentiles → limiter v2), Davids 2026, the "80/20 for HYROX" review.
 - Multipliers: calibrate after ~8 weeks of logged session RPE and next-day run quality.
 - Rulebook 2027/28 (June 2027): update `divisions.json` and bump `season`.
