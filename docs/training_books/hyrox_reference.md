@@ -5,8 +5,9 @@
 > `research/by-claude/hyrox/02_hyrox_resource_directory.md`. The Gemini draft is used only through
 > `research/by-claude/hyrox/03_gemini_audit.md`.
 >
-> Superseded locally: the equipment substitutes in §8 (sled push alternatives) are not used by the coach;
-> full race equipment is assumed (spec D5, 2026-11-28).
+> Edited for the coach (spec D5, 2026-11-28): every HYROX athlete is assumed to have the full race
+> equipment, so equipment-access inputs and station alternatives were removed from this copy. The
+> original text stays in `research/`.
 
 
 ---
@@ -78,12 +79,6 @@ Required:
   Pro division for most age groups).
 - **Running benchmark**: a recent 5 km or 10 km time → VDOT → Daniels paces (existing Resilio tools).
 - **Current training load**: weekly run km and sessions, lifting sessions (Hevy), other sports.
-- **Equipment access** (decides what can be prescribed):
-  - sled and turf (or sled substitutes)
-  - SkiErg and RowErg (Concept2)
-  - wall-ball target at 2.70 m or 3.00 m and a ball of the race weight
-  - sandbag, kettlebells or dumbbells for carries
-  - treadmill
 - **Days and time per day available**, and whether double days are possible (needed to keep ≥ 6 h
   between conflicting sessions).
 
@@ -420,8 +415,7 @@ in Z2 erg sessions and 1 km repeats.
 after lunges (Run 3 +14 s) [Transition26]. Cues: drive low, keep momentum, avoid long resets
 [RedBull-Dearden]. Push at a height that sends force straight forward [Rogue]. Choose deliberately
 between locked arms and a shoulder drive (E). Taking short pauses can make the next run easier
-[RedBull-stations] (E). Train: heavy sled intervals, then a run straight after. With no sled, use
-a non-motorised treadmill push, heavy prowler or a backward drag (E).
+[RedBull-stations] (E). Train: heavy sled intervals, then a run straight after.
 
 **3. Sled Pull (50 m)** — grip, back, hip hinge. A big trainable gain station (−29 % elite
 improvement) [GutierrezHellin26]. Cues: hip hinge and walk back using bodyweight leverage. Manage the

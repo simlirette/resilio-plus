@@ -96,3 +96,19 @@ def test_weekly_reference_examples_are_valid_sessions():
 
 def test_mentioned_command_list_is_not_empty():
     assert len(_mentioned_commands()) >= 12
+
+
+SUBSTITUTE_MARKERS = ["substitut", "with no sled", "prowler", "backward drag", "non-motorised",
+                      "equipment access", "(or sled"]
+
+
+def test_training_book_copy_has_no_substitute_guidance():
+    """D5 (2026-11-28): full race equipment is assumed, so the coach-facing copy gives no substitutes."""
+    text = _read("docs/training_books/hyrox_reference.md").lower()
+    found = [m for m in SUBSTITUTE_MARKERS if m in text]
+    assert not found, f"docs/training_books/hyrox_reference.md still has substitute guidance: {found}"
+
+
+def test_research_source_untouched():
+    """research/ keeps the original text; only the training_books copy is edited."""
+    assert "With no sled, use" in _read("research/by-claude/hyrox/01_hyrox_coaching_reference.md")
