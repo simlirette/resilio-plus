@@ -8,6 +8,8 @@ argument-hint: "baseline_vdot=<number>"
 
 # Macro Plan Create (Executor)
 
+> If the goal is hyrox, read `references/hyrox_macro.md`.
+
 Use CLI only.
 
 ## Preconditions (block if missing)

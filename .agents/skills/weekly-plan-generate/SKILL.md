@@ -8,6 +8,8 @@ argument-hint: "[optional-notes]"
 
 # Weekly Plan Generate (Workout Designer)
 
+> If the goal is hyrox or the week has HYROX sessions, read `references/hyrox_weekly.md`.
+
 Designs exact workouts using AI coaching judgment. Do not apply/save the plan.
 
 ## Preconditions (block if missing)

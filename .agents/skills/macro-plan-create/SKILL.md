@@ -6,6 +6,8 @@ compatibility: Codex CLI/IDE; requires local resilio CLI and repo context
 
 # Macro Plan Create (Executor)
 
+> If the goal is hyrox, read `references/hyrox_macro.md`.
+
 Use CLI only.
 
 ## Preconditions (block if missing)

@@ -9,6 +9,8 @@ argument-hint: "approved_file=<path>"
 
 # Weekly Plan Apply (Executor)
 
+> If the week JSON has `hyrox_sessions`, read `references/hyrox_apply.md`.
+
 ## SCOPE LOCK
 
 This skill's ONLY job is to validate and persist a pre-approved JSON.

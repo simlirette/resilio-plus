@@ -6,6 +6,8 @@ compatibility: Codex CLI/IDE; requires local resilio CLI and repo context
 
 # Weekly Analysis: Comprehensive Training Review
 
+> If the goal is hyrox or the week had HYROX sessions, read `references/hyrox_review.md`.
+
 ## Overview
 
 This skill provides complete weekly training analysis by:
