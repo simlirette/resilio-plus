@@ -32,6 +32,17 @@ def week_command(ctx: typer.Context) -> None:
         success_message=_build_success_message(result),
     )
 
+    # HYROX add-on (R4): same week view; key present only when the week has HYROX sessions.
+    if envelope.ok and isinstance(envelope.data, dict) and getattr(result, "week_start", None):
+        try:
+            from resilio.api.hyrox import week_hyrox_sessions
+
+            hyrox = week_hyrox_sessions(result.week_start)
+            if hyrox:
+                envelope.data["planned_hyrox_sessions"] = hyrox
+        except Exception:
+            pass
+
     # Output JSON
     output_json(envelope)
 

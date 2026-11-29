@@ -549,3 +549,30 @@ def completed_station_sets(week_start: date, hevy_workouts: list) -> dict:
     sets = station_set_counts(done, skip=skip)
     return {"sets": sets, "sessions_counted": len(done),
             "deduplicated_with_hevy": sorted(f"{d.isoformat()} {st}" for d, st in planned_pairs & skip)}
+
+
+def week_hyrox_sessions(week_start: date) -> list[dict]:
+    """Planned HYROX sessions of the plan week starting on week_start, for the combined week view (R4).
+
+    Empty when the week has none, so `resilio week` output is unchanged for athletes without HYROX.
+    """
+    from resilio.core.hyrox.prescription import estimate_session_load, session_description
+
+    plan = _plan_or_none()
+    if plan is None:
+        return []
+    week = next((w for w in plan.weeks if w.start_date == week_start), None)
+    if week is None or not week.hyrox_sessions:
+        return []
+    prof = get_hyrox_profile()
+    division = None if is_hyrox_error(prof) else prof.division
+    out = []
+    for s in sorted(week.hyrox_sessions, key=lambda x: x.date):
+        load = estimate_session_load(s)
+        out.append({"date": s.date.isoformat(), "day_name": s.date.strftime("%A").lower(), "kind": s.kind,
+                    "title": s.title, "time_of_day": s.time_of_day, "duration_minutes": s.duration_minutes,
+                    "target_rpe": s.target_rpe, "key_session": s.key_session, "status": s.status,
+                    "description": session_description(s, division),
+                    "planned_systemic_load_au": load["systemic_au"],
+                    "planned_lower_body_load_au": load["lower_body_au"]})
+    return out

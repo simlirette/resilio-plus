@@ -307,6 +307,36 @@ def build_strength_event(
                         sess.duration_minutes, reminder_min, uid, settings.timezone, tz_offset)
 
 
+def build_hyrox_event(
+    sess,
+    settings: GoogleCalendarSettings,
+    tz_offset: Optional[str] = None,
+    division: Optional[str] = None,
+) -> dict:
+    """Build Google Calendar event dict for a HYROX session (segments listed in the description)."""
+    from resilio.core.hyrox.prescription import session_description
+
+    kind = getattr(sess.kind, "value", sess.kind)
+    uid = _resilio_uid(sess.date, f"hyrox-{kind}", sess.week_number)
+    summary = f"🏁 HYROX · {sess.title or kind.replace('_', ' ')}"
+    description = session_description(sess, division)
+    start_time = sess.time_of_day or _strength_day_time(sess.day_of_week, settings)
+    reminder_min = settings.reminders.get("hyrox", settings.reminders.get("strength", 30))
+    return _timed_event(summary, description, sess.date, start_time,
+                        sess.duration_minutes, reminder_min, uid, settings.timezone, tz_offset)
+
+
+def _hyrox_division() -> Optional[str]:
+    """Division for wall-ball target heights; None when unknown (description omits the height)."""
+    try:
+        from resilio.api.hyrox import get_hyrox_profile, is_hyrox_error
+
+        prof = get_hyrox_profile()
+        return None if is_hyrox_error(prof) else prof.division
+    except Exception:
+        return None
+
+
 def _event_fingerprint(event: dict) -> str:
     """Stable hash of the fields we care about to detect changes."""
     return json.dumps(
@@ -394,6 +424,7 @@ class PlanToCalendarSync:
         # Build desired events (only today-forward)
         desired: dict[str, dict] = {}  # uid → event_body
         tz_offset = None  # derived per event from settings.timezone (DST-aware)
+        hyrox_division: Optional[str] = None  # looked up once, only when a week has HYROX sessions
 
         for week in weeks:
             for workout in week.workouts:
@@ -407,6 +438,16 @@ class PlanToCalendarSync:
                 if sess.date < today:
                     continue
                 ev = build_strength_event(sess, self._settings, tz_offset)
+                uid = ev["extendedProperties"]["private"]["resilio_uid"]
+                desired[uid] = ev
+
+            hyrox_sessions = getattr(week, "hyrox_sessions", None) or []
+            if hyrox_sessions and hyrox_division is None:
+                hyrox_division = _hyrox_division() or ""
+            for sess in hyrox_sessions:
+                if sess.date < today:
+                    continue
+                ev = build_hyrox_event(sess, self._settings, tz_offset, hyrox_division or None)
                 uid = ev["extendedProperties"]["private"]["resilio_uid"]
                 desired[uid] = ev
 
