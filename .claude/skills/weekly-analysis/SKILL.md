@@ -7,6 +7,8 @@ argument-hint: ""
 
 # Weekly Analysis: Comprehensive Training Review
 
+> If the goal is hyrox or the week had HYROX sessions, read `references/hyrox_review.md`.
+
 ## Overview
 
 This skill provides complete weekly training analysis by:

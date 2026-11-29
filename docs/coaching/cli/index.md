@@ -40,6 +40,7 @@ resilio plan week --next     # Next week's plan → [Planning Commands](cli_plan
 - [**Planning**](cli_planning.md) - Macro plans, weekly validation, plan updates (`resilio plan`)
 - [**Approvals**](cli_planning.md#resilio-approvals-status) - Approval state for plan apply (`resilio approvals`)
 - [**VDOT & Pacing**](cli_vdot.md) - Calculate, predict, adjust paces (`resilio vdot`)
+- [**HYROX**](cli_hyrox.md) - HYROX profile, goal check, results, blocks, session targets, adherence (`resilio hyrox`)
 
 ### Safety & Validation
 - [**Risk Assessment**](cli_risk.md) - Injury risk, forecasting, taper status (`resilio risk`)

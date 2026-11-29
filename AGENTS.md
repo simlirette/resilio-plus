@@ -185,6 +185,7 @@ resilio weather week --start YYYY-MM-DD  # Weekly forecast; use before any sched
 - **[Daniels' Running Formula](docs/training_books/daniel_running_formula.md)**
 - **[Faster Road Racing](docs/training_books/faster_road_racing_pete_pfitzinger.md)**
 - **[Run Less, Run Faster](docs/training_books/run_less_run_faster_bill_pierce.md)**
+- **[HYROX reference](docs/training_books/hyrox_reference.md)** (HYROX goals only; operational guide: `docs/coaching/hyrox_methodology.md`)
 
 **Comprehensive guide**: `docs/coaching/methodology.md`
 
@@ -336,6 +337,52 @@ The project MCP server `hevy` (`.mcp.json`, `hevy-mcp@6.1.16`, key from the `HEV
 is for reads and one-off requests (e.g. "build me a 30 min upper session today"). Program changes go to
 Hevy through `resilio lift push`, never by retyping them into MCP calls. Any MCP write needs the
 athlete's explicit approval of the exact content first. Never print the API key.
+
+---
+
+## HYROX (add-on)
+
+Only for athletes with a hyrox goal or a HYROX profile; nothing below changes running + lifting coaching.
+HYROX configures the existing pipeline: runs are still planned by the VDOT, progression, 80/20 and
+guardrail logic; lifting by the Hevy program and its validator. HYROX adds a goal type, a profile
+section, `hyrox_sessions` in the same week JSON, `hyrox_blocks` in the macro plan, and rules H1–H25
+(`docs/knowledge/hyrox_coach_rules.json`). Methodology: `docs/coaching/hyrox_methodology.md`.
+CLI reference: `docs/coaching/cli/cli_hyrox.md`.
+
+**Data and analysis**
+
+```bash
+resilio hyrox profile set --level open --sex men --archetype runner
+resilio goal set --type hyrox --date YYYY-MM-DD --time H:MM:SS   # + goal check (H13)
+resilio hyrox benchmark add --test ski_1000m --time 4:05 --date YYYY-MM-DD
+resilio hyrox result add --file result.json                      # athlete-provided splits only
+resilio hyrox analyze                                            # decay, Roxzone, limiter
+```
+
+**Planning** (same skills and approval protocol; HYROX lives in `references/hyrox_*.md`)
+
+```bash
+resilio hyrox blocks set --file blocks.json
+resilio hyrox fill-targets --file /tmp/weekly_plan_wN.json
+resilio hyrox estimate-load --file /tmp/weekly_plan_wN.json
+resilio plan validate-week --file /tmp/weekly_plan_wN.json       # one report: runs + lifting + HYROX
+resilio hyrox adherence --week N
+```
+
+**Rules**
+
+- Full race equipment is required. Onboarding asks once ("Do you have access to a gym with the full
+  HYROX equipment?"); if not, no HYROX plan: suggest a HYROX Training Club or an equipped gym. A one-off
+  gap (travel, closed gym) is adapted in chat for that session only.
+- Never invent a load, pace or benchmark: loads come from `divisions.json`, paces from VDOT or the goal
+  bracket, erg splits from the athlete's tests (`fill-targets`).
+- ≤ 3 HYROX sessions/week; no key run within 48 h after heavy lunges or ≥ 75 wall balls; same-day
+  sessions ≥ 6 h apart (3 h minimum); ≤ 1 full simulation per block, ≥ 14 days before the race;
+  taper −40–60 %; long run ≤ ~90 min; running ≈ 50 % of weekly time.
+- `target_systemic_load_au` includes HYROX work (never 0 for a HYROX week). Station sets count in
+  lifting volume (Hevy-logged station work counts once).
+- No Hevy writes for HYROX. Results are never scraped from results.hyrox.com or any other site.
+- Singles only in v1 (Doubles/Relay stored, Singles rules applied).
 
 ---
 

@@ -5,6 +5,8 @@ description: Onboard new athletes with complete setup workflow including authent
 
 # First Session: Athlete Onboarding
 
+> If the athlete chooses a HYROX goal, read `references/hyrox_intake.md` (equipment question first).
+
 ## Overview
 
 This skill guides complete athlete onboarding from authentication to goal setting. The workflow ensures historical data is available before profile setup, enabling data-driven questions instead of generic prompts.
