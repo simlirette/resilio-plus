@@ -1,0 +1,42 @@
+{
+  "source": "Sled push: research/by-claude/hyrox/01 §8 (tier E). Other stations: developer decision D5, 2026-11-28 (tier R).",
+  "tier": "E/R",
+  "caveat": "Substitutes keep a session prescribable when equipment is missing (principle TR3); each use is traced and shown as a warning. 'needs' names a HyroxEquipment field the athlete must have; null = not tracked, the coach confirms with the athlete. Sled pull has no entry yet.",
+  "review_by": "2027-06-30",
+  "station_requires": {
+    "ski_erg": ["ski_erg"],
+    "sled_push": ["sled_and_turf"],
+    "sled_pull": ["sled_and_turf"],
+    "burpee_broad_jump": [],
+    "row_erg": ["row_erg"],
+    "farmers_carry": ["kettlebells_kg"],
+    "sandbag_lunges": ["sandbag_kg"],
+    "wall_balls": ["wall_ball_kg", "wall_ball_target_m"]
+  },
+  "substitutes": {
+    "sled_push": [
+      {"key": "nm_treadmill_push", "text": "Non-motorised treadmill push", "needs": null, "load_rule": "none", "source": "REF §8", "tier": "E"},
+      {"key": "heavy_prowler", "text": "Heavy prowler push", "needs": null, "load_rule": "none", "source": "REF §8", "tier": "E"},
+      {"key": "backward_drag", "text": "Backward sled or band drag", "needs": null, "load_rule": "none", "source": "REF §8", "tier": "E"}
+    ],
+    "ski_erg": [
+      {"key": "row_erg_rpe", "text": "RowErg at matched RPE", "needs": "row_erg", "load_rule": "rpe_matched", "source": "D5 2026-11-28", "tier": "R"},
+      {"key": "bike_rpe", "text": "Bike at matched RPE", "needs": null, "load_rule": "rpe_matched", "source": "D5 2026-11-28", "tier": "R"}
+    ],
+    "row_erg": [
+      {"key": "ski_erg_rpe", "text": "SkiErg at matched RPE", "needs": "ski_erg", "load_rule": "rpe_matched", "source": "D5 2026-11-28", "tier": "R"},
+      {"key": "bike_rpe", "text": "Bike at matched RPE", "needs": null, "load_rule": "rpe_matched", "source": "D5 2026-11-28", "tier": "R"}
+    ],
+    "wall_balls": [
+      {"key": "wall_ball_marked_height", "text": "Wall ball to a marked height", "needs": "wall_ball_kg", "load_rule": "race_load_total", "source": "D5 2026-11-28", "tier": "R"},
+      {"key": "thruster", "text": "Dumbbell or kettlebell thruster", "needs": null, "load_rule": "race_load_total", "source": "D5 2026-11-28", "tier": "R"}
+    ],
+    "sandbag_lunges": [
+      {"key": "db_front_rack_lunge", "text": "Dumbbell front-rack walking lunge", "needs": null, "load_rule": "race_load_total", "source": "D5 2026-11-28", "tier": "R"},
+      {"key": "kb_front_rack_lunge", "text": "Kettlebell front-rack walking lunge", "needs": "kettlebells_kg", "load_rule": "race_load_total", "source": "D5 2026-11-28", "tier": "R"}
+    ],
+    "farmers_carry": [
+      {"key": "db_farmers", "text": "Dumbbell farmers carry", "needs": null, "load_rule": "race_load_each", "source": "D5 2026-11-28", "tier": "R"}
+    ]
+  }
+}

@@ -7,7 +7,7 @@ base effort (RPE × duration).
 
 This module handles:
 - Base effort calculation (RPE × duration_minutes)
-- Sport multiplier application (13 canonical sport types)
+- Sport multiplier application (19 canonical sport types, 6 of them HYROX)
 - Multiplier adjustments (leg day, elevation, long duration, race effort)
 - Session type classification (easy/moderate/quality/race)
 - Load persistence to activity files
@@ -77,6 +77,14 @@ DEFAULT_MULTIPLIERS = {
     SportType.WALK: (0.40, 0.30),  # Low intensity
     # Other/Unknown
     SportType.OTHER: (0.70, 0.30),  # Conservative default
+    # PROVISIONAL — HYROX ref §11 (research/by-claude/hyrox/01, tier R).
+    # Calibrate with session RPE and next-day run quality before trusting them.
+    SportType.HYROX_SIM: (1.00, 0.85),  # race-like systemic cost; runs + sleds/lunges load legs
+    SportType.HYROX_STATION: (0.75, 0.70),  # like a metcon, more leg-dominant
+    SportType.HYROX_SLED: (0.65, 0.60),  # concentric, low damage, heavy leg drive
+    SportType.HYROX_LUNGE_WB: (0.70, 0.85),  # eccentric; gates running quality 24-72 h
+    SportType.SKI_ERG: (0.85, 0.20),  # upper body + trunk
+    SportType.ROW_ERG: (0.90, 0.40),  # legs work, no impact
 }
 
 

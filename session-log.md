@@ -334,3 +334,43 @@ Rejected:
 - Running real-data checks without `python -P`; the main checkout shadows worktree code.
 Open:
 - Execution awaits the go-ahead; plan is uncommitted on the branch.
+
+## 2026-11-28 [saved] — HYROX design (HX1–HX5 spec + plan) [D5 superseded by 2026-11-28]
+Goal: Design HYROX as a first-class sport in the Claude Code coach.
+Decisions:
+- Recos D1–D7 in spec: HYROX race dominant goal; Strava+RPE record; no new lifting goal; Singles only; sourced substitutes only.
+- Knowledge JSON target_agent "Head Coach"; shared agent enum untouched, only JSON_FILES list grows.
+- Strava mapping by name keywords on non-run types only, so non-HYROX athletes see no change.
+- Unsourced cut-offs become warnings or report-only fields; three provisional (R) numbers flagged.
+Rejected:
+- Scraping results.hyrox.com or third-party sites (cease-and-desist, Oct 2026).
+- Coach-judgment station substitutes; untestable invented prescriptions.
+Open:
+- Athlete approval of D1–D7 before HX1 starts.
+- Commit untracked research/ so data files' sources exist in git.
+
+## 2026-11-28 [saved] — HYROX decisions approved; HX1 shipped [D5 superseded by 2026-11-28]
+Goal: Lock HYROX decisions and ship HX1 (data, rules, sport types, classification).
+Decisions:
+- HYROX is an add-on to running + lifting, gated on goal hyrox or profile.hyrox; skills extended, never forked.
+- D5 changed to TR3: substitutes from a fixed table, always warnings with a trace, never errors.
+- D2 changed: HYROX station work adds hard sets to lifting volume (1.0/0.5) to avoid double-dosing legs.
+- D3 changed: existing lifting goals per HYROX phase/archetype in hyrox_macro.md; athlete's choice wins.
+- R1 regression goldens captured pre-HYROX in tests/fixtures/regression/golden; never regenerate inside an HX phase.
+Rejected:
+- Golden snapshots with *_ts/*_at keys or CRLF-sensitive compare; both made the test flaky.
+- Calendar CLI in tests; it needs real config/auth. Build events offline instead.
+Open:
+- Sled pull has no table substitute; developer to pick one.
+- HX2 next on feat/hyrox-hx2 (profile, goal type, results, analysis).
+
+## 2026-11-28 [saved] — HYROX D5 superseded: full equipment assumed
+Goal: Drop equipment modelling from HYROX; athletes must have full race equipment.
+Decisions:
+- HYROX athletes need full race equipment; intake asks once, no plan built with gaps.
+- No equipment fields, equipment check or substitutes; table archived to docs/archive/station_substitutes_2026-11-28.json.
+- Equipment missing for one session (travel, closed gym): coach adapts it in chat as a one-off, not a rule.
+Rejected:
+- Substitute tables, substitution traces and pending-approval substitutes (earlier D5).
+Open:
+- HX2 on feat/hyrox-hx2.

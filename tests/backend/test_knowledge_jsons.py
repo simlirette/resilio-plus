@@ -1,4 +1,4 @@
-"""Validation tests for all 9 knowledge JSON files in docs/knowledge/."""
+"""Validation tests for all 10 knowledge JSON files in docs/knowledge/."""
 import json
 from pathlib import Path
 
@@ -19,6 +19,7 @@ JSON_FILES = [
     "biking_coach_power_rules.json",
     "head_coach_acwr_rules.json",
     "head_coach_interference_rules.json",
+    "hyrox_coach_rules.json",
     "lifting_coach_volume_rules.json",
     "nutrition_coach_fueling_rules.json",
     "recovery_coach_hrv_rules.json",

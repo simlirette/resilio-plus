@@ -1,0 +1,20 @@
+{
+  "source": "Rappelt et al. 2026, Frontiers in Physiology: Top 100, Season 7 (research/by-claude/hyrox/01 §5.3)",
+  "tier": "A",
+  "caveat": "Elite reference, not a target for most athletes. Station times include the walk-in from the station entry. Sled times depend on venue and turf: never compare them across venues (rule H20).",
+  "review_by": "2027-06-30",
+  "season": "Season 7",
+  "unit": "seconds",
+  "segments": {
+    "running": {"men": 1658, "women": 1817, "comparable_across_venues": true},
+    "ski_erg": {"men": 228, "women": 263, "comparable_across_venues": true},
+    "sled_push": {"men": 146, "women": 167, "comparable_across_venues": false},
+    "sled_pull": {"men": 207, "women": 238, "comparable_across_venues": false},
+    "burpee_broad_jump": {"men": 164, "women": 207, "comparable_across_venues": true},
+    "row_erg": {"men": 236, "women": 270, "comparable_across_venues": true},
+    "farmers_carry": {"men": 85, "women": 104, "comparable_across_venues": true},
+    "sandbag_lunges": {"men": 187, "women": 206, "comparable_across_venues": true},
+    "wall_balls": {"men": 235, "women": 239, "comparable_across_venues": true},
+    "roxzone": {"men": 250, "women": 274, "comparable_across_venues": true}
+  }
+}

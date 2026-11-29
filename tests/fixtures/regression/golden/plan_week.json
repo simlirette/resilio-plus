@@ -1,0 +1,229 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "current_week_number": 0,
+      "goal": {
+        "target_date": "2030-03-03",
+        "target_time": "0:45:00",
+        "type": "10k"
+      },
+      "plan_context": {
+        "conflict_policy": "ask_each_time",
+        "peak_volume_km": 31.0,
+        "starting_volume_km": 24.0
+      },
+      "total_weeks": 8,
+      "week_range": "Week 1 of 8",
+      "weeks": [
+        {
+          "end_date": "2030-01-13",
+          "is_recovery_week": false,
+          "notes": null,
+          "phase": "base",
+          "start_date": "2030-01-07",
+          "strength_sessions": [
+            {
+              "date": "2030-01-07",
+              "day_of_week": 0,
+              "duration_minutes": 60,
+              "exercises": [
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_BENCH",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    6,
+                    10
+                  ],
+                  "rest_seconds": 150,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Bench Press (Barbell)",
+                  "warmup_sets": 0
+                },
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_ROW",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    8,
+                    12
+                  ],
+                  "rest_seconds": 120,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Bent Over Row (Barbell)",
+                  "warmup_sets": 0
+                }
+              ],
+              "key_session": false,
+              "notes": null,
+              "session_type": "upper",
+              "source_tool": "hevy",
+              "status": "scheduled",
+              "time_of_day": "18:00",
+              "title": "Upper",
+              "week_number": 1
+            },
+            {
+              "date": "2030-01-09",
+              "day_of_week": 2,
+              "duration_minutes": 60,
+              "exercises": [
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_RDL",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    6,
+                    10
+                  ],
+                  "rest_seconds": 150,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Romanian Deadlift (Barbell)",
+                  "warmup_sets": 0
+                },
+                {
+                  "duration_seconds": null,
+                  "exercise_template_id": "TPL_SPLIT",
+                  "kind": "hypertrophy",
+                  "load_kg": null,
+                  "notes": null,
+                  "rep_range": [
+                    8,
+                    12
+                  ],
+                  "rest_seconds": 90,
+                  "sets": 3,
+                  "superset_group": null,
+                  "target_rir": 2,
+                  "title": "Split Squat (Dumbbell)",
+                  "warmup_sets": 0
+                }
+              ],
+              "key_session": false,
+              "notes": null,
+              "session_type": "legs",
+              "source_tool": "hevy",
+              "status": "scheduled",
+              "time_of_day": "18:00",
+              "title": "Legs",
+              "week_number": 1
+            }
+          ],
+          "target_systemic_load_au": 150.0,
+          "target_volume_km": 24.0,
+          "week_number": 1,
+          "workout_structure_hints": {
+            "intensity_balance": {
+              "low_intensity_pct": 0.85
+            },
+            "long_run": {
+              "emphasis": "steady",
+              "pct_range": [
+                25.0,
+                35.0
+              ],
+              "target_km": null
+            },
+            "quality": {
+              "max_sessions": 1,
+              "types": [
+                "strides_only"
+              ]
+            }
+          },
+          "workouts": [
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-08",
+              "day_of_week": 1,
+              "distance_km": 7.0,
+              "duration_minutes": 42,
+              "execution": null,
+              "hr_range_high": 141,
+              "hr_range_low": 122,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": false,
+              "notes": "Easy aerobic",
+              "pace_range": "6:00-6:30",
+              "pace_range_max_km": "6:30",
+              "pace_range_min_km": "6:00",
+              "phase": "base",
+              "purpose": "Build aerobic endurance and maintain base fitness",
+              "status": "scheduled",
+              "target_rpe": 4,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "easy"
+            },
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-10",
+              "day_of_week": 3,
+              "distance_km": 7.0,
+              "duration_minutes": 42,
+              "execution": null,
+              "hr_range_high": 141,
+              "hr_range_low": 122,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": false,
+              "notes": "Easy with 4 strides",
+              "pace_range": "6:00-6:30",
+              "pace_range_max_km": "6:30",
+              "pace_range_min_km": "6:00",
+              "phase": "base",
+              "purpose": "Build aerobic endurance and maintain base fitness",
+              "status": "scheduled",
+              "target_rpe": 4,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "easy"
+            },
+            {
+              "cooldown_km": 0.0,
+              "date": "2030-01-12",
+              "day_of_week": 5,
+              "distance_km": 10.0,
+              "duration_minutes": 61,
+              "execution": null,
+              "hr_range_high": 146,
+              "hr_range_low": 131,
+              "intensity_zone": "zone_2",
+              "intervals": null,
+              "key_workout": true,
+              "notes": "Steady long run",
+              "pace_range": "6:10-6:40",
+              "pace_range_max_km": "6:40",
+              "pace_range_min_km": "6:10",
+              "phase": "base",
+              "purpose": "Develop endurance and mental toughness for sustained efforts",
+              "status": "scheduled",
+              "target_rpe": 5,
+              "warmup_km": 0.0,
+              "week_number": 1,
+              "workout_type": "long_run"
+            }
+          ]
+        }
+      ]
+    },
+    "error_type": null,
+    "message": "Week 1 of 8: base phase (2030-01-07 to 2030-01-13)",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}

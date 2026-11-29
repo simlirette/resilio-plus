@@ -1,0 +1,9 @@
+[
+  {"id": "reg_run_1", "source": "strava", "sport_type": "Run", "name": "Morning Run", "date": "2030-01-08", "duration_seconds": 2700, "distance_meters": 7100, "perceived_exertion": 4},
+  {"id": "reg_trail_1", "source": "strava", "sport_type": "TrailRun", "name": "Trail loop", "date": "2030-01-12", "duration_seconds": 4200, "distance_meters": 10200, "elevation_gain_meters": 320, "perceived_exertion": 5},
+  {"id": "reg_lift_1", "source": "strava", "sport_type": "WeightTraining", "name": "Legs", "date": "2030-01-09", "duration_seconds": 3600, "perceived_exertion": 7},
+  {"id": "reg_hiit_1", "source": "strava", "sport_type": "HIIT", "name": "Tabata", "date": "2030-01-11", "duration_seconds": 1800, "perceived_exertion": 8},
+  {"id": "reg_workout_1", "source": "strava", "sport_type": "Workout", "name": "Gym", "date": "2030-01-07", "duration_seconds": 3000, "perceived_exertion": 6},
+  {"id": "reg_row_1", "source": "strava", "sport_type": "Rowing", "name": "Row", "date": "2030-01-13", "duration_seconds": 1800, "perceived_exertion": 5},
+  {"id": "reg_ride_1", "source": "strava", "sport_type": "Ride", "name": "Commute", "date": "2030-01-10", "duration_seconds": 2400, "distance_meters": 15000, "perceived_exertion": 3}
+]

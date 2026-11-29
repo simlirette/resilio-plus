@@ -1,0 +1,21 @@
+{
+  "source": "Rivo run-pace analysis, 2025/26 season, ~700k results with complete splits (research/by-claude/hyrox/01 §5.2)",
+  "tier": "D",
+  "caveat": "Non-peer-reviewed. Average pace across the 8 runs for all finishers in each 5-minute finish bracket. null = no data in the source.",
+  "review_by": "2027-06-30",
+  "season": "2025/26",
+  "unit": "seconds per km",
+  "brackets": [
+    {"min_s": 3300, "max_s": 3599, "label": "55:00-59:59", "pace_s_per_km": {"men_open": 217, "women_open": null, "men_pro": 213, "women_pro": null}},
+    {"min_s": 3600, "max_s": 3899, "label": "1:00-1:04", "pace_s_per_km": {"men_open": 232, "women_open": 235, "men_pro": 224, "women_pro": 229}},
+    {"min_s": 3900, "max_s": 4199, "label": "1:05-1:09", "pace_s_per_km": {"men_open": 247, "women_open": 253, "men_pro": 238, "women_pro": 244}},
+    {"min_s": 4200, "max_s": 4499, "label": "1:10-1:14", "pace_s_per_km": {"men_open": 263, "women_open": 270, "men_pro": 253, "women_pro": 259}},
+    {"min_s": 4500, "max_s": 4799, "label": "1:15-1:19", "pace_s_per_km": {"men_open": 279, "women_open": 287, "men_pro": 266, "women_pro": 274}},
+    {"min_s": 4800, "max_s": 5099, "label": "1:20-1:24", "pace_s_per_km": {"men_open": 296, "women_open": 304, "men_pro": 281, "women_pro": 289}},
+    {"min_s": 5100, "max_s": 5399, "label": "1:25-1:29", "pace_s_per_km": {"men_open": 311, "women_open": 322, "men_pro": 294, "women_pro": 304}},
+    {"min_s": 5400, "max_s": 5699, "label": "1:30-1:34", "pace_s_per_km": {"men_open": 327, "women_open": 339, "men_pro": 308, "women_pro": 318}},
+    {"min_s": 5700, "max_s": 5999, "label": "1:35-1:39", "pace_s_per_km": {"men_open": 343, "women_open": 355, "men_pro": 323, "women_pro": 335}},
+    {"min_s": 6000, "max_s": 6299, "label": "1:40-1:44", "pace_s_per_km": {"men_open": 360, "women_open": 371, "men_pro": 335, "women_pro": 351}},
+    {"min_s": 6300, "max_s": 6599, "label": "1:45-1:49", "pace_s_per_km": {"men_open": 375, "women_open": 387, "men_pro": 351, "women_pro": 365}}
+  ]
+}

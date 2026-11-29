@@ -201,6 +201,16 @@ Example: 60 min at RPE 3 (easy) ≈ 42 AU; 60 min at RPE 8 (threshold) = 100 AU.
 | CrossFit/metcon      | 0.75     | 0.55       | High intensity                |
 | Yoga (flow)          | 0.35     | 0.10       | Low intensity recovery        |
 | Yoga (restorative)   | 0.00     | 0.00       | Pure recovery                 |
+| HYROX simulation / brick ⚠ | 1.00 | 0.85   | Race-like systemic cost; runs + sleds/lunges load the legs |
+| HYROX station strength-endurance ⚠ | 0.75 | 0.70 | Like a metcon, more leg-dominant |
+| HYROX sled-only ⚠    | 0.65     | 0.60       | Concentric, low muscle damage, heavy leg drive |
+| HYROX lunge / wall-ball ⚠ | 0.70 | 0.85      | Eccentric; gates running quality for 24–72 h |
+| SkiErg ⚠             | 0.85     | 0.20       | Upper body and trunk dominant |
+| RowErg ⚠             | 0.90     | 0.40       | Legs work, no impact          |
+
+⚠ **Provisional** (HYROX reference §11, tier R — Resilio estimates, not measured). Calibrate with session RPE and
+next-day run quality. HYROX types are assigned only when a non-run activity's name contains a HYROX keyword
+(`hyrox`, `sled`, `wall ball`, `ski erg`, `sim`, `brick`, …); runs always stay runs.
 
 ### Validated Examples (TSS-equivalent formula)
 
