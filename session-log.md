@@ -410,3 +410,14 @@ Rejected:
 - Editing or reordering existing running/lifting steps in SKILL.md files.
 Open:
 - HX5 end-to-end fixture and integration test on feat/hyrox-hx5.
+
+## 2026-11-29 [saved] — HYROX HX5 shipped; PRs hx1-hx5 opened
+Goal: Finish HYROX with an end-to-end test and open the stacked PRs.
+Decisions:
+- Training-book copy stripped of equipment inputs and substitutes; research/ untouched; contract test guards it.
+- E2E fixture: Men Open runner, 12 weeks, full flow from intake to dashboard in one tmp-repo test.
+- PRs stacked: hx1 -> main, each next PR based on the previous branch.
+Rejected:
+- Week fixtures that ignore validator advice; the e2e plans the way the skills instruct (H8 timing, target from estimate).
+Open:
+- Calibrate HYROX multipliers and the H5/limiter cut-offs with real data.
