@@ -1,0 +1,248 @@
+{
+  "template_version": "macro_template_v1",
+  "total_weeks": 12,
+  "weekly_volumes_km": [
+    24.0,
+    26.0,
+    28.0,
+    22.0,
+    29.0,
+    31.0,
+    26.0,
+    32.0,
+    33.0,
+    27.0,
+    22.0,
+    16.0
+  ],
+  "target_systemic_load_au": [
+    330.0,
+    270.0,
+    280.0,
+    230.0,
+    290.0,
+    300.0,
+    260.0,
+    310.0,
+    315.0,
+    270.0,
+    220.0,
+    160.0
+  ],
+  "workout_structure_hints": [
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "strides_only"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "tempo"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "tempo"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 0,
+        "types": []
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.9
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 2,
+        "types": [
+          "tempo",
+          "intervals"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.8
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 2,
+        "types": [
+          "tempo",
+          "intervals"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.8
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "intervals"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "strides_only"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          20,
+          30
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.9
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "strides_only"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "tempo"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 1,
+        "types": [
+          "tempo"
+        ]
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.85
+      }
+    },
+    {
+      "quality": {
+        "max_sessions": 0,
+        "types": []
+      },
+      "long_run": {
+        "emphasis": "steady",
+        "pct_range": [
+          25,
+          35
+        ]
+      },
+      "intensity_balance": {
+        "low_intensity_pct": 0.9
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # HX1–HX5 — HYROX in the Claude Code coach
 
-Date: 2026-11-28 · Precedent: `2026-10-14-sp2-sp5-lifting-design.md` · Status: **approved 2026-11-28** (decisions below are final)
+Date: 2026-11-28 · Precedent: `2026-10-14-sp2-sp5-lifting-design.md` · Status: **implemented 2026-11-29** (HX1–HX5; decisions below are final)
 
 Domain truth: `research/by-claude/hyrox/01_hyrox_coaching_reference.md` (cited `REF §n`). The Gemini file is used only
 through `03_gemini_audit.md`. Scope: `resilio/` package, CLI, skills, docs, tests. **No change in `backend/`, `apps/`, `packages/`.**

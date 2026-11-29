@@ -1,0 +1,30 @@
+[
+  {
+    "id": "e2e_brick",
+    "source": "strava",
+    "sport_type": "HIIT",
+    "name": "HYROX sled brick",
+    "date": "2030-01-08",
+    "duration_seconds": 3120,
+    "perceived_exertion": 7
+  },
+  {
+    "id": "e2e_run",
+    "source": "strava",
+    "sport_type": "Run",
+    "name": "Easy run",
+    "date": "2030-01-08",
+    "duration_seconds": 2700,
+    "distance_meters": 7000,
+    "perceived_exertion": 4
+  },
+  {
+    "id": "e2e_gym",
+    "source": "strava",
+    "sport_type": "Workout",
+    "name": "Gym",
+    "date": "2030-01-11",
+    "duration_seconds": 2400,
+    "perceived_exertion": 5
+  }
+]

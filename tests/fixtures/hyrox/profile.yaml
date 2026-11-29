@@ -1,0 +1,37 @@
+_schema:
+  format_version: 1.0.0
+  schema_type: profile
+name: HYROX E2E Athlete
+created_at: '2029-12-01'
+age: 34
+running_priority: equal
+conflict_policy: ask_each_time
+vital_signs:
+  resting_hr: 52
+  max_hr: 188
+constraints:
+  available_run_days:
+  - tuesday
+  - thursday
+  - saturday
+  - sunday
+  min_run_days_per_week: 3
+  max_run_days_per_week: 4
+goal:
+  type: 10k
+  target_date: '2030-03-03'
+other_sports:
+- sport: strength
+  frequency_per_week: 2
+  typical_duration_minutes: 60
+  typical_intensity: moderate
+lifting:
+  goal: hypertrophy_athletic
+  gym_days:
+  - monday
+  - wednesday
+  split:
+  - Upper
+  - Legs
+  protected_exercises:
+  - Romanian Deadlift (Barbell)

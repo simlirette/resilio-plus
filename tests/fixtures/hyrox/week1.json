@@ -1,0 +1,161 @@
+{
+  "weeks": [
+    {
+      "week_number": 1,
+      "phase": "base",
+      "start_date": "2030-01-07",
+      "end_date": "2030-01-13",
+      "target_volume_km": 24.0,
+      "target_systemic_load_au": 330.0,
+      "workouts": [
+        {
+          "date": "2030-01-08",
+          "day_of_week": 1,
+          "workout_type": "easy",
+          "distance_km": 7.0,
+          "pace_range": "6:00-6:30",
+          "target_rpe": 4,
+          "notes": "Easy aerobic"
+        },
+        {
+          "date": "2030-01-10",
+          "day_of_week": 3,
+          "workout_type": "easy",
+          "distance_km": 7.0,
+          "pace_range": "6:00-6:30",
+          "target_rpe": 4,
+          "notes": "Easy with 4 strides"
+        },
+        {
+          "date": "2030-01-12",
+          "day_of_week": 5,
+          "workout_type": "long_run",
+          "distance_km": 10.0,
+          "pace_range": "6:10-6:40",
+          "target_rpe": 5,
+          "key_workout": true,
+          "notes": "Steady long run"
+        }
+      ],
+      "strength_sessions": [
+        {
+          "date": "2030-01-07",
+          "day_of_week": 0,
+          "session_type": "upper",
+          "week_number": 1,
+          "title": "Upper",
+          "exercises": [
+            {
+              "exercise_template_id": "TPL_BENCH",
+              "title": "Bench Press (Barbell)",
+              "kind": "hypertrophy",
+              "sets": 3,
+              "rep_range": [
+                6,
+                10
+              ],
+              "target_rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_template_id": "TPL_ROW",
+              "title": "Bent Over Row (Barbell)",
+              "kind": "hypertrophy",
+              "sets": 3,
+              "rep_range": [
+                8,
+                12
+              ],
+              "target_rir": 2,
+              "rest_seconds": 120
+            }
+          ]
+        },
+        {
+          "date": "2030-01-09",
+          "day_of_week": 2,
+          "session_type": "legs",
+          "week_number": 1,
+          "title": "Legs",
+          "exercises": [
+            {
+              "exercise_template_id": "TPL_RDL",
+              "title": "Romanian Deadlift (Barbell)",
+              "kind": "hypertrophy",
+              "sets": 3,
+              "rep_range": [
+                6,
+                10
+              ],
+              "target_rir": 2,
+              "rest_seconds": 150
+            },
+            {
+              "exercise_template_id": "TPL_SPLIT",
+              "title": "Split Squat (Dumbbell)",
+              "kind": "hypertrophy",
+              "sets": 3,
+              "rep_range": [
+                8,
+                12
+              ],
+              "target_rir": 2,
+              "rest_seconds": 90
+            }
+          ]
+        }
+      ],
+      "is_recovery_week": false,
+      "hyrox_sessions": [
+        {
+          "date": "2030-01-08",
+          "day_of_week": 1,
+          "kind": "brick",
+          "title": "Sled brick",
+          "time_of_day": "07:00",
+          "duration_minutes": 50,
+          "target_rpe": 6,
+          "rounds": 3,
+          "rest_between_rounds_seconds": 120,
+          "segments": [
+            {
+              "segment_type": "run",
+              "distance_m": 1000,
+              "pace_source": "goal_bracket"
+            },
+            {
+              "segment_type": "station",
+              "station": "sled_push",
+              "distance_m": 50,
+              "load_pct_of_race": 100
+            }
+          ],
+          "notes": "Push low; settle the first 200 m of each run."
+        },
+        {
+          "date": "2030-01-10",
+          "day_of_week": 3,
+          "kind": "technique",
+          "title": "Wall balls + ski",
+          "time_of_day": "16:00",
+          "duration_minutes": 35,
+          "target_rpe": 4,
+          "segments": [
+            {
+              "segment_type": "station",
+              "station": "wall_balls",
+              "reps": 20,
+              "load_pct_of_race": 100
+            },
+            {
+              "segment_type": "station",
+              "station": "ski_erg",
+              "distance_m": 500,
+              "damper": 6
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

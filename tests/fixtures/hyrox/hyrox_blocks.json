@@ -1,0 +1,44 @@
+[
+  {
+    "start_week": 1,
+    "end_week": 3,
+    "focus": "foundation",
+    "hyrox_sessions_per_week": 2,
+    "allowed_kinds": [
+      "technique",
+      "brick"
+    ]
+  },
+  {
+    "start_week": 4,
+    "end_week": 7,
+    "focus": "specific_build",
+    "hyrox_sessions_per_week": 2,
+    "allowed_kinds": [
+      "brick",
+      "station_capacity",
+      "sled_intervals"
+    ]
+  },
+  {
+    "start_week": 8,
+    "end_week": 10,
+    "focus": "race_specificity",
+    "hyrox_sessions_per_week": 2,
+    "allowed_kinds": [
+      "half_sim",
+      "brick"
+    ],
+    "full_sim_week": 9
+  },
+  {
+    "start_week": 11,
+    "end_week": 12,
+    "focus": "taper",
+    "hyrox_sessions_per_week": 1,
+    "allowed_kinds": [
+      "technique",
+      "brick"
+    ]
+  }
+]
