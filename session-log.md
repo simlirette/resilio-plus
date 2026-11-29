@@ -398,3 +398,15 @@ Rejected:
 - Shell heredocs for code with quotes; the Bash tool breaks them. Write a file, append with Python.
 Open:
 - HX4 (skills + docs, first-session equipment question) next on feat/hyrox-hx4.
+
+## 2026-11-29 [saved] — HYROX HX4 shipped
+Goal: Ship HX4 (HYROX skills and docs) without touching the running + lifting skill flow.
+Decisions:
+- HYROX skill content lives only in references/hyrox_*.md; each SKILL.md gets one conditional line after its title.
+- Equipment question only in first-session/references/hyrox_intake.md, read only for a HYROX goal.
+- Contract test enforces one HYROX line per SKILL.md, identical references in both trees, and existing CLI commands.
+- CLAUDE.md/AGENTS.md: HYROX section after Hevy (MCP); insertions only.
+Rejected:
+- Editing or reordering existing running/lifting steps in SKILL.md files.
+Open:
+- HX5 end-to-end fixture and integration test on feat/hyrox-hx5.
