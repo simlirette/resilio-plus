@@ -160,3 +160,47 @@ def result_show(on: Optional[str] = typer.Option(None, "--date", help="YYYY-MM-D
 def analyze(on: Optional[str] = typer.Option(None, "--date", help="YYYY-MM-DD (default: latest)")) -> None:
     """Run decay, Roxzone share, compromised-run penalty, station gaps and limiter for a result."""
     _emit(api.analyze(on), "HYROX race analysis")
+
+
+# ------------------------------------------------------------------ HX3: prescription
+
+blocks_app = typer.Typer(help="HYROX macro blocks (aligned with running phases)")
+app.add_typer(blocks_app, name="blocks")
+
+
+@app.command(name="fill-targets")
+def fill_targets(
+    file: str = typer.Option(..., "--file", help="Weekly plan JSON with hyrox_sessions"),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace values already in the file"),
+) -> None:
+    """Fill station loads, run paces and erg splits from the division table, VDOT and tests (in place)."""
+    _emit(api.fill_targets_file(file, overwrite=overwrite), "HYROX targets filled")
+
+
+@app.command(name="estimate-load")
+def estimate_load(
+    file: Optional[str] = typer.Option(None, "--file", help="Weekly plan JSON: load of runs + strength + HYROX"),
+    kind: Optional[str] = typer.Option(None, "--kind", help="One hypothetical session: brick, half_sim, ..."),
+    minutes: Optional[int] = typer.Option(None, "--minutes"),
+    rpe: Optional[int] = typer.Option(None, "--rpe"),
+) -> None:
+    """Planned load (systemic + lower body) for a week JSON or one session kind (for macro targets)."""
+    _emit(api.estimate_load(file, kind, minutes, rpe), "HYROX load estimate")
+
+
+@blocks_app.command(name="set")
+def blocks_set(file: str = typer.Option(..., "--file", help="JSON list of HYROX blocks")) -> None:
+    """Replace the plan's HYROX blocks (validated against race date and running phases)."""
+    _emit(api.set_hyrox_blocks(file), "HYROX blocks saved")
+
+
+@blocks_app.command(name="get")
+def blocks_get() -> None:
+    """Show the plan's HYROX blocks."""
+    _emit(api.get_hyrox_blocks(), "HYROX blocks")
+
+
+@app.command(name="adherence")
+def adherence(week: int = typer.Option(..., "--week", help="Plan week number")) -> None:
+    """Planned HYROX sessions vs synced activities (same date, else ±1 day, by type)."""
+    _emit(api.get_adherence(week), f"HYROX adherence week {week}")

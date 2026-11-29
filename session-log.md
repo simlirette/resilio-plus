@@ -386,3 +386,15 @@ Rejected:
 - Regenerating existing goldens to add snapshots; new goldens are captured before the code they guard.
 Open:
 - HX3 next on feat/hyrox-hx3 (sessions, blocks, validator, D2 volume, combined view).
+
+## 2026-11-29 [saved] — HYROX HX3 shipped
+Goal: Ship HX3 (HYROX sessions, validator, D2 volume, one combined week view).
+Decisions:
+- HYROX checks run only for weeks with HYROX sessions or a hyrox goal; other weeks keep identical output.
+- 10K volume model kept for HYROX; H6 long run <= 90 min and H5 run share 40-60 % (provisional band) as warnings.
+- Station sets join lifting volume; completed station work also logged in Hevy (same date + title) counts once.
+- Empty hyrox_sessions/hyrox_blocks omitted from dumps; resilio week adds HYROX sessions only when present.
+Rejected:
+- Shell heredocs for code with quotes; the Bash tool breaks them. Write a file, append with Python.
+Open:
+- HX4 (skills + docs, first-session equipment question) next on feat/hyrox-hx4.

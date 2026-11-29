@@ -8,7 +8,8 @@ guardrails (80/20 rule, long run caps, hard/easy separation).
 """
 
 from resilio.schemas.lifting import ExercisePrescription, LiftingBlock
-from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
+from resilio.schemas.hyrox import HyroxSession, HyroxTrainingBlock
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_serializer, model_validator
 from typing import Optional, List, Literal
 from datetime import date
 from enum import Enum
@@ -490,6 +491,12 @@ class WeekPlan(BaseModel):
         description="Planned strength/gym sessions (separate from runs; no running volume impact)"
     )
 
+    # HYROX sessions (optional add-on; omitted from dumps when empty so non-HYROX weeks are unchanged)
+    hyrox_sessions: list[HyroxSession] = Field(
+        default_factory=list,
+        description="Planned HYROX bricks, simulations and station sessions (run segments not in target_volume_km)"
+    )
+
     # Metadata
     is_recovery_week: bool = Field(False, description="Is this a scheduled recovery week?")
     notes: Optional[str] = Field(None, description="Week-level notes or adjustments")
@@ -498,6 +505,13 @@ class WeekPlan(BaseModel):
         use_enum_values=True,
         populate_by_name=True,
     )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_hyrox(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("hyrox_sessions"):
+            data.pop("hyrox_sessions", None)
+        return data
 
 
 class VDOTHistoryEntry(BaseModel):
@@ -556,6 +570,12 @@ class MasterPlan(BaseModel):
         description="Lifting focus, sessions/week and weekly hard-set targets per week range",
     )
 
+    # HYROX periodization (add-on; omitted from dumps when empty)
+    hyrox_blocks: list[HyroxTrainingBlock] = Field(
+        default_factory=list,
+        description="HYROX focus and sessions/week per week range, aligned with running phases",
+    )
+
     # Volume progression
     starting_volume_km: float = Field(..., ge=0, description="Initial weekly volume")
     peak_volume_km: float = Field(..., ge=0, description="Peak weekly volume")
@@ -595,6 +615,13 @@ class MasterPlan(BaseModel):
         use_enum_values=True,
         populate_by_name=True,
     )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_hyrox(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("hyrox_blocks"):
+            data.pop("hyrox_blocks", None)
+        return data
 
 
 class PlanGenerationResult(BaseModel):

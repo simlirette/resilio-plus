@@ -221,7 +221,7 @@ def get_lift_progression(
 
 def get_lift_volume(
     week_start: Optional[str] = None, hybrid: bool = True
-) -> Union[VolumeReport, LiftError]:
+) -> Union[VolumeReport, dict, LiftError]:
     if week_start:
         try:
             start = date.fromisoformat(week_start)
@@ -235,12 +235,18 @@ def get_lift_volume(
         today = date.today()
         start = today - timedelta(days=today.weekday())
     store = _store()
-    return weekly_volume(
-        store.load_workouts(since=start, until=start + timedelta(days=6)),
-        catalog(),
-        start,
-        hybrid=hybrid,
-    )
+    workouts = store.load_workouts(since=start, until=start + timedelta(days=6))
+    report = weekly_volume(workouts, catalog(), start, hybrid=hybrid)
+    try:
+        from resilio.api.hyrox import completed_station_sets
+
+        hyrox = completed_station_sets(start, workouts)
+    except Exception:
+        hyrox = {}
+    if not hyrox.get("sets"):
+        return report  # no HYROX that week: unchanged output
+    report = weekly_volume(workouts, catalog(), start, hybrid=hybrid, extra_sets=hyrox["sets"])
+    return {**report.model_dump(mode="json"), "hyrox_station_sets": hyrox}
 
 
 # ------------------------------------------------------------------- profile
@@ -323,6 +329,12 @@ def validate_week_lifting(week: dict) -> dict:
         for w in week.get("workouts") or []
         if w.get("day_of_week") is not None
     ]
+    station_sets: dict = {}
+    if week.get("hyrox_sessions"):
+        from resilio.core.hyrox.prescription import parse_sessions, station_set_counts
+
+        hyrox_sessions, _errors = parse_sessions(week)  # errors are reported by the HYROX validator
+        station_sets = station_set_counts(hyrox_sessions)
     res = validate_lifting_week(
         sessions,
         workouts,
@@ -331,8 +343,11 @@ def validate_week_lifting(week: dict) -> dict:
         week_start=week_start,
         week_number=int(week.get("week_number") or 0),
         context=_week_context(week, week_start),
+        extra_sets=station_sets or None,
     )
     out = res.model_dump()
+    if station_sets:
+        out["hyrox_station_sets"] = station_sets
     return out
 
 

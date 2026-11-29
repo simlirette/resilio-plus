@@ -839,7 +839,8 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
         # Workouts and strength sessions inherit the week number when omitted
         # (export-week output and hand-written weeks often leave it out).
         if week_data.get("week_number") is not None:
-            for item in list(week_data.get("workouts") or []) + list(week_data.get("strength_sessions") or []):
+            for item in (list(week_data.get("workouts") or []) + list(week_data.get("strength_sessions") or [])
+                         + list(week_data.get("hyrox_sessions") or [])):
                 if isinstance(item, dict):
                     item.setdefault("week_number", week_data["week_number"])
 
@@ -937,6 +938,8 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
             # update omits them (run regeneration must not wipe the gym schedule)
             if not new_week.strength_sessions and plan.weeks[existing_idx].strength_sessions:
                 new_week.strength_sessions = plan.weeks[existing_idx].strength_sessions
+            if not new_week.hyrox_sessions and plan.weeks[existing_idx].hyrox_sessions:
+                new_week.hyrox_sessions = plan.weeks[existing_idx].hyrox_sessions
             plan.weeks[existing_idx] = new_week
         else:
             plan.weeks.append(new_week)
@@ -2523,6 +2526,19 @@ def validate_week_plan(
         errors.extend(lifting_result["errors"])
         warnings.extend(lifting_result["warnings"])
 
+    # HYROX add-on: only for weeks with HYROX sessions or a hyrox goal (otherwise output is unchanged)
+    hyrox_result = None
+    try:
+        from resilio.api.hyrox import is_hyrox_week, validate_week_hyrox
+
+        if is_hyrox_week(week):
+            hyrox_result = validate_week_hyrox(week)
+    except Exception as exc:  # defensive: HYROX must never break run validation
+        warnings.append(f"HYROX checks skipped: {exc}")
+    if hyrox_result is not None:
+        errors.extend(hyrox_result["errors"])
+        warnings.extend(hyrox_result["warnings"])
+
     # Check date alignment
     if "start_date" in week and "end_date" in week:
         try:
@@ -2560,6 +2576,10 @@ def validate_week_plan(
     }
     if lifting_result is not None:
         result["lifting_planned_volume"] = lifting_result["planned_volume"]
+    if hyrox_result is not None:
+        result["week_planned_load"] = hyrox_result.get("week_planned_load", {})
+        result["hyrox"] = {k: hyrox_result.get(k) for k in
+                           ("station_sets", "hyrox_run_km", "run_time_share", "hard_time_share")}
     return result
 
 

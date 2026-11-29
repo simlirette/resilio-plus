@@ -88,6 +88,18 @@ def planned_volume(sessions: Iterable, catalog: dict[str, CatalogEntry]) -> dict
     return {g: v for g, v in totals.items() if v}
 
 
+def mrv_warnings(vol: dict[str, float], run_load: Optional[str], hybrid: bool = True) -> list[str]:
+    """Groups whose planned hard sets exceed the (hybrid-adjusted) MRV."""
+    share = RUN_LOAD_REDUCTION_SHARE.get(run_load or "high", 1.0)
+    out = []
+    for g, lm in load_landmarks().items():
+        mrv = lm["MRV"] * (1 - lm.get("hybrid_reduction", 0.0) * share) if hybrid else lm["MRV"]
+        if vol.get(g, 0) > mrv:
+            out.append(f"{g}: {vol[g]:g} planned hard sets above MRV {mrv:.1f} "
+                       f"(running load {run_load or 'high'})")
+    return out
+
+
 def _lower_body_sets(session, catalog: dict[str, CatalogEntry]) -> int:
     return sum(e.sets for e in session.exercises
                if (c := catalog.get(e.exercise_template_id)) is not None and c.lower_body
@@ -103,6 +115,7 @@ def validate_lifting_week(
     week_number: int,
     hybrid: bool = True,
     context: Optional[LiftContext] = None,
+    extra_sets: Optional[dict[str, float]] = None,
 ) -> LiftValidation:
     """Errors block the week; warnings are coaching flags the coach must address or accept."""
     from resilio.core.plan import validate_strength_placement
@@ -159,14 +172,12 @@ def validate_lifting_week(
         res.warnings.append("No power/plyo exercise this week (profile include_power=true)")
 
     ctx = context or LiftContext()
-    share = RUN_LOAD_REDUCTION_SHARE.get(ctx.run_load or "high", 1.0)
     vol = planned_volume(sessions, catalog)
+    # HYROX station work (spec D2): its hard sets join the same volume so legs are not double-dosed.
+    for g, n in (extra_sets or {}).items():
+        vol[g] = vol.get(g, 0.0) + n
     res.planned_volume = vol
-    for g, lm in load_landmarks().items():
-        mrv = lm["MRV"] * (1 - lm.get("hybrid_reduction", 0.0) * share) if hybrid else lm["MRV"]
-        if vol.get(g, 0) > mrv:
-            res.warnings.append(f"{g}: {vol[g]:g} planned hard sets above MRV {mrv:.1f} "
-                                f"(running load {ctx.run_load or 'high'})")
+    res.warnings.extend(mrv_warnings(vol, ctx.run_load, hybrid))
     _resilio_plus_rules(sessions, catalog, ctx, res)
 
     # Placement vs runs: reuse the run-aware guardrail; sessions loaded with lower-body sets count as legs.

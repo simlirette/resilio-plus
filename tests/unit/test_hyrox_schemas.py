@@ -100,3 +100,91 @@ def test_profile_with_hyrox_dumps_it():
     dumped = prof.model_dump(mode="json")
     assert dumped["hyrox"]["level"] == "open"
     assert AthleteProfile(**dumped).hyrox.division == "men_open"
+
+
+# ------------------------------------------------------------------ HX3: sessions and blocks
+
+from resilio.schemas.hyrox import HyroxSegment, HyroxSession, HyroxTrainingBlock  # noqa: E402
+
+WEEK1 = Path(__file__).parent.parent / "fixtures" / "regression" / "week1.json"
+
+
+def _session(**kw) -> dict:
+    base = {"date": "2030-01-09", "day_of_week": 2, "week_number": 1, "kind": "brick",
+            "duration_minutes": 60, "target_rpe": 7, "rounds": 2,
+            "segments": [{"segment_type": "run", "distance_m": 1000, "pace_source": "goal_bracket"},
+                         {"segment_type": "station", "station": "sled_push", "distance_m": 50,
+                          "load_pct_of_race": 100}]}
+    base.update(kw)
+    return base
+
+
+def test_session_round_trip():
+    s = HyroxSession(**_session())
+    assert s.id.startswith("h_")
+    assert HyroxSession(**s.model_dump(mode="json")) == s
+
+
+def test_station_segment_needs_station():
+    with pytest.raises(ValidationError, match="station"):
+        HyroxSegment(segment_type="station", distance_m=50)
+
+
+def test_run_segment_cannot_name_a_station():
+    with pytest.raises(ValidationError):
+        HyroxSegment(segment_type="run", station="sled_push", distance_m=1000)
+
+
+@pytest.mark.parametrize("rpe", [0, 11])
+def test_session_rpe_bounds(rpe):
+    with pytest.raises(ValidationError):
+        HyroxSession(**_session(target_rpe=rpe))
+
+
+def test_no_substitution_field():
+    assert "substitution" not in HyroxSegment.model_fields  # D5 superseded
+
+
+def test_block_ordering_and_cap():
+    with pytest.raises(ValidationError):
+        HyroxTrainingBlock(start_week=5, end_week=4, focus="foundation", hyrox_sessions_per_week=1,
+                           allowed_kinds=["technique"])
+    with pytest.raises(ValidationError):
+        HyroxTrainingBlock(start_week=1, end_week=4, focus="foundation", hyrox_sessions_per_week=4,
+                           allowed_kinds=["technique"])
+
+
+def _week1() -> dict:
+    import json
+
+    raw = json.loads(WEEK1.read_text(encoding="utf-8"))["weeks"][0]
+    for w in raw["workouts"]:
+        w.setdefault("week_number", 1)
+    raw["workout_structure_hints"] = {
+        "quality": {"max_sessions": 1, "types": ["tempo"]},
+        "long_run": {"emphasis": "steady", "pct_range": [25, 35]},
+        "intensity_balance": {"low_intensity_pct": 0.85},
+    }
+    return raw
+
+
+def test_week_plan_without_hyrox_dumps_no_hyrox_key():
+    import json
+
+    from resilio.schemas.plan import WeekPlan
+
+    raw = _week1()
+    week = WeekPlan.model_validate(raw)
+    assert week.hyrox_sessions == []
+    assert "hyrox_sessions" not in week.model_dump(mode="json")
+
+
+def test_week_plan_with_hyrox_dumps_sessions():
+    import json
+
+    from resilio.schemas.plan import WeekPlan
+
+    raw = _week1()
+    raw["hyrox_sessions"] = [_session()]
+    week = WeekPlan.model_validate(raw)
+    assert week.model_dump(mode="json")["hyrox_sessions"][0]["kind"] == "brick"

@@ -427,6 +427,7 @@ adds `hyrox_planned_load`.
 | V17 | Station segment with null `load_kg`, or run segment with null pace, after fill | warning | "prescribe by RPE" |
 | V18 | Session kind not in the block's `allowed_kinds`, or more sessions than `hyrox_sessions_per_week` | warning | macro |
 | V19 | HYROX goal and a `long_run` workout planned > 90 min (estimated duration) | warning | H6 (D1) |
+| V21 | HYROX goal: running outside 40–60 % of total weekly time (runs + strength + HYROX); band provisional (R) | warning | H5 (2026-11-29) |
 | V20 | Planned hard sets per muscle group (lifting + HYROX stations, D2) above the hybrid-adjusted MRV | warning | existing lifting rule |
 
 Sled sessions never count as a legs day for the existing lifting placement rule (H11); `validate_lifting_week` does not
@@ -444,7 +445,7 @@ change. Report-only fields, so no thresholds are invented: `run_time_share` (H5 
 | farmers_carry | grip | core, back |
 | ski_erg, row_erg, burpee_broad_jump | not counted (aerobic / power) | — |
 
-One station segment = 1 hard set per round (`# PROVISIONAL (R)`). `grip` has no landmark in `volume_landmarks.json`, so it is reported as
+One station segment = 1 hard set per round (`# PROVISIONAL (R)`). Completed station work also logged in Hevy (same date, matching exercise title: sled, lunge, wall ball, carry) counts once (2026-11-29). `grip` has no landmark in `volume_landmarks.json`, so it is reported as
 a count with no MEV/MAV/MRV status (nothing invented). Wiring:
 - Planned: `resilio/core/lifting/prescription.py::planned_volume` gains an optional `hyrox_sessions` argument;
   `validate_week_lifting` passes the week's `hyrox_sessions` (V20 uses the combined total). When the week has no HYROX
