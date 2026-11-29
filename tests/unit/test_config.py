@@ -4,6 +4,7 @@ Unit tests for M2 - Config & Secrets module.
 Tests configuration loading, validation, and repository root detection.
 """
 
+from pathlib import Path
 
 import pytest
 import yaml
@@ -30,6 +31,40 @@ class TestGetRepoRoot:
         monkeypatch.chdir(tmp_path)
         with pytest.raises(FileNotFoundError, match="Could not find repository root"):
             get_repo_root()
+
+    def test_marker_in_home_directory_is_not_a_repo_root(self, tmp_path, monkeypatch):
+        """A stray .git or CLAUDE.md in the home folder must not make home the repo root.
+
+        On Windows the pytest temp dir lives under the home folder, so a home-level marker
+        used to be picked up from any temp directory.
+        """
+        home = tmp_path / "home"
+        work = home / "AppData" / "Local" / "Temp" / "work"
+        work.mkdir(parents=True)
+        (home / ".git").mkdir()
+        (home / "CLAUDE.md").write_text("x", encoding="utf-8")
+        monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+        monkeypatch.chdir(work)
+        with pytest.raises(FileNotFoundError, match="Could not find repository root"):
+            get_repo_root()
+
+    def test_repo_below_home_is_found(self, tmp_path, monkeypatch):
+        home = tmp_path / "home"
+        repo = home / "projects" / "resilio-plus"
+        (repo / "data" / "plans").mkdir(parents=True)
+        (repo / ".git").mkdir()
+        (home / ".git").mkdir()
+        monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+        monkeypatch.chdir(repo / "data" / "plans")
+        assert get_repo_root() == repo.resolve()
+
+    def test_outside_home_walks_to_filesystem_root(self, tmp_path, monkeypatch):
+        repo = tmp_path / "elsewhere" / "repo"
+        (repo / "sub").mkdir(parents=True)
+        (repo / "CLAUDE.md").write_text("x", encoding="utf-8")
+        monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
+        monkeypatch.chdir(repo / "sub")
+        assert get_repo_root() == repo.resolve()
 
 
 class TestLoadConfig:

@@ -42,6 +42,20 @@ ConfigResult = Union[Config, ConfigError]
 # ============================================================
 
 
+def _home_dir() -> Optional[Path]:
+    try:
+        return Path.home().resolve()
+    except (RuntimeError, OSError):  # no resolvable home (some service accounts)
+        return None
+
+
+def _same_dir(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b
+    except OSError:
+        return False
+
+
 def get_repo_root() -> Path:
     """
     Find repository root by walking up from current directory.
@@ -49,15 +63,29 @@ def get_repo_root() -> Path:
     Searches for either a .git directory or CLAUDE.md file to identify
     the repository root.
 
+    The home directory is a boundary: it is never taken as the repository root,
+    and a walk that starts inside it stops there. A stray ``~/.git`` or
+    ``~/CLAUDE.md`` would otherwise make the whole home folder look like the repo
+    (on Windows the temp directory lives under home, so every temp dir matched).
+
     Returns:
         Path to repository root
 
     Raises:
-        FileNotFoundError: If root cannot be determined (walked to filesystem root)
+        FileNotFoundError: If root cannot be determined (walked to filesystem root,
+            or reached the home directory)
     """
     current = Path.cwd()
+    home = _home_dir()
 
     while True:
+        # The home folder is never a resilio checkout; stop before accepting its markers.
+        if home is not None and _same_dir(current, home):
+            raise FileNotFoundError(
+                "Could not find repository root (.git or CLAUDE.md not found below the home "
+                "directory). Are you running from within the repository?"
+            )
+
         # Check for .git directory
         if (current / ".git").exists():
             return current
