@@ -28,6 +28,7 @@ class GoalType(str, Enum):
     TEN_K = "10k"
     HALF_MARATHON = "half_marathon"
     MARATHON = "marathon"
+    HYROX = "hyrox"  # HYROX race (spec 2026-11-28)
 
 
 class PlanPhase(str, Enum):

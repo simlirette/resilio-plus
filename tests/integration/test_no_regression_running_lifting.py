@@ -78,6 +78,7 @@ def athlete_repo(tmp_path, monkeypatch):
 def test_running_lifting_pipeline_unchanged(athlete_repo):
     repo = athlete_repo
     _check("init", _invoke(["init"]))
+    _check("profile_get", _invoke(["profile", "get"]))
     _check("approve_vdot", _invoke(["approvals", "approve-vdot", "--value", "45"]))
     _check("create_macro", _invoke([
         "plan", "create-macro", "--goal-type", "10k", "--race-date", "2030-03-03",
@@ -92,6 +93,7 @@ def test_running_lifting_pipeline_unchanged(athlete_repo):
     _check("plan_week", _invoke(["plan", "week", "--week", "1"]))
     _check("plan_show", _invoke(["plan", "show"]))
     _check("calendar_events", _calendar_events())
+    _check("profile_yaml_after_write", _profile_yaml_after_write(repo))
 
 
 def _calendar_events() -> list:
@@ -107,6 +109,15 @@ def _calendar_events() -> list:
     events = [build_run_event(w, week, settings) for w in week.workouts]
     events += [build_strength_event(s, settings) for s in week.strength_sessions]
     return _scrub(events)
+
+
+def _profile_yaml_after_write(repo: Path) -> dict:
+    """A profile write (here: profile set) must not add keys for athletes without HYROX."""
+    import yaml
+
+    _invoke(["profile", "set", "--name", "Regression Athlete"])
+    data = yaml.safe_load((repo / "data" / "athlete" / "profile.yaml").read_text(encoding="utf-8"))
+    return {"top_level_keys": sorted(data)}
 
 
 def test_activity_normalization_and_load_unchanged():

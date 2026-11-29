@@ -154,6 +154,7 @@ def _get_minimum_weeks(goal: GoalType) -> int:
         GoalType.TEN_K: 8,
         GoalType.HALF_MARATHON: 10,
         GoalType.MARATHON: 16,
+        GoalType.HYROX: 8,  # HYROX ref §9.1: the 8-week version needs an existing base
     }
     return minimums[goal]
 
@@ -190,6 +191,13 @@ def _get_phase_percentages(goal: GoalType, weeks_available: int) -> dict[str, fl
             "build": 0.50,
             "peak": 0.15,
             "taper": 0.10,
+        },
+        # HYROX ref §9.1 16-week template: foundation 4 / specific build 6 / race specificity 4 / taper 2
+        GoalType.HYROX: {
+            "base": 0.25,
+            "build": 0.375,
+            "peak": 0.25,
+            "taper": 0.125,
         },
     }
 

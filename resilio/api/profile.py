@@ -488,6 +488,7 @@ def set_goal(
     race_type: str,
     target_date: Optional[date],
     target_time: Optional[str] = None,
+    division: Optional[str] = None,
 ) -> Union[Goal, ProfileError]:
     """
     Set a new race goal.
@@ -543,16 +544,16 @@ def set_goal(
             message="target_date is required for race goals. Provide a date or set general_fitness.",
         )
 
+    if division is not None and goal_type != GoalType.HYROX:
+        return ProfileError(
+            error_type="validation",
+            message="--division only applies to hyrox goals.",
+        )
+
     # Create goal object
     # Convert date to ISO string if needed
     target_date_str = (
         target_date.isoformat() if isinstance(target_date, date) else target_date
-    )
-
-    goal = Goal(
-        type=goal_type,
-        target_date=target_date_str,
-        target_time=target_time,
     )
 
     # Update profile with new goal
@@ -566,6 +567,28 @@ def set_goal(
         )
 
     profile = profile_result
+
+    if goal_type == GoalType.HYROX:
+        from resilio.core.hyrox.data import HyroxDataError, race_load
+
+        division = division or (profile.hyrox.division if profile.hyrox else None)
+        if not division:
+            return ProfileError(
+                error_type="validation",
+                message="hyrox goals need a division: pass --division (e.g. men_open) "
+                "or set the HYROX profile first (resilio hyrox profile set --level open --sex men)",
+            )
+        try:
+            race_load(division, "sled_push")
+        except HyroxDataError as exc:
+            return ProfileError(error_type="validation", message=str(exc))
+
+    goal = Goal(
+        type=goal_type,
+        target_date=target_date_str,
+        target_time=target_time,
+        division=division,
+    )
     profile.goal = goal
 
     # Save updated profile

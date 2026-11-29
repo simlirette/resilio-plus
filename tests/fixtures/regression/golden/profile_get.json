@@ -1,0 +1,104 @@
+{
+  "exit_code": 0,
+  "payload": {
+    "data": {
+      "adaptation_thresholds": {
+        "acwr_elevated": 1.3,
+        "acwr_high_risk": 1.5,
+        "lower_body_load_threshold": 1.5,
+        "readiness_low": 50,
+        "readiness_very_low": 35,
+        "session_density_max": 2,
+        "tsb_overreached": -25
+      },
+      "age": 34,
+      "conflict_policy": "ask_each_time",
+      "constraints": {
+        "max_run_days_per_week": 4,
+        "max_time_per_session_minutes": 90,
+        "min_run_days_per_week": 3,
+        "unavailable_run_days": []
+      },
+      "current_weekly_run_km": null,
+      "goal": {
+        "target_date": "2030-03-03",
+        "target_time": "00:45:00",
+        "type": "10k"
+      },
+      "lifting": {
+        "accessory_rep_range": [
+          10,
+          15
+        ],
+        "blacklist": [],
+        "compound_rep_range": [
+          6,
+          10
+        ],
+        "goal": "hypertrophy_athletic",
+        "gym_days": [
+          "monday",
+          "wednesday"
+        ],
+        "include_power": true,
+        "increment_kg": {
+          "lower": 5.0,
+          "upper": 2.5
+        },
+        "min_reps": 5,
+        "notes": null,
+        "optional_days": [],
+        "protected_exercises": [
+          "Romanian Deadlift (Barbell)"
+        ],
+        "rir_target": [
+          1,
+          3
+        ],
+        "split": [
+          "Upper",
+          "Legs"
+        ]
+      },
+      "name": "Regression Athlete",
+      "other_sports": [
+        {
+          "active": true,
+          "frequency_per_week": 2,
+          "notes": null,
+          "pause_reason": null,
+          "sport": "strength",
+          "typical_duration_minutes": 60,
+          "typical_intensity": "moderate",
+          "unavailable_days": null
+        }
+      ],
+      "peak_vdot": null,
+      "peak_vdot_date": null,
+      "personal_bests": {},
+      "preferences": {
+        "coaching_style": "analytical",
+        "detail_level": "moderate",
+        "intensity_metric": "pace"
+      },
+      "primary_sport": null,
+      "running_experience_years": null,
+      "running_priority": "equal",
+      "strava": null,
+      "typical_easy_distance_km": null,
+      "typical_easy_duration_min": null,
+      "typical_long_run_distance_km": null,
+      "typical_long_run_duration_min": null,
+      "vdot": null,
+      "vital_signs": {
+        "max_hr": 188,
+        "resting_hr": 52
+      },
+      "weather_preferences": null
+    },
+    "error_type": null,
+    "message": "Retrieved athlete profile",
+    "ok": true,
+    "schema_version": "1.0"
+  }
+}

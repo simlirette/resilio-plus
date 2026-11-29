@@ -28,9 +28,45 @@ from resilio.schemas.validation import (
 )
 
 
+# ============================================================
+# GOAL-KEYED TABLES (module level so tests/unit/test_goal_type_tables.py can check every GoalType)
+# ============================================================
+
+# Standard phase durations (weeks) by goal type
+PHASE_STANDARDS = {
+    "5k": {"base": (4, 8), "build": (4, 8), "peak": (2, 4), "taper": (1, 2)},
+    "10k": {"base": (6, 10), "build": (6, 10), "peak": (3, 5), "taper": (2, 3)},
+    "half_marathon": {"base": (8, 12), "build": (8, 12), "peak": (3, 5), "taper": (2, 3)},
+    "marathon": {"base": (12, 16), "build": (12, 16), "peak": (4, 6), "taper": (2, 3)},
+    # HYROX ref §9.1, 16- and 12-week versions
+    "hyrox": {"base": (3, 4), "build": (4, 6), "peak": (2, 4), "taper": (1, 2)},
+}
+
+# Recommended CTL by race type (based on training methodologies)
+RECOMMENDED_CTL = {
+    "5k": 35.0,
+    "10k": 40.0,
+    "half_marathon": 50.0,
+    "marathon": 60.0,
+}
+
+# Goals with no sourced CTL target. HYROX feasibility uses the run-pace goal check (rule H13).
+NO_CTL_TARGET_GOALS = {"hyrox"}
+
+# Typical training duration by race type (in weeks)
+TYPICAL_TRAINING_DURATION = {
+    "5k": "6-10 weeks",
+    "10k": "8-12 weeks",
+    "half_marathon": "12-16 weeks",
+    "marathon": "16-20 weeks",
+    "hyrox": "12-16 weeks",  # HYROX ref §9.1
+}
+
+
 # ============================================================================
 # 1. Interval Structure Validation
 # ============================================================================
+
 
 
 def validate_interval_structure(
@@ -330,14 +366,6 @@ def validate_plan_structure(
 
     goal_type_normalized = goal_type.lower().replace("-", "_").replace(" ", "_")
     is_general_fitness = goal_type_normalized == "general_fitness"
-
-    # Standard phase durations by goal type
-    PHASE_STANDARDS = {
-        "5k": {"base": (4, 8), "build": (4, 8), "peak": (2, 4), "taper": (1, 2)},
-        "10k": {"base": (6, 10), "build": (6, 10), "peak": (3, 5), "taper": (2, 3)},
-        "half_marathon": {"base": (8, 12), "build": (8, 12), "peak": (3, 5), "taper": (2, 3)},
-        "marathon": {"base": (12, 16), "build": (12, 16), "peak": (4, 6), "taper": (2, 3)},
-    }
 
     # Get standards for goal type (default to half_marathon if unknown)
     standards = PHASE_STANDARDS.get(goal_type, PHASE_STANDARDS["half_marathon"])
@@ -644,21 +672,6 @@ def assess_goal_feasibility(
     Returns:
         GoalFeasibilityAssessment with verdict and recommendations
     """
-    # Recommended CTL by race type (based on training methodologies)
-    RECOMMENDED_CTL = {
-        "5k": 35.0,
-        "10k": 40.0,
-        "half_marathon": 50.0,
-        "marathon": 60.0,
-    }
-
-    # Typical training duration by race type (in weeks)
-    TYPICAL_TRAINING_DURATION = {
-        "5k": "6-10 weeks",
-        "10k": "8-12 weeks",
-        "half_marathon": "12-16 weeks",
-        "marathon": "16-20 weeks",
-    }
 
     goal_description = f"{goal_type.replace('_', ' ').title()} {_format_time(goal_time_seconds)} on {goal_date}"
 

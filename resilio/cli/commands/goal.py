@@ -20,6 +20,30 @@ from resilio.utils.dates import get_next_monday
 # Create subcommand app
 app = typer.Typer(help="Manage race goals")
 
+VALID_RACE_TYPES = ["5k", "10k", "half_marathon", "marathon", "general_fitness", "hyrox"]
+
+# Default plan horizon (weeks) when no target date is given.
+DEFAULT_HORIZON_WEEKS = {
+    "general_fitness": 4,
+    "5k": 8,
+    "10k": 12,
+    "half_marathon": 16,
+    "marathon": 20,
+    "hyrox": 16,  # HYROX ref §9.1 16-week template
+}
+
+
+def _hyrox_goal_check(target_time: Optional[str], division: Optional[str]) -> Optional[Dict[str, Any]]:
+    """H13 goal check for a hyrox goal; None when there is no target time to check."""
+    if not target_time:
+        return None
+    from resilio.api.hyrox import check_goal, is_hyrox_error
+
+    result = check_goal(target_time, division)
+    if is_hyrox_error(result):
+        return {"status": "error", "message": result.message}
+    return result
+
 
 @app.command(name="set")
 def goal_set_command(
@@ -27,7 +51,7 @@ def goal_set_command(
     race_type: str = typer.Option(
         ...,
         "--type",
-        help="Goal type: 5k, 10k, half_marathon, marathon, or general_fitness",
+        help="Goal type: 5k, 10k, half_marathon, marathon, general_fitness, or hyrox",
     ),
     target_date: Optional[str] = typer.Option(
         None,
@@ -43,6 +67,11 @@ def goal_set_command(
         None,
         "--horizon-weeks",
         help="Training horizon in weeks (alternative to --date)",
+    ),
+    division: Optional[str] = typer.Option(
+        None,
+        "--division",
+        help="HYROX only: men_open | women_open | men_pro | women_pro (default: HYROX profile)",
     ),
 ) -> None:
     """Set a new race goal with automatic feasibility validation.
@@ -65,7 +94,7 @@ def goal_set_command(
         resilio goal set --type 10k --horizon-weeks 12
     """
     # Validate race_type
-    valid_race_types = ["5k", "10k", "half_marathon", "marathon", "general_fitness"]
+    valid_race_types = VALID_RACE_TYPES
     if race_type not in valid_race_types:
         envelope = create_error_envelope(
             error_type="validation",
@@ -113,14 +142,7 @@ def goal_set_command(
             output_json(envelope)
             raise typer.Exit(code=5)  # Validation error
     else:
-        default_horizons = {
-            "general_fitness": 4,
-            "5k": 8,
-            "10k": 12,
-            "half_marathon": 16,
-            "marathon": 20,
-        }
-        weeks = horizon_weeks if horizon_weeks is not None else default_horizons[race_type]
+        weeks = horizon_weeks if horizon_weeks is not None else DEFAULT_HORIZON_WEEKS[race_type]
         if horizon_weeks is None:
             warnings.append(f"No target date provided; using default horizon of {weeks} weeks.")
         start_date = get_next_monday(date.today())
@@ -166,7 +188,8 @@ def goal_set_command(
 
     # 3. Calculate required VDOT (if target_time provided)
     vdot_for_goal: Optional[int] = None
-    if target_time and goal_time_seconds:
+    # HYROX has no running race distance: its goal check is the run-pace bracket (H13), not a VDOT.
+    if target_time and goal_time_seconds and race_type != "hyrox":
         # Map race_type to race distance for VDOT calculation
         race_distance_map = {
             "5k": "5k",
@@ -221,6 +244,7 @@ def goal_set_command(
         race_type=race_type,
         target_date=date_obj,
         target_time=target_time,
+        division=division,
     )
 
     # 6. Build combined response
@@ -235,18 +259,24 @@ def goal_set_command(
             verdict = validation_data['feasibility_verdict']
             base_msg += f" - {verdict}"
 
+        data: Dict[str, Any] = {
+            "goal": {
+                "race_type": race_type,
+                "target_date": date_obj.isoformat() if date_obj else None,
+                "target_time": target_time,
+            },
+            "validation": validation_data,
+            "warnings": warnings or None,
+        }
+        if race_type == "hyrox":
+            # HYROX add-on: the goal check is the run-pace bracket vs threshold pace (rule H13).
+            data["goal"]["division"] = result.division
+            data["hyrox_goal_check"] = _hyrox_goal_check(target_time, result.division)
+
         # Create success envelope with combined data
         envelope = create_success_envelope(
             message=base_msg,
-            data={
-                "goal": {
-                    "race_type": race_type,
-                    "target_date": date_obj.isoformat() if date_obj else None,
-                    "target_time": target_time,
-                },
-                "validation": validation_data,
-                "warnings": warnings or None,
-            },
+            data=data,
         )
     else:
         # Goal creation failed
@@ -303,6 +333,21 @@ def goal_validate_command(
     race_type = goal.type.value
     target_date_str = goal.target_date
     target_time = goal.target_time
+
+    if race_type == "hyrox":
+        check = _hyrox_goal_check(target_time, goal.division)
+        envelope = create_success_envelope(
+            message=f"Goal: hyrox on {target_date_str}"
+            + (f" (target {target_time}) - {check['status']}" if check else " (no target time set)"),
+            data={
+                "goal": {"race_type": race_type, "target_date": target_date_str,
+                         "target_time": target_time, "division": goal.division},
+                "validation": None,
+                "hyrox_goal_check": check,
+            },
+        )
+        output_json(envelope)
+        raise typer.Exit(code=0)
 
     if race_type == "general_fitness" and not target_date_str:
         envelope = create_success_envelope(

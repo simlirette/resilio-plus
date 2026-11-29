@@ -374,3 +374,15 @@ Rejected:
 - Substitute tables, substitution traces and pending-approval substitutes (earlier D5).
 Open:
 - HX2 on feat/hyrox-hx2.
+
+## 2026-11-28 [saved] — HYROX HX2 shipped
+Goal: Ship HX2 (HYROX profile, hyrox goal type, race results, analysis, CLI).
+Decisions:
+- Absent hyrox profile and goal.division are dropped from dumps so saved profiles stay identical (R1).
+- Inline goal tables lifted to module constants; a test runs every GoalType through every table (R2).
+- HYROX volume model distance = 10.0 km (prior default made explicit; uncalibrated).
+- goal set/validate --type hyrox run the H13 run-pace check instead of a VDOT-for-goal lookup.
+Rejected:
+- Regenerating existing goldens to add snapshots; new goldens are captured before the code they guard.
+Open:
+- HX3 next on feat/hyrox-hx3 (sessions, blocks, validator, D2 volume, combined view).

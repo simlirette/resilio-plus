@@ -86,6 +86,19 @@ logger = logging.getLogger(__name__)
 # ============================================================
 
 
+
+# Goal type -> race distance (km) for the volume suggestion model.
+GOAL_DISTANCE_KM = {
+    GoalType.FIVE_K: 5.0,
+    GoalType.TEN_K: 10.0,
+    GoalType.HALF_MARATHON: 21.1,
+    GoalType.MARATHON: 42.2,
+    GoalType.GENERAL_FITNESS: 10.0,  # Default moderate distance
+    # HYROX: 8 x 1 km of running plus Roxzone. Treated like the 10.0 default (the value it got before
+    # this entry existed); not a sourced number, calibrate with real HYROX plans.
+    GoalType.HYROX: 10.0,
+}
+
 def select_best_rpe_estimate(estimates: list[RPEEstimate]) -> int:
     """
     Select best RPE estimate using confidence-based priority.
@@ -1057,14 +1070,7 @@ def run_plan_generation(
 
         # Get volume recommendations from toolkit (suggestions, not final values)
         # Map goal type to distance
-        goal_distance_map = {
-            GoalType.FIVE_K: 5.0,
-            GoalType.TEN_K: 10.0,
-            GoalType.HALF_MARATHON: 21.1,
-            GoalType.MARATHON: 42.2,
-            GoalType.GENERAL_FITNESS: 10.0,  # Default moderate distance
-        }
-        goal_distance = goal_distance_map.get(goal_type, 10.0)
+        goal_distance = GOAL_DISTANCE_KM.get(goal_type, 10.0)
 
         volume_rec = suggest_volume_adjustment(
             current_weekly_volume_km=current_weekly_volume,

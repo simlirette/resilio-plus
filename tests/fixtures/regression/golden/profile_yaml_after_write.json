@@ -1,0 +1,29 @@
+{
+  "top_level_keys": [
+    "adaptation_thresholds",
+    "age",
+    "conflict_policy",
+    "constraints",
+    "created_at",
+    "current_weekly_run_km",
+    "goal",
+    "lifting",
+    "name",
+    "other_sports",
+    "peak_vdot",
+    "peak_vdot_date",
+    "personal_bests",
+    "preferences",
+    "primary_sport",
+    "running_experience_years",
+    "running_priority",
+    "strava",
+    "typical_easy_distance_km",
+    "typical_easy_duration_min",
+    "typical_long_run_distance_km",
+    "typical_long_run_duration_min",
+    "vdot",
+    "vital_signs",
+    "weather_preferences"
+  ]
+}
