@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy · Resilio Plus</title>
+<style>
+:root{--t:#111;--t2:#6b6b6b;--line:#e6e6e6}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--t);font:17px/1.6 "Segoe UI",system-ui,-apple-system,sans-serif}
+.page{max-width:680px;margin:0 auto;padding:0 24px 40px}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 0;border-bottom:1px solid var(--line);font-size:15px}.brand{font-weight:600;color:var(--t);text-decoration:none}header a.h{color:var(--t2);text-decoration:none}
+h1{font-size:34px;line-height:1.2;font-weight:600;margin:48px 0 4px}.up{color:var(--t2);margin:0 0 32px}
+h2{font-size:18px;font-weight:600;margin:32px 0 8px}p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:20px}li{margin-bottom:6px}a{color:var(--t)}code{font:15px Consolas,"Cascadia Mono",monospace;word-break:break-all}
+footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:var(--t2);font-size:14px}footer a{color:inherit}
+</style>
+</head>
+<body><div class="page">
+<header><a class="brand" href="/">Resilio Plus</a><a class="h" href="/">Home</a></header>
+<h1>Privacy policy</h1><p class="up">Last updated 2 November 2026</p>
+<p>Resilio Plus is a personal training system used by its developer. This policy explains how it handles Google user data and other information.</p>
+<h2>Google data it accesses</h2>
+<p>Resilio Plus connects to Google Calendar through Google's authorization screen. It requests one of these permissions:</p>
+<ul><li><code>https://www.googleapis.com/auth/calendar</code> for the command-line tool.</li><li><code>https://www.googleapis.com/auth/calendar.app.created</code> for the messaging coach.</li></ul>
+<p>With them, it accesses:</p>
+<ul><li>Calendar names, only to find its own "Resilio Training" calendar.</li><li>Events it created in that calendar.</li></ul>
+<p>It does not read events in other calendars, and it does not request your Google profile or contacts.</p>
+<h2>How it uses that data</h2>
+<ul><li>To create the "Resilio Training" calendar.</li><li>To add, update, and remove planned training sessions in that calendar.</li><li>To avoid creating duplicate events.</li></ul>
+<h2>How it stores that data</h2>
+<p>Authorization tokens are stored on the developer's own computer and are not published. They are kept until access is revoked or the tokens are deleted. Training events remain in Google Calendar until they are removed by Resilio Plus or by the calendar owner.</p>
+<h2>How it shares that data</h2>
+<p>Google user data is not sold, not used for advertising, not shared with third parties, and not sent to AI models. It is not used to train AI models.</p>
+<p>Resilio Plus's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h2>Other training data</h2>
+<p>Separately from Google data, Resilio Plus stores training data from Strava, Hevy, and Intervals.icu on the developer's computer. The developer may use Anthropic's Claude to analyze that training data. The public website does not display it.</p>
+<h2>This website</h2>
+<p>This website uses no cookies, analytics, or forms. It is hosted by Vercel, which may process standard technical request logs.</p>
+<h2>Removing access and data</h2>
+<ul><li>Revoke access at any time in your <a href="https://myaccount.google.com/permissions">Google Account permissions</a>.</li><li>Delete the "Resilio Training" calendar to remove its events.</li><li>Contact the developer to have any stored data deleted.</li></ul>
+<h2>Changes</h2>
+<p>Changes to this policy appear on this page, with a new date at the top.</p>
+<h2>Contact</h2>
+<p>Simon, muteactive@outlook.com</p>
+<footer><a href="/">Resilio Plus</a></footer>
+</div></body>
+</html>
