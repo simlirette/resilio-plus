@@ -667,6 +667,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     if not args.coach_skipped and check is None and not ctx.get("blockers"):
         reasons.append("No limit check was run on a generated week")
 
+    reasons = list(dict.fromkeys(r.removeprefix("Precheck blocker: ").strip() for r in reasons))
     result = audit(ctx, run_dir)
     rolled_back = False
     calendar: Optional[dict] = None
