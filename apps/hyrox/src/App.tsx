@@ -43,17 +43,34 @@ function Shell() {
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
   const [fbText, setFbText] = useState("");
+  const [extraOpen, setExtraOpen] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
   const openLog = open ? existing(open.id) ?? open.draft : null;
 
   const leave = () => { if (sw) stopSw(); setOpen(null); window.scrollTo(0, 0); };
-  const openRef = (s: SessionRef) => {
+  /** Start: the log is created now and the workout clock runs from this tap. Opening from the plan
+   *  or the Tomorrow list only previews it; the clock then starts at the first action. */
+  const openRef = (s: SessionRef, start = false) => {
     const cur = existing(s.logId);
-    setOpen({ id: s.logId, draft: cur ? null : newPlannedLog(s, buildLastIndex(logs, s.logId), nowIso()) });
+    window.scrollTo(0, 0);
+    if (cur) { setOpen({ id: s.logId, draft: null }); return; }
+    const fresh = newPlannedLog(s, buildLastIndex(logs, s.logId), nowIso());
+    if (start && s.kind !== "run") { save(fresh); setOpen({ id: fresh.id, draft: null }); }
+    else setOpen({ id: s.logId, draft: { ...fresh, started_at: null } });
+  };
+  const commit = (l: SessionLog) => {
+    const first = open?.draft && l.started_at == null ? { ...l, started_at: nowIso() } : l;
+    save(first);
+    if (open?.draft) setOpen({ id: l.id, draft: null });
+  };
+  const startExtra = (kind: "strength" | "hyrox") => {
+    const l = newExtraLog(today, `x_${crypto.randomUUID()}`, nowIso(), kind);
+    save(l);
+    setExtraOpen(false);
+    setOpen({ id: l.id, draft: null });
     window.scrollTo(0, 0);
   };
-  const commit = (l: SessionLog) => { save(l); if (open?.draft) setOpen({ id: l.id, draft: null }); };
 
   const go = (v: View) => {
     leave();
@@ -68,7 +85,7 @@ function Shell() {
           <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} />
         ) : view === "today" ? (
           <Today today={today} onOpen={openRef} onMissed={(s) => { setMissRef(s); setMissText(""); }}
-            onExtra={() => { const l = newExtraLog(today, `x_${crypto.randomUUID()}`, nowIso()); save(l); setOpen({ id: l.id, draft: null }); }} />
+            onExtra={() => setExtraOpen(true)} />
         ) : view === "plan" ? (
           <PlanWeek today={today} week={week} setWeek={setWeek} onOpen={openRef} />
         ) : (
@@ -95,6 +112,16 @@ function Shell() {
             setMissRef(null);
           }}>Mark missed</button>
         </div>
+      </Sheet>
+
+      <Sheet open={extraOpen} onClose={() => setExtraOpen(false)}>
+        <b>Log an extra session</b>
+        <p className="mute">Not in the plan. What kind?</p>
+        <div className="row">
+          <button className="btn" onClick={() => startExtra("strength")}>Gym</button>
+          <button className="btn" onClick={() => startExtra("hyrox")}>HYROX</button>
+        </div>
+        <div className="row"><button onClick={() => setExtraOpen(false)}>Cancel</button></div>
       </Sheet>
 
       <Sheet open={fbOpen} onClose={() => setFbOpen(false)}>

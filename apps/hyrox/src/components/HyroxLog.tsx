@@ -1,11 +1,25 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { fmtS } from "../lib/dates";
-import { stopItemTimer, toggleItem, updateItem } from "../lib/logs";
+import { addItem, stopItemTimer, toggleItem, updateItem } from "../lib/logs";
 import type { SessionLog } from "../lib/types";
 import { useTimers } from "../state/Timers";
 import { NumInput, StopwatchButton } from "./ui";
 
 const nowIso = () => new Date().toISOString();
+const STATIONS = ["Run", "SkiErg", "Sled push", "Sled pull", "Burpee broad jumps", "Rowing", "Farmers carry", "Sandbag lunges", "Wall balls"];
+
+/** Extra HYROX session (not planned): pick the stations you do. */
+function AddStation({ onAdd }: { onAdd: (label: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <div className="card">
+      <input list="stations" value={name} onChange={(e) => setName(e.target.value)} placeholder="Station (e.g. Wall balls) or Run"
+        aria-label="Station name" style={{ textAlign: "left" }} />
+      <datalist id="stations">{STATIONS.map((t) => <option key={t} value={t} />)}</datalist>
+      <div className="row"><button disabled={!name.trim()} onClick={() => { onAdd(name); setName(""); }}>+ Add station</button></div>
+    </div>
+  );
+}
 
 export default function HyroxLog({ log, commit }: { log: SessionLog; commit: (l: SessionLog) => void }) {
   const { sw, startSw, stopSw, startRest } = useTimers();
@@ -44,6 +58,7 @@ export default function HyroxLog({ log, commit }: { log: SessionLog; commit: (l:
           </Fragment>
         );
       })}
+      {!log.planned_session_id && <AddStation onAdd={(t) => commit(addItem(log, t, nowIso()))} />}
     </>
   );
 }

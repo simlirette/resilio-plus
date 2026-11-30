@@ -6,12 +6,15 @@
 //
 // Uses the secret (service-role) key: run on this machine only, never in the browser.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 import type { Plan, SessionLog } from "../src/lib/types";
 import { hevyToLog, planRows, v0ToLog, type HevyWorkout, type V0Log } from "./seed-map";
+
+interface V0Feedback { text: string; at?: string; screen?: string }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -100,10 +103,24 @@ async function main() {
   console.log(`hevy: ${hevy.length} workouts`);
 
   if (existsSync(v0Path)) {
-    const raw = JSON.parse(readFileSync(v0Path, "utf8")) as V0Log[] | Record<string, V0Log>;
-    const v0 = (Array.isArray(raw) ? raw : Object.values(raw)).map((v) => v0ToLog(v, plan)).filter((l): l is SessionLog => !!l);
+    // Either the bare "Copy all logs" array/map, or the export {logs, feedback, import_notes}.
+    const raw = JSON.parse(readFileSync(v0Path, "utf8")) as
+      V0Log[] | Record<string, V0Log> | { logs: V0Log[] | Record<string, V0Log>; feedback?: V0Feedback[] };
+    const logsRaw = "logs" in raw && typeof raw.logs === "object" ? raw.logs : (raw as V0Log[] | Record<string, V0Log>);
+    const list = Array.isArray(logsRaw) ? logsRaw : Object.values(logsRaw);
+    const v0 = list.map((v) => v0ToLog(v, plan)).filter((l): l is SessionLog => !!l);
     await upsertChunks(db, "session_logs", v0.map((l) => ({ ...l, athlete_id: athleteId })), "athlete_id,id");
-    console.log(`v0 logs: ${v0.length}`);
+    const fb = ("feedback" in raw && Array.isArray(raw.feedback) ? raw.feedback : []).filter((f) => f?.text);
+    if (fb.length) {
+      // Deterministic ids so a re-seed doesn't duplicate the notes.
+      const rows = fb.map((f) => {
+        const h = createHash("sha1").update(`${f.at}|${f.text}`).digest("hex");
+        const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+        return { id, athlete_id: athleteId, text: f.text, screen: f.screen ?? null, created_at: f.at ?? new Date().toISOString() };
+      });
+      await upsertChunks(db, "app_feedback", rows, "id");
+    }
+    console.log(`v0 logs: ${v0.length}, v0 notes: ${fb.length}`);
   } else console.log("v0 logs: none (no v0_logs.json)");
 
   const { count } = await db.from("session_logs").select("id", { count: "exact", head: true }).eq("athlete_id", athleteId);

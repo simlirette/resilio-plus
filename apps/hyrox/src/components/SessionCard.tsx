@@ -8,7 +8,7 @@ export function StatusPill({ status }: { status: DisplayStatus }) {
 }
 
 export function SessionCard({ s, today, big, onOpen, onMissed }: {
-  s: SessionRef; today: string; big?: boolean; onOpen: (s: SessionRef) => void; onMissed: (s: SessionRef) => void;
+  s: SessionRef; today: string; big?: boolean; onOpen: (s: SessionRef, start?: boolean) => void; onMissed: (s: SessionRef) => void;
 }) {
   const { logs } = useApp();
   const st = statusOf(s, logs, today);
@@ -26,7 +26,7 @@ export function SessionCard({ s, today, big, onOpen, onMissed }: {
       </div>
       {notes && <div className="note">{notes}</div>}
       <div className="row">
-        <button className={st === "done" || st === "missed" ? "" : "btn"} onClick={() => onOpen(s)}>{action}</button>
+        <button className={st === "done" || st === "missed" ? "" : "btn"} onClick={() => onOpen(s, action === "Start")}>{action}</button>
         {st !== "done" && st !== "missed" && <button onClick={() => onMissed(s)}>Missed</button>}
       </div>
     </div>

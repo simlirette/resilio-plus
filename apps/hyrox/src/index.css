@@ -73,11 +73,16 @@
   .tgt { font-size: 14px; margin: 2px 0; }
   .last { font-size: 13px; color: var(--mute); }
   .note { font-size: 13px; background: var(--soft); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
-  .sets { display: grid; grid-template-columns: 30px minmax(0,1fr) minmax(0,1fr) 62px 48px; gap: 6px; align-items: center; margin-top: 8px; }
+  .sets { display: grid; grid-template-columns: 30px minmax(0,1fr) minmax(0,1fr) 92px; gap: 6px; align-items: center; margin-top: 8px; }
   .sets .h { font-size: 12px; color: var(--mute); text-align: center; }
   .sets .i { font-family: var(--font-display); font-size: 18px; text-align: center; color: var(--mute); }
   .sw { font-family: var(--font-display); font-size: 17px; padding: 0 4px; }
   .sw.run { border-color: var(--acc); color: var(--acc); }
+  .sw.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .clock { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 0 -14px; padding: calc(6px + env(safe-area-inset-top)) 14px 6px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .clock .t { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: .02em; }
+  .clock.stopped .t { color: var(--mute); }
   .ck { font-size: 20px; padding: 0; }
   .ck.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .done-row { opacity: .7; }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { dayLabel } from "../lib/dates";
+import { dayLabel, fmtHMS } from "../lib/dates";
 import { buildLastIndex } from "../lib/history";
-import { discardLog, finishLog, newPlannedLog, patchLog } from "../lib/logs";
+import { discardLog, finishLog, newPlannedLog, patchLog, workoutSeconds } from "../lib/logs";
 import { findPlanned } from "../lib/plan";
-import { keepAwake } from "../lib/timers";
+import { keepAwake, useNow } from "../lib/timers";
 import type { RunWorkout, SessionLog } from "../lib/types";
 import HyroxLog from "../components/HyroxLog";
 import RunLog from "../components/RunLog";
@@ -13,6 +13,21 @@ import { useApp } from "../state/AppState";
 import { useTimers } from "../state/Timers";
 
 const nowIso = () => new Date().toISOString();
+
+/** Whole-workout clock, sticky at the top. Computed from started_at, so it is right after the phone
+ *  was locked or the app was in the background. Stops at Finish (shows the saved duration). */
+function WorkoutClock({ log, onBack }: { log: SessionLog; onBack: () => void }) {
+  const running = log.status === "in_progress" && !!log.started_at;
+  const now = useNow(running, 1000);
+  const secs = log.status === "done" ? (log.payload.duration_seconds ?? workoutSeconds(log)) : workoutSeconds(log, now);
+  return (
+    <div className={`clock ${running ? "" : "stopped"}`}>
+      <button onClick={onBack}>‹ Back</button>
+      <span className="t" role="timer" aria-label="Workout time">{secs == null ? "0:00" : fmtHMS(secs)}</span>
+      <SyncDot />
+    </div>
+  );
+}
 
 export default function LogScreen({ log, saved, commit, onBack }: {
   log: SessionLog; saved: boolean; commit: (l: SessionLog) => void; onBack: () => void;
@@ -35,7 +50,9 @@ export default function LogScreen({ log, saved, commit, onBack }: {
 
   return (
     <>
-      <div className="top"><button onClick={onBack}>‹ Back</button><SyncDot /></div>
+      {log.kind === "run" || log.status === "missed"
+        ? <div className="top"><button onClick={onBack}>‹ Back</button><SyncDot /></div>
+        : <WorkoutClock log={log} onBack={onBack} />}
       <h1>{log.title}</h1>
       <div className="mute">{dayLabel(log.date)}{done ? " · done" : log.status === "missed" ? " · missed" : ""}{log.source === "hevy" ? " · from Hevy" : ""}</div>
       {planned?.notes && log.kind !== "run" && <div className="note">{planned.notes}</div>}

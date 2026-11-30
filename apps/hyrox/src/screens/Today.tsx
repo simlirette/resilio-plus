@@ -36,7 +36,7 @@ export function NoPlan() {
 }
 
 export default function Today({ today, onOpen, onMissed, onExtra }: {
-  today: string; onOpen: (s: SessionRef) => void; onMissed: (s: SessionRef) => void; onExtra: () => void;
+  today: string; onOpen: (s: SessionRef, start?: boolean) => void; onMissed: (s: SessionRef) => void; onExtra: () => void;
 }) {
   const { plan, logs } = useApp();
   if (!plan) return <><Header title={dayLabel(today)} sub="Today" /><NoPlan /></>;
