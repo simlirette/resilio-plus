@@ -18,7 +18,7 @@ export function SessionCard({ s, today, big, onOpen, onMissed }: {
     <div className="card">
       <div className="sess">
         <div>
-          <div className="tag">{cap(s.kind === "strength" ? "gym" : s.kind === "hyrox" ? "HYROX" : s.kind)}{s.time ? ` · ${s.time}` : ""}</div>
+          <div className="tag">{cap(s.kind === "strength" ? "lifting" : s.kind === "hyrox" ? "HYROX" : s.kind)}{s.time ? ` · ${s.time}` : ""}</div>
           <div style={{ fontWeight: 600, fontSize: 18 }}>{s.title}</div>
           <div className="mute">{sessionSubtitle(s)}</div>
         </div>

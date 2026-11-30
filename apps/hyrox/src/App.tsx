@@ -4,9 +4,13 @@ import { buildLastIndex } from "./lib/history";
 import { markMissed, newExtraLog, newPlannedLog } from "./lib/logs";
 import { weekIndexOf } from "./lib/plan";
 import { supabaseConfigured } from "./lib/supabase";
-import { unlockAudio } from "./lib/timers";
-import type { SessionLog, SessionRef } from "./lib/types";
-import { RestBar, Sheet } from "./components/ui";
+import { keepAwake, unlockAudio } from "./lib/timers";
+import type { LogMap, SessionLog, SessionRef } from "./lib/types";
+import AppNoteSheet from "./components/AppNoteSheet";
+import { Icon, type IconName } from "./components/Icon";
+import LiveBar from "./components/LiveBar";
+import { Sheet } from "./components/ui";
+import WorkoutScreen from "./components/workout/WorkoutScreen";
 import History from "./screens/History";
 import LogScreen from "./screens/LogScreen";
 import PlanWeek from "./screens/PlanWeek";
@@ -17,6 +21,33 @@ import { TimersProvider, useTimers } from "./state/Timers";
 
 type View = "today" | "plan" | "history";
 type Open = { id: string; draft: SessionLog | null } | null;
+
+const TABS: { v: View; label: string; icon: IconName }[] = [
+  { v: "today", label: "Today", icon: "house" },
+  { v: "plan", label: "Plan", icon: "calendar" },
+  { v: "history", label: "Log", icon: "lines" },
+];
+
+/** Lifting and HYROX sessions open in the full-screen workout (01, 07); runs and missed ones don't. */
+const isWorkout = (l: SessionLog) => l.kind !== "run" && l.status !== "missed";
+
+/** The session running today (started, not finished), newest first: shown in the live bar once minimised. */
+function runningLog(logs: LogMap, today: string): SessionLog | null {
+  return Object.values(logs)
+    .filter((l) => !l.deleted && l.status === "in_progress" && isWorkout(l) && !!l.started_at && l.date === today)
+    .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? ""))[0] ?? null;
+}
+
+/** Screen on while a workout is open or running in the background. */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    void keepAwake(true);
+    const again = () => { if (document.visibilityState === "visible") void keepAwake(true); };
+    document.addEventListener("visibilitychange", again);
+    return () => { document.removeEventListener("visibilitychange", again); void keepAwake(false); };
+  }, [on]);
+}
 
 const nowIso = () => new Date().toISOString();
 
@@ -33,8 +64,8 @@ function useToday() {
 }
 
 function Shell() {
-  const { plan, logs, save, feedback } = useApp();
-  const { rest, stopSw, sw } = useTimers();
+  const { plan, logs, save } = useApp();
+  const { stopSw, sw } = useTimers();
   const today = useToday();
   const [view, setView] = useState<View>("today");
   const [open, setOpen] = useState<Open>(null);
@@ -42,13 +73,18 @@ function Shell() {
   const [missRef, setMissRef] = useState<SessionRef | null>(null);
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
-  const [fbText, setFbText] = useState("");
   const [extraOpen, setExtraOpen] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
   const openLog = open ? existing(open.id) ?? open.draft : null;
+  const workout = openLog && isWorkout(openLog) ? openLog : null;
+  const live = openLog ? null : runningLog(logs, today);
+  useWakeLock(!!live || workout?.status === "in_progress");
 
   const leave = () => { if (sw) stopSw(); setOpen(null); window.scrollTo(0, 0); };
+  /** Down chevron: back to the tabs; the session keeps running (clock, set timer, rest) and the live bar shows it. */
+  const minimise = () => { setOpen(null); window.scrollTo(0, 0); };
+  const noteOn = workout ? `Workout · ${workout.title}` : openLog ? `Log · ${openLog.title}` : TABS.find((t) => t.v === view)!.label;
   /** Start: the log is created now and the workout clock runs from this tap. Opening from the plan
    *  or the Tomorrow list only previews it; the clock then starts at the first action. */
   const openRef = (s: SessionRef, start = false) => {
@@ -78,6 +114,15 @@ function Shell() {
     setView(v);
   };
 
+  if (workout)
+    return (
+      <>
+        <WorkoutScreen key={workout.id} log={workout} saved={!!existing(workout.id)} commit={commit}
+          onMinimise={minimise} onLeave={() => { setOpen(null); window.scrollTo(0, 0); }} onNote={() => setFbOpen(true)} />
+        <AppNoteSheet open={fbOpen} on={noteOn} onClose={() => setFbOpen(false)} />
+      </>
+    );
+
   return (
     <>
       <main>
@@ -93,11 +138,13 @@ function Shell() {
         )}
       </main>
 
-      <RestBar />
-      <button className={`fab ${rest ? "up" : ""}`} aria-label="Note about the app" onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
-      <nav className="tabs">
-        {(["today", "plan", "history"] as View[]).map((v) => (
-          <button key={v} className={!openLog && view === v ? "on" : ""} onClick={() => go(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+      {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}
+      <button className={`fab ${live ? "up" : ""}`} aria-label="Note about the app" onClick={() => setFbOpen(true)}>✎</button>
+      <nav className="tabs2">
+        {TABS.map((t) => (
+          <button key={t.v} aria-current={!openLog && view === t.v ? "page" : undefined} onClick={() => go(t.v)}>
+            <Icon name={t.icon} size={22} />{t.label}
+          </button>
         ))}
       </nav>
 
@@ -118,26 +165,13 @@ function Shell() {
         <b>Log an extra session</b>
         <p className="mute">Not in the plan. What kind?</p>
         <div className="row">
-          <button className="btn" onClick={() => startExtra("strength")}>Gym</button>
+          <button className="btn" onClick={() => startExtra("strength")}>Lifting</button>
           <button className="btn" onClick={() => startExtra("hyrox")}>HYROX</button>
         </div>
         <div className="row"><button onClick={() => setExtraOpen(false)}>Cancel</button></div>
       </Sheet>
 
-      <Sheet open={fbOpen} onClose={() => setFbOpen(false)}>
-        <b>Note about the app</b>
-        <p className="mute">Anything to improve. Saved for the next version.</p>
-        <textarea aria-label="Note about the app" value={fbText} onChange={(e) => setFbText(e.target.value)}
-          placeholder="e.g. rest timer should start automatically" />
-        <div className="row">
-          <button onClick={() => setFbOpen(false)}>Cancel</button>
-          <button className="btn" onClick={() => {
-            const t = fbText.trim();
-            if (t) feedback(t, openLog ? `log: ${openLog.title}` : view);
-            setFbOpen(false);
-          }}>Save note</button>
-        </div>
-      </Sheet>
+      <AppNoteSheet open={fbOpen} on={noteOn} onClose={() => setFbOpen(false)} />
     </>
   );
 }

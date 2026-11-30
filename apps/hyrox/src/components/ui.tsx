@@ -1,10 +1,7 @@
-// Small shared pieces: header with sync dot, bottom sheet, number input, RPE row, rest bar.
+// Small shared pieces: header with sync dot, bottom sheet, number input, RPE row.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { fmtS } from "../lib/dates";
-import { useNow } from "../lib/timers";
 import type { SyncStatus } from "../lib/sync";
 import { useApp } from "../state/AppState";
-import { useTimers } from "../state/Timers";
 
 const SYNC_TEXT: Record<SyncStatus, string> = {
   ok: "Saved", saving: "Saving…", offline: "Offline · saved on this phone", error: "Not saved · retrying",
@@ -65,28 +62,4 @@ export function Rpe({ value, onPick }: { value: number | null; onPick: (n: numbe
       ))}
     </div>
   );
-}
-
-export function RestBar() {
-  const { rest, adjustRest, clearRest } = useTimers();
-  const now = useNow(!!rest);
-  if (!rest) return null;
-  const left = (rest.end - now) / 1000;
-  return (
-    <div className={`rest ${left < 0 ? "over" : ""}`}>
-      <span className="t">{left < 0 ? `+${fmtS(-left)}` : `Rest ${fmtS(left)}`}</span>
-      <button onClick={() => adjustRest(-15)}>−15</button>
-      <button onClick={() => adjustRest(15)}>+15</button>
-      <button onClick={clearRest}>Skip</button>
-    </div>
-  );
-}
-
-/** Stopwatch button: shows the running time, the recorded time, or ▶ + target. */
-export function StopwatchButton({ running, t0, recorded, target, onToggle, label }: {
-  running: boolean; t0: number | null; recorded: number | null; target?: number | null; onToggle: () => void; label: string;
-}) {
-  const now = useNow(running);
-  const text = running && t0 ? fmtS((now - t0) / 1000) : recorded ? fmtS(recorded) : target ? `▶ ${fmtS(target)}` : "▶";
-  return <button className={`sw ${running ? "run" : ""}`} onClick={onToggle} aria-label={label}>{text}</button>;
 }
