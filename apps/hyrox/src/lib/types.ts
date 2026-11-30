@@ -118,6 +118,7 @@ export interface LogSet {
 export interface LogExercise {
   template_id: string | null;
   title: string;
+  notes?: string | null;
   added?: boolean;
   target?: PlannedExercise | null;
   sets: LogSet[];
