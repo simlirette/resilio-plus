@@ -78,12 +78,8 @@ INJURY_MEMORY_TYPES = {"injury_history", "injury", "illness", "health"}
 
 
 def _resilio_exe() -> list[str]:
-    scripts = Path(sys.executable).parent
-    for name in ("resilio.exe", "resilio"):
-        candidate = scripts / name
-        if candidate.exists():
-            return [str(candidate)]
-    return ["resilio"]
+    """The coach CLI through this interpreter (the venv's console script is not a .exe on Windows)."""
+    return [sys.executable, "-c", "import sys; from resilio.cli import app; sys.exit(app())"]
 
 
 def run_cli(args: list[str], timeout: int = 900) -> dict[str, Any]:
