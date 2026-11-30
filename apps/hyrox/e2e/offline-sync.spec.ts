@@ -35,6 +35,7 @@ test("real clock: the workout clock runs; an extra session can be Gym or HYROX",
   await page.getByLabel("Station name").fill("Wall balls");
   await page.getByRole("button", { name: "+ Add station" }).click();
   await expect(page.getByRole("heading", { name: "Wall balls" })).toBeVisible();
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "Finish session" }).click();
   await expect.poll(async () => {
     const rows = await (await rest("session_logs?source=eq.app&select=kind,status,payload")).json();
@@ -63,12 +64,15 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   // Start the gym session; "last time" comes from the Hevy import.
   const card = page.locator(".card", { hasText: "Legs + abs" });
   await card.getByRole("button", { name: "Start" }).click();
-  await expect(page.locator(".last").filter({ hasText: "Last (" }).first()).toBeVisible();
-  // Blocks, sticky workout clock, bodyweight placeholder.
+  // Blocks, sticky workout clock; the current exercise (Air Bike) is open, the others folded.
   for (const h of ["Warm-up", "Workout", "Cool-down"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
   await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
-  await expect(page.getByLabel("Nordic Hamstrings Curls set 1 kg")).toHaveAttribute("placeholder", "BW");
   await expect(page.getByRole("button", { name: /^Air Bike set 1 timer/ })).toHaveText("▶ 4:00");
+  // Bodyweight placeholder; "last time" comes from the Hevy import.
+  await page.getByRole("button", { name: /^Nordic Hamstrings Curls/, expanded: false }).click();
+  await expect(page.getByLabel("Nordic Hamstrings Curls set 1 kg")).toHaveAttribute("placeholder", "BW");
+  await page.getByRole("button", { name: /^Goblet Squat/, expanded: false }).click();
+  await expect(page.locator(".last")).toContainText(/^Last: .+ \(\d+ \w+\)$/);
 
   await page.screenshot({ path: "test-results/screens/2-log.png", fullPage: true });
   // Offline: one control per set (start → stop = done, empty fields take the plan), undo prompt, RPE, notes, finish.
@@ -87,6 +91,7 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   await page.getByRole("button", { name: "+ Add exercise" }).last().click();
   await expect(page.getByRole("heading", { name: "Couch stretch" })).toBeVisible();
   await page.screenshot({ path: "test-results/screens/2b-log-done-set.png", fullPage: false });
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
   await page.getByRole("button", { name: "7", exact: true }).click();
   await page.getByLabel("Notes for the coach").fill("e2e offline");
   await page.getByRole("button", { name: "Finish session" }).click();
@@ -129,4 +134,86 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   await page.getByLabel("Note about the app").last().fill("e2e note");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect.poll(async () => (await (await rest("app_feedback?text=eq.e2e%20note&select=screen")).json()).length).toBe(1);
+});
+
+test("workout mode: one exercise open, fold/unfold, rest cue, minimised bar, HYROX", async ({ page }) => {
+  await rest("session_logs?source=eq.app", { method: "DELETE" });
+  await page.clock.setSystemTime(new Date("2026-11-30T12:00:00"));
+  await signIn(page);
+  await page.locator(".card", { hasText: "Legs + abs" }).getByRole("button", { name: "Start" }).click();
+
+  // Full screen: tabs hidden. Current = Air Bike (first unfinished set), open; the rest folded with a preview.
+  await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+  const bike = page.getByRole("button", { name: /^Air Bike set 1 timer/ });
+  await expect(bike).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Goblet Squat/, expanded: false })).toContainText("2×6–8");
+
+  // Air Bike done → folds to one line with ✓, Goblet Squat opens by itself.
+  await bike.click();
+  await bike.click();
+  await expect(page.getByRole("button", { name: /^Air Bike .*✓/, expanded: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Goblet Squat", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Warm-up" }).getByText("1 / 1 exercise")).toBeVisible();
+
+  // Tapping a folded exercise opens it and folds the current one; tapping back returns.
+  await page.getByRole("button", { name: /^Kettlebell Swing/, expanded: false }).click();
+  await expect(page.getByRole("heading", { name: "Kettlebell Swing", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Goblet Squat/, expanded: false })).toBeVisible();
+  await page.getByRole("button", { name: /^Goblet Squat/, expanded: false }).click();
+
+  // Warm-up set done, set 1 running: one current row, outlined.
+  const gw = page.getByRole("button", { name: /^Goblet Squat set W timer/ });
+  await gw.click();
+  await gw.click();
+  const g1 = page.getByRole("button", { name: /^Goblet Squat set 1 timer/ });
+  await g1.click();
+  await expect(g1).toHaveText(/^■ /);
+  await expect(page.locator(".set.cur")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/screens/ui-1-mid-workout.png" });
+
+  // Stop → rest bar; −15 until it runs out → it turns to overtime and the next set's ▶ pulses.
+  await g1.click();
+  await expect(page.locator(".rest")).toBeVisible();
+  await page.screenshot({ path: "test-results/screens/ui-2-resting.png" });
+  for (let i = 0; i < 9; i++) await page.getByRole("button", { name: "Rest minus 15 seconds" }).click();
+  await expect(page.locator(".rest.over")).toBeVisible();
+  const g2 = page.getByRole("button", { name: /^Goblet Squat set 2 timer/ });
+  await expect(g2).toHaveClass(/pulse/);
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(g2).toHaveClass(/pulse/); // until tapped
+  await g2.click();
+  await expect(g2).not.toHaveClass(/pulse/);
+  await g2.click();
+  await page.getByRole("button", { name: "Skip" }).click();
+
+  // ⌄ minimises: tabs back, slim "Workout in progress" bar with the clock; the session keeps running.
+  await page.getByRole("button", { name: "Minimise workout" }).click();
+  const bar = page.getByRole("button", { name: /^Workout in progress/ });
+  await expect(bar).toContainText(/\d+:\d\d/);
+  await page.getByRole("button", { name: "Plan" }).click();
+  await expect(bar).toBeVisible();
+  await page.screenshot({ path: "test-results/screens/ui-4-minimised.png" });
+  await bar.click();
+  await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Goblet Squat .*✓/, expanded: false })).toBeVisible();
+
+  // Finish sheet.
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Finish session" })).toBeVisible();
+  await page.screenshot({ path: "test-results/screens/ui-5-finish-sheet.png" });
+  await page.getByRole("button", { name: "Keep going" }).click();
+
+  // HYROX: rounds as sections, stations as exercises, same timer button.
+  await page.getByRole("button", { name: "Minimise workout" }).click();
+  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: /HYROX technique/ }).click();
+  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Round 2" })).toBeVisible();
+  const first = page.locator(".tbtn").first();
+  await first.click();
+  await expect(first).toHaveText(/^■ /);
+  await page.screenshot({ path: "test-results/screens/ui-3-hyrox.png" });
+  await first.click();
+  await expect(page.locator(".ex.done")).toHaveCount(1);
+  await expect(page.locator(".rest")).toBeVisible();
 });
