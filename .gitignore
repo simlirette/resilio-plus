@@ -288,3 +288,6 @@ telegram_history/
 resilio/dashboard/static/
 apps/dashboard/dist/
 apps/site/.vercel/
+
+# HYROX app v0: personal plan/history exports
+apps/hyrox-v0/export/
