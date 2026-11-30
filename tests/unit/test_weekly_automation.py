@@ -20,6 +20,7 @@ from resilio.schemas.config import GoogleCalendarSettings
 
 REPO = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("weekly_gate", REPO / "scripts" / "automation" / "weekly_gate.py")
+assert _spec is not None and _spec.loader is not None
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)  # type: ignore[union-attr]
 
@@ -287,7 +288,7 @@ def test_approve_week_cli_saves_note(tmp_path, monkeypatch):
     week_file.write_text("{}", encoding="utf-8")
     monkeypatch.setattr(approvals_commands, "_load_or_default", lambda: (ApprovalState(), None))
     monkeypatch.setattr(approvals_commands, "save_approval_state", lambda state: saved.setdefault("state", state) and None)
-    from resilio.cli.main import app
+    from resilio.cli import app
 
     result = CliRunner().invoke(
         app,
@@ -328,7 +329,7 @@ def test_alert_is_created_once(tmp_path, monkeypatch):
     client.find_events_by_property.side_effect = [[], [{"id": "evt1"}]]
     client.create_event.return_value = {"id": "evt1"}
     monkeypatch.setattr("resilio.core.google_calendar.GoogleCalendarClient", lambda *_a: client)
-    kwargs = dict(on_date="2026-12-06", at_time="18:00", title="Resilio: review week 8", description="why")
+    kwargs: dict = {"on_date": "2026-12-06", "at_time": "18:00", "title": "Resilio: review week 8", "description": "why"}
     first = calendar_commands.create_alert_event(tmp_path, **kwargs)
     second = calendar_commands.create_alert_event(tmp_path, **kwargs)
     assert first.data["created"] is True and second.data["created"] is False
