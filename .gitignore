@@ -291,3 +291,10 @@ apps/site/.vercel/
 
 # HYROX app v0: personal plan/history exports
 apps/hyrox-v0/export/
+
+# HYROX app
+apps/hyrox/.env.local
+apps/hyrox/dist/
+apps/hyrox/dev-dist/
+apps/hyrox/supabase/.temp/
+apps/hyrox/supabase/.branches/
