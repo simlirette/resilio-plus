@@ -43,7 +43,7 @@ export function logSummary(l: SessionLog): string {
   if (l.payload.exercises) {
     const w = l.payload.exercises.flatMap((e) => working(e.sets));
     const kg = Math.round(w.reduce((a, x) => a + (x.weight_kg ?? 0) * (x.reps ?? 0), 0));
-    return `${w.length} sets · ${kg} kg moved`;
+    return `${w.length} set${w.length === 1 ? "" : "s"}${kg ? ` · ${kg} kg moved` : ""}`;
   }
   if (l.payload.items) return `${l.payload.items.filter((x) => x.done).length}/${l.payload.items.length} stations`;
   const p = [l.payload.distance_km != null ? `${l.payload.distance_km} km` : "", l.payload.duration_seconds ? fmtS(l.payload.duration_seconds) : ""];

@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 5191",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
     "seed": "tsx scripts/seed.ts",
     "icons": "node scripts/gen-icons.mjs"
   },
@@ -21,6 +22,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.1.17",
     "@types/node": "^24",
     "@types/react": "^19",

@@ -298,3 +298,5 @@ apps/hyrox/dist/
 apps/hyrox/dev-dist/
 apps/hyrox/supabase/.temp/
 apps/hyrox/supabase/.branches/
+apps/hyrox/test-results/
+apps/hyrox/playwright-report/
