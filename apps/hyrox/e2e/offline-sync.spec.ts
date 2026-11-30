@@ -14,7 +14,7 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
   await expect(clock).toHaveText(/^0:0[2-9]$/, { timeout: 8_000 });
   await page.getByRole("button", { name: "+ Add station" }).click();
   await page.getByLabel("Station name").fill("Wall balls");
-  await page.getByRole("button", { name: "ADD" }).click();
+  await page.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Wall balls" })).toBeVisible();
   await page.getByRole("button", { name: "FINISH" }).click();
   await page.getByRole("button", { name: "SAVE SESSION" }).click();
@@ -66,7 +66,7 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await page.getByRole("button", { name: "KEEP" }).click();
   await page.getByRole("region", { name: "Cool-down" }).getByRole("button", { name: "+ Add exercise" }).click();
   await page.getByLabel("Exercise name (cooldown)").fill("Couch stretch");
-  await page.getByRole("button", { name: "ADD" }).click();
+  await page.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Couch stretch/ })).toBeVisible();
 
   // Finish sheet: RPE, notes, save.

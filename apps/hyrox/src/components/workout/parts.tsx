@@ -104,7 +104,7 @@ export function RestBar2() {
   return (
     <div className={`wk-rest ${left < 0 ? "over" : ""}`} role="timer" aria-label="Rest">
       <div className="col">
-        <span className="lbl">REST{rest.next ? ` · NEXT ${rest.next}` : ""}</span>
+        <span className="lbl">REST{rest.next ? ` · NEXT ${rest.next.toUpperCase()}` : ""}</span>
         <span className="t">{left < 0 ? `+${fmtS(-left)}` : fmtS(Math.ceil(left))}</span>
       </div>
       <button className="rb" onClick={() => adjustRest(-15)}>−15</button>

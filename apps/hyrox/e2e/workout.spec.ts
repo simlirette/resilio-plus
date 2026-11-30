@@ -4,8 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { rest, shot, signIn } from "./stack";
 
 /** Start → stop a set or station, then skip the rest. */
-async function doSet(page: Page, name: string) {
+async function doSet(page: Page, name: string, wait = 0) {
   await page.getByRole("button", { name: `Start ${name}`, exact: true }).click();
+  if (wait) await page.waitForTimeout(wait);
   await page.getByRole("button", { name: `Stop ${name}`, exact: true }).click();
   const skip = page.getByRole("button", { name: "SKIP" });
   if (await skip.isVisible()) await skip.click();
@@ -106,7 +107,8 @@ test("HYROX: rounds fold into a strip, station timer + undo, rest names the next
   await page.clock.setSystemTime(new Date("2026-12-02T17:00:00"));
   await signIn(page);
   await page.locator(".card", { hasText: "HYROX technique" }).getByRole("button", { name: "Start" }).click();
-  for (const s of ["Farmers carry", "Sandbag lunges", "Burpee broad jump", "Wall balls"]) await doSet(page, s);
+  await doSet(page, "Farmers carry", 1100);
+  for (const s of ["Sandbag lunges", "Burpee broad jump", "Wall balls"]) await doSet(page, s);
 
   // Round 1 done → one strip of station times.
   const strip = page.getByRole("button", { name: /^Round 1, done in/ });
