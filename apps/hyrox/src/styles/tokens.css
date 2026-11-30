@@ -1,0 +1,16 @@
+/* v0 palette: chalk-white board by day, black slate at night, one signal orange for actions.
+   The only place colours are defined in this app. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f4f1, #101315);
+  --card: light-dark(#ffffff, #1a1e21);
+  --ink: light-dark(#14181b, #eef0ec);
+  --mute: light-dark(#646b70, #9aa2a7);
+  --line: light-dark(#dfe2dd, #2b3135);
+  --acc: #ff5a1f;
+  --acc-ink: #ffffff;
+  --soft: light-dark(#fff1ea, #2a1c15);
+  --good: #2fae5f;
+  --scrim: #0007;
+  --shadow: #0003;
+}

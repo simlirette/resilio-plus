@@ -1,0 +1,108 @@
+-- RLS + last-write-wins smoke test. Runs in one transaction and rolls back (leaves no data).
+-- Local:  docker exec -i supabase_db_hyrox psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls_smoke.sql
+-- Hosted: docker run --rm -i postgres:17 psql "<db url>" -v ON_ERROR_STOP=1 < supabase/tests/rls_smoke.sql
+-- Any failed check raises an exception; success prints "RLS smoke: all checks passed".
+
+begin;
+
+insert into auth.users (id, email, aud, role) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 'rls-a@test.invalid', 'authenticated', 'authenticated'),
+  ('aaaaaaaa-0000-4000-8000-000000000002', 'rls-b@test.invalid', 'authenticated', 'authenticated');
+insert into public.athletes (id, auth_user_id, name) values
+  ('11111111-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'A'),
+  ('11111111-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000002', 'B');
+insert into public.plan_meta (athlete_id, plan_id) values
+  ('11111111-0000-4000-8000-000000000001', 'pA'), ('11111111-0000-4000-8000-000000000002', 'pB');
+insert into public.plan_sessions (athlete_id, id, plan_id, week_number, date, kind, title, payload) values
+  ('11111111-0000-4000-8000-000000000001', 's_a', 'pA', 1, '2026-11-30', 'strength', 'A legs', '{}'),
+  ('11111111-0000-4000-8000-000000000002', 's_b', 'pB', 1, '2026-11-30', 'strength', 'B legs', '{}');
+insert into public.session_logs (athlete_id, id, date, kind, status, notes, updated_at) values
+  ('11111111-0000-4000-8000-000000000001', 'log_a', '2026-11-30', 'run', 'done', 'orig', '2026-11-30T10:00:00Z'),
+  ('11111111-0000-4000-8000-000000000002', 'log_b', '2026-11-30', 'run', 'done', 'orig', '2026-11-30T10:00:00Z');
+
+-- ---- as athlete A ----
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+
+do $$ begin
+  if (select count(*) from public.athletes) <> 1 then raise exception 'FAIL athletes: A sees other athletes'; end if;
+  if (select count(*) from public.plan_meta) <> 1 then raise exception 'FAIL plan_meta visibility'; end if;
+  if exists (select 1 from public.plan_sessions where id = 's_b') then raise exception 'FAIL plan_sessions: A sees B'; end if;
+  if exists (select 1 from public.session_logs where id = 'log_b') then raise exception 'FAIL session_logs: A sees B'; end if;
+  if not exists (select 1 from public.session_logs where id = 'log_a') then raise exception 'FAIL session_logs: A cannot see own'; end if;
+end $$;
+
+-- own insert works, insert for B is refused
+insert into public.session_logs (athlete_id, id, date, kind, status)
+  values ('11111111-0000-4000-8000-000000000001', 'log_a2', '2026-12-01', 'strength', 'in_progress');
+do $$ begin
+  begin
+    insert into public.session_logs (athlete_id, id, date, kind, status)
+      values ('11111111-0000-4000-8000-000000000002', 'evil', '2026-11-30', 'run', 'done');
+    raise exception 'FAIL: A inserted a log for B';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- last-write-wins: stale update skipped, newer update applied
+update public.session_logs set notes = 'stale', updated_at = '2026-11-30T09:00:00Z' where id = 'log_a';
+do $$ begin
+  if (select notes from public.session_logs where id = 'log_a') <> 'orig' then raise exception 'FAIL: stale update applied'; end if;
+end $$;
+update public.session_logs set notes = 'newer', updated_at = '2026-11-30T11:00:00Z' where id = 'log_a';
+do $$ begin
+  if (select notes from public.session_logs where id = 'log_a') <> 'newer' then raise exception 'FAIL: newer update not applied'; end if;
+end $$;
+
+-- upsert path the app uses (insert ... on conflict do update)
+insert into public.session_logs (athlete_id, id, date, kind, status, notes, updated_at)
+  values ('11111111-0000-4000-8000-000000000001', 'log_a', '2026-11-30', 'run', 'done', 'upserted', '2026-11-30T12:00:00Z')
+  on conflict (athlete_id, id) do update set notes = excluded.notes, updated_at = excluded.updated_at;
+do $$ begin
+  if (select notes from public.session_logs where id = 'log_a') <> 'upserted' then raise exception 'FAIL: upsert not applied'; end if;
+end $$;
+
+-- A cannot touch B's log, cannot delete, cannot write the plan
+update public.session_logs set notes = 'hacked' where id = 'log_b';
+do $$ begin
+  begin
+    delete from public.session_logs where id = 'log_a';
+    raise exception 'FAIL: delete allowed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.plan_sessions (athlete_id, id, plan_id, week_number, date, kind, title, payload)
+      values ('11111111-0000-4000-8000-000000000001', 's_x', 'pA', 1, '2026-11-30', 'run', 'x', '{}');
+    raise exception 'FAIL: app wrote the plan';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- feedback: own ok, other refused
+insert into public.app_feedback (athlete_id, text, screen) values ('11111111-0000-4000-8000-000000000001', 'note', 'today');
+do $$ begin
+  begin
+    insert into public.app_feedback (athlete_id, text) values ('11111111-0000-4000-8000-000000000002', 'x');
+    raise exception 'FAIL: feedback for B';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- ---- anonymous: nothing ----
+reset role;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.session_logs;
+    raise exception 'FAIL: anon can read logs';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+do $$ begin
+  if (select notes from public.session_logs where id = 'log_b') <> 'orig' then raise exception 'FAIL: A changed B''s log'; end if;
+  raise notice 'RLS smoke: all checks passed';
+end $$;
+
+rollback;
