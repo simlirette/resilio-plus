@@ -104,7 +104,7 @@ export function CoachNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <button className={`note ${open ? "open" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-      <span className="label">Coach</span> {text}
+      <span className="clamp"><span className="label">Coach</span> {text}</span>
     </button>
   );
 }

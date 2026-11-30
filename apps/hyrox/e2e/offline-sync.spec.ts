@@ -212,6 +212,7 @@ test("workout mode: one exercise open, fold/unfold, rest cue, minimised bar, HYR
   const first = page.locator(".tbtn").first();
   await first.click();
   await expect(first).toHaveText(/^■ /);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "test-results/screens/ui-3-hyrox.png" });
   await first.click();
   await expect(page.locator(".ex.done")).toHaveCount(1);

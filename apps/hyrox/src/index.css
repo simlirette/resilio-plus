@@ -82,7 +82,7 @@
   .note { display: block; width: 100%; text-align: left; font-size: 14px; line-height: 1.4; background: var(--surface-2); border: 0; border-radius: 8px; padding: 8px 10px; margin: 8px 0; color: var(--text); min-height: 0; }
   .note .label { margin-right: 6px; }
   /* Coach note: first line only, tap to read it all. */
-  button.note:not(.open) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  button.note:not(.open) .clamp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .mini { min-height: 40px; font-size: 14px; padding: 0 12px; }
   .empty { text-align: center; padding: 30px 10px; color: var(--text-2); }
   .toggle { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-size: 15px; min-height: var(--tap); }
@@ -116,7 +116,10 @@
     padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
     background: var(--bg); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
   }
-  .wk-min { width: var(--tap); padding: 0; font-size: 22px; line-height: 1; border-color: var(--line); }
+  .wk-min { width: var(--tap); padding: 0; display: grid; place-items: center; border-color: var(--line); }
+  .wk-min svg { width: 22px; height: 22px; }
+  .wk-note { min-height: 36px; width: 40px; padding: 0; border-color: transparent; color: var(--text-2); }
+  .wk-meta .r { display: flex; align-items: center; gap: 4px; }
   .wk-top h1 { font-size: 15px; font-weight: 600; letter-spacing: var(--track-label); color: var(--text-2); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wk-top.plain h1 { font-size: 22px; color: var(--text); font-weight: 700; letter-spacing: .06em; }
   .wk-clock { font-size: 44px; line-height: .95; }
@@ -207,8 +210,6 @@
   .fab { position: fixed; right: max(12px, env(safe-area-inset-right)); z-index: 4; width: var(--tap); padding: 0; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-size: 18px;
     bottom: calc(var(--tabs-h) + 12px + env(safe-area-inset-bottom)); }
   .fab.mini { bottom: calc(var(--tabs-h) + 60px + env(safe-area-inset-bottom)); }
-  .fab.wk { bottom: calc(14px + env(safe-area-inset-bottom)); }
-  .fab.wk.up { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
   /* ---- sheets ---- */
   .sheet { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; z-index: 10; }

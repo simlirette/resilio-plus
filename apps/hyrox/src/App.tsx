@@ -60,7 +60,7 @@ function useKeepAwake(on: boolean) {
 
 function Shell() {
   const { plan, logs, save, feedback } = useApp();
-  const { rest, stopSw, sw } = useTimers();
+  const { stopSw, sw } = useTimers();
   const today = useToday();
   const [view, setView] = useState<View>("today");
   const [open, setOpen] = useState<Open>(null);
@@ -118,7 +118,8 @@ function Shell() {
     <>
       <main className={full ? "workout" : ""}>
         {full && openLog ? (
-          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} onMin={minimise} />
+          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} onMin={minimise}
+            onNote={() => { setFbText(""); setFbOpen(true); }} />
         ) : view === "today" ? (
           <Today today={today} onOpen={openRef} onMissed={(s) => { setMissRef(s); setMissText(""); }}
             onExtra={() => setExtraOpen(true)} />
@@ -131,8 +132,9 @@ function Shell() {
 
       {full && <RestBar />}
       {min && openLog && <WorkoutBar log={openLog} onOpen={() => { setMin(false); window.scrollTo(0, 0); }} />}
-      <button className={`fab ${full ? "wk" : min ? "mini" : ""} ${full && rest ? "up" : ""}`} aria-label="Note about the app"
-        onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
+      {!full && (
+        <button className={`fab ${min ? "mini" : ""}`} aria-label="Note about the app" onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
+      )}
       {!full && (
         <nav className="tabs">
           {(["today", "plan", "history"] as View[]).map((v) => (

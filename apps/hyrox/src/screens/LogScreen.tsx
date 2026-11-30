@@ -22,7 +22,9 @@ function TopBar({ log, onMin, onFinish }: { log: SessionLog; onMin: () => void; 
   const done = log.status === "done";
   return (
     <div className={`wk-top ${timed ? "" : "plain"}`}>
-      <button className="wk-min" onClick={onMin} aria-label="Minimise workout">⌄</button>
+      <button className="wk-min" onClick={onMin} aria-label="Minimise workout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
       <div>
         <h1>{log.title}</h1>
         {timed && (
@@ -43,8 +45,8 @@ function TopBar({ log, onMin, onFinish }: { log: SessionLog; onMin: () => void; 
   );
 }
 
-export default function LogScreen({ log, saved, commit, onBack, onMin }: {
-  log: SessionLog; saved: boolean; commit: (l: SessionLog) => void; onBack: () => void; onMin: () => void;
+export default function LogScreen({ log, saved, commit, onBack, onMin, onNote }: {
+  log: SessionLog; saved: boolean; commit: (l: SessionLog) => void; onBack: () => void; onMin: () => void; onNote: () => void;
 }) {
   const { plan, logs } = useApp();
   const { clearAll } = useTimers();
@@ -62,7 +64,7 @@ export default function LogScreen({ log, saved, commit, onBack, onMin }: {
       <TopBar log={log} onMin={onMin} onFinish={() => setFinishing(true)} />
       <div className="wk-meta">
         <span className="label">{dayLabel(log.date)}{done ? " · done" : missed ? " · missed" : ""}{log.source === "hevy" ? " · from Hevy" : ""}</span>
-        <SyncDot />
+        <span className="r"><SyncDot /><button className="wk-note" aria-label="Note about the app" onClick={onNote}>✎</button></span>
       </div>
       {planned?.notes && log.kind !== "run" && <CoachNote text={planned.notes as string} />}
 
