@@ -1,0 +1,186 @@
+// Plan shapes = the coach's session objects as stored in plan_sessions.payload.
+// Only the fields the app reads are typed; the rest is kept as-is.
+
+export type Kind = "run" | "strength" | "hyrox";
+
+export interface RunWorkout {
+  id: string;
+  date: string;
+  workout_type: string;
+  distance_km: number;
+  target_rpe?: number | null;
+  pace_range?: string | null;
+  hr_range_low?: number | null;
+  hr_range_high?: number | null;
+  duration_minutes?: number | null;
+  notes?: string | null;
+  [k: string]: unknown;
+}
+
+export interface PlannedExercise {
+  exercise_template_id: string | null;
+  title: string;
+  sets: number;
+  warmup_sets?: number | null;
+  rep_range?: [number, number] | null;
+  duration_seconds?: number | null;
+  target_rir?: number | null;
+  load_kg?: number | null;
+  rest_seconds?: number | null;
+  notes?: string | null;
+  [k: string]: unknown;
+}
+
+export interface StrengthSession {
+  id: string;
+  date: string;
+  title: string;
+  time_of_day?: string | null;
+  duration_minutes?: number | null;
+  notes?: string | null;
+  exercises: PlannedExercise[];
+  [k: string]: unknown;
+}
+
+export interface HyroxSegment {
+  segment_type: "run" | "station";
+  station?: string | null;
+  distance_m?: number | null;
+  reps?: number | null;
+  duration_seconds?: number | null;
+  load_kg?: number | null;
+  pace_s_per_km?: number | null;
+  split_s_per_500m?: number | null;
+  damper?: number | null;
+  rest_after_seconds?: number | null;
+  notes?: string | null;
+  [k: string]: unknown;
+}
+
+export interface HyroxSession {
+  id: string;
+  date: string;
+  title: string;
+  time_of_day?: string | null;
+  duration_minutes?: number | null;
+  rounds?: number | null;
+  segments: HyroxSegment[];
+  notes?: string | null;
+  [k: string]: unknown;
+}
+
+export type PlannedSession = RunWorkout | StrengthSession | HyroxSession;
+
+export interface Phase {
+  phase: string;
+  start_date: string;
+  end_date: string;
+  weeks: number;
+}
+
+export interface PlanWeek {
+  week_number: number;
+  phase: string;
+  start_date: string;
+  end_date: string;
+  target_volume_km: number | null;
+  is_recovery_week?: boolean;
+  notes?: string | null;
+  workouts: RunWorkout[];
+  strength_sessions: StrengthSession[];
+  hyrox_sessions: HyroxSession[];
+}
+
+export interface Plan {
+  plan_id: string;
+  goal: { type: string; target_date: string; target_time?: string | null };
+  phases: Phase[];
+  weeks: PlanWeek[];
+}
+
+// ---- logs ----
+
+export type LogStatus = "in_progress" | "done" | "missed";
+export type LogSource = "app" | "hevy" | "strava";
+
+/** Hevy field names (weight_kg, reps, duration_seconds, distance_meters) + app extras. */
+export interface LogSet {
+  type: string; // warmup | normal | failure | dropset (Hevy)
+  weight_kg: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  distance_meters: number | null;
+  done: boolean;
+  /** Suggested values shown as placeholders; filled in when the set is ticked empty. */
+  ph?: { weight_kg: number | null; reps: number | null; duration_seconds: number | null };
+}
+
+export interface LogExercise {
+  template_id: string | null;
+  title: string;
+  added?: boolean;
+  target?: PlannedExercise | null;
+  sets: LogSet[];
+}
+
+export interface HyroxItem {
+  round: number;
+  segment_index: number;
+  segment_type: "run" | "station";
+  station: string | null;
+  label: string;
+  target_text: string;
+  notes: string;
+  rest_seconds: number;
+  ph: { weight_kg: number | null; reps: number | null; distance_meters: number | null };
+  weight_kg: number | null;
+  reps: number | null;
+  distance_meters: number | null;
+  duration_seconds: number | null;
+  done: boolean;
+}
+
+export interface LogPayload {
+  exercises?: LogExercise[];
+  items?: HyroxItem[];
+  distance_km?: number | null;
+  duration_seconds?: number | null;
+}
+
+export interface SessionLog {
+  id: string;
+  planned_session_id: string | null;
+  date: string;
+  kind: Kind;
+  title: string;
+  status: LogStatus;
+  started_at: string | null;
+  ended_at: string | null;
+  rpe: number | null;
+  notes: string;
+  flag_for_coach: boolean;
+  source: LogSource;
+  payload: LogPayload;
+  deleted: boolean;
+  updated_at: string;
+}
+
+export type LogMap = Record<string, SessionLog>;
+
+/** A row on Today / Plan: a planned session, or an extra session logged in the app. */
+export interface SessionRef {
+  id: string; // planned id, or the log id for extras
+  date: string;
+  kind: Kind;
+  title: string;
+  time: string | null;
+  planned: PlannedSession | null;
+  logId: string;
+}
+
+export interface LastEntry {
+  date: string;
+  title: string;
+  sets: LogSet[]; // working sets only
+}
+export type LastIndex = Record<string, LastEntry>;
