@@ -108,7 +108,7 @@
   .day.today b { color: var(--accent); }
   .item { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; min-height: var(--tap); width: 100%; border: 0; text-align: left; border-radius: 0; }
   .sets { display: grid; grid-template-columns: 30px minmax(0,1fr) minmax(0,1fr) 92px; gap: 6px; align-items: center; margin-top: 8px; }
-  .sets .h { text-align: center; }
+  .sets .h { text-align: center; font-family: var(--font-display); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: var(--track-label); color: var(--text-2); }
 
   /* ---- workout mode: sticky top bar ---- */
   .wk-top {
