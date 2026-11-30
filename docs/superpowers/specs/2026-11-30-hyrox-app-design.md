@@ -1,0 +1,147 @@
+# HYROX training app (v1+) — design
+
+Status: scope approved by the athlete (2026-11-30). Phases V1–V5; this doc fixes the
+architecture for all of them and details V1.
+
+## Goal
+
+An iPhone home-screen web app (PWA) that shows the plan the Resilio coach writes and records
+what actually happened. It replaces Hevy (gym logging) and Google Calendar (plan view). Strava
+stays the source for runs (Garmin Forerunner 55 → Strava).
+
+Ground rules:
+
+- The coach is the only planner. The app never creates or edits planned sessions. It records
+  done / missed / in progress, sets, station times, RPE, notes, "flag for coach".
+- UX reference: `apps/hyrox-v0/index.html` (same screens, flows, look). Lean: one tap to start
+  today's session, targets ≥ 44 px, usable with sweaty hands.
+- Coach side (Python) reads/writes the app data over Supabase REST with the service-role key from
+  `config/secrets.local.yaml` (gitignored), unattended, no browser.
+
+## Architecture
+
+```
+iPhone PWA (apps/hyrox, Vercel)          Supabase (free tier)               Coach (Python, laptop)
+  React + IndexedDB cache + outbox  <->   Postgres + RLS + Auth (email)  <->  resilio app push / lift sync (V2)
+                                          Edge Function strava-sync (V3) <->  Strava API
+```
+
+- `apps/hyrox` = `@resilio/hyrox` in the pnpm workspace. Vite 7 + React 19 + TypeScript +
+  Tailwind v4 + `vite-plugin-pwa` (generateSW). Fonts self-hosted (`@fontsource`) so the shell
+  works offline. Colour tokens live in `apps/hyrox/src/styles/tokens.css` (v0 palette, light/dark);
+  this app does not use `packages/design-tokens` because it keeps the v0 look on purpose.
+- Supabase project (free): schema in `apps/hyrox/supabase/migrations/*.sql`, applied with the
+  Supabase CLI (`supabase db push --db-url …`). Keys: URL + publishable/anon key go to the
+  frontend (public by design, RLS protects data); the secret/service-role key and DB URL stay in
+  `config/secrets.local.yaml` and never reach the frontend or git.
+- Vercel Hobby, project root `apps/hyrox`, built from GitHub. SPA rewrite; `sw.js` served
+  no-cache.
+
+## Auth
+
+Supabase email auth with a one-time **code** typed in the app (the sign-in email carries a
+code as well as the link). Reason: on iOS a home-screen app has its own storage, separate from
+Safari. A link tapped in Mail opens Safari and logs Safari in, not the installed app. Typing the
+code inside the app logs the app in. The session is stored and refreshed silently, so login is
+once per device.
+
+- Sign-ups are closed (`shouldCreateUser: false` + "Allow new users to sign up" off). The seed
+  script creates the auth user for the athlete's email and links it to `athletes.auth_user_id`.
+- Offline with a stored session: the app opens from cache and queues writes; it never forces a
+  login because the network is down.
+
+## Data model (migration `0001_init.sql`)
+
+All tables in `public`, RLS on, `athlete_id` on every row.
+
+| Table | Key | Columns | Notes |
+|---|---|---|---|
+| `athletes` | `id uuid` | `auth_user_id uuid unique → auth.users`, `name`, `created_at` | One row now; teammate in V5 |
+| `plan_meta` | `athlete_id` | `plan_id`, `goal jsonb`, `phases jsonb`, `updated_at` | The current plan |
+| `plan_weeks` | `(athlete_id, plan_id, week_number)` | `start_date`, `end_date`, `phase`, `target_volume_km`, `is_recovery_week`, `notes`, `updated_at` | Weeks without sessions show "not generated yet" |
+| `plan_sessions` | `(athlete_id, id)` | `plan_id`, `week_number`, `date`, `kind run/strength/hyrox`, `title`, `time_of_day`, `payload jsonb`, `updated_at` | `id` = coach id (`w_…`, `s_…`, `h_…`); `payload` = coach session object as-is |
+| `session_logs` | `(athlete_id, id)` | `planned_session_id text null`, `date`, `kind`, `title`, `status in_progress/done/missed`, `started_at`, `ended_at`, `rpe 1–10`, `notes`, `flag_for_coach`, `source app/hevy/strava`, `payload jsonb`, `deleted`, `updated_at` | See below |
+| `app_feedback` | `id uuid` | `athlete_id`, `text`, `screen`, `created_at` | The ✎ button |
+
+`session_logs` rules:
+
+- Deterministic ids so two offline devices never create duplicates: planned session →
+  `log_<planned_id>`; extra session → `x_<uuid>`; Hevy import → `hevy_<hevy workout id>`.
+- No foreign key from `planned_session_id` to `plan_sessions`: the coach may regenerate a week,
+  logs must survive.
+- Last-write-wins on `updated_at` (set by the client at edit time). A `BEFORE UPDATE` trigger
+  skips any update older than the stored row, so a stale outbox flush never overwrites newer data.
+- "Discard log" = soft delete (`deleted = true`), so the delete syncs through the outbox too.
+- `payload` by kind (Hevy field names so the coach's lifting maths keeps working in V2):
+  - strength: `{exercises:[{template_id, title, added?, target?, sets:[{type, weight_kg, reps, duration_seconds, distance_meters, done}]}]}`
+    (`target` = planned prescription copied for display; `done` = ticked in the app)
+  - hyrox: `{items:[{round, segment_index, segment_type, station, label, weight_kg, reps, distance_meters, duration_seconds, done}]}`
+  - run: `{distance_km, duration_seconds}` (Strava fills it in V3)
+  - missed: `{}` (reason in `notes`, `flag_for_coach = true`)
+
+RLS: helper `public.my_athlete_ids()` (security definer, ids where `auth_user_id = auth.uid()`).
+`athletes` and plan tables: select own. `session_logs`: select, insert, update own (no delete).
+`app_feedback`: insert + select own. The coach uses the service role (bypasses RLS).
+
+## Frontend (V1)
+
+Screens ported from v0: **Today** (goal countdown, phase bar, today's sessions with
+Start/Resume/View + Missed, extra session, tomorrow), **Plan** (week view, prev/next,
+done/planned count, "not generated yet"), **Log** (strength sets grid with per-set stopwatch,
+✓ ticks, "last time", add/remove set/exercise; HYROX rounds × stations with stopwatch; run
+distance/time; RPE, notes, flag, finish, discard), **History** (all logs incl. Hevy imports),
+**✎ app note** sheet, **rest timer** bar (starts on tick, −15/+15/skip, beep), screen wake lock.
+Plus a **Sign in** screen (email → code). The v0 "Copy all logs (JSON)" button is dropped (data
+lives in Supabase now).
+
+Module layout (`apps/hyrox/src`):
+
+- `lib/types.ts` — plan, session, log types.
+- `lib/dates.ts` — local ISO dates, labels (pure).
+- `lib/plan.ts` — sessions for a day / week, status, target text (pure, from v0).
+- `lib/logs.ts` — new log from a planned session, set/station edits, "last time" index built from
+  all strength logs (Hevy + app) by `template_id` (pure).
+- `lib/store.ts` — IndexedDB (`idb`): cached plan, logs, outbox.
+- `lib/sync.ts` — pull (plan + logs), merge with pending outbox (local pending wins), push outbox
+  (upsert, coalesced per log id, retry on `online` / visibility / 30 s timer).
+- `lib/supabase.ts` — client from `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
+- `state/` — one React context with plan, logs, sync status; `screens/`, `components/`.
+
+Offline: the service worker precaches shell + fonts. Boot reads IndexedDB first and renders;
+the network refresh follows. Every edit: update state → write IndexedDB log + outbox entry →
+debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / Not saved, retrying.
+
+## Seed (V1, one-off)
+
+`apps/hyrox/scripts/seed.ts` (Node, `pnpm --filter @resilio/hyrox seed`):
+
+1. Read `config/secrets.local.yaml` → `hyrox_app.{supabase_url, service_role_key, athlete_email, athlete_name}`.
+2. Create/find the auth user for the email (admin API, email confirmed) and the `athletes` row.
+3. Load `apps/hyrox-v0/export/plan.json` → `plan_meta`, `plan_weeks`, `plan_sessions`.
+4. Load every `data/lifting/workouts/**/*.yaml` → `session_logs` (`source=hevy`, `status=done`,
+   date = local date of `start_time`).
+5. If `apps/hyrox-v0/export/v0_logs.json` exists, map v0 logs → `session_logs` (`source=app`).
+6. Idempotent (upserts); prints counts.
+
+## Later phases (fixed here, built later)
+
+- **V2 coach link**: `resilio app push --week N` upserts plan_meta/weeks/sessions (called from
+  weekly-plan-apply and the weekly automation next to `calendar sync`); `resilio lift sync` reads
+  `session_logs` (source=app, kind=strength, status=done) and writes `data/lifting/workouts`
+  YAML; `lift push` / Hevy writes kept behind a flag. CLAUDE.md "Lifting (Hevy)" updated. Tests
+  both ways.
+- **V3 Strava + flags**: Edge Function `strava-sync` (refresh token as a Supabase secret) called
+  on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
+  log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the
+  coach prompt.
+- **V4 progress**: Progress tab + whole-block calendar.
+- **V5 Doubles**: blocked on athlete answers (event/date, division, who logs).
+
+## Testing
+
+- Vitest for `lib/` (dates, plan, logs, sync merge/outbox with `fake-indexeddb`).
+- `tsc --noEmit` and `vite build` clean.
+- RLS checked by `supabase/tests/rls_smoke.sql` run against the project.
+- Python suite untouched in V1 (no Python changes).
+- Manual gate on iPhone (V1): installed from Safari, log a session in airplane mode, back online
+  → synced, "last time" shows Hevy numbers.
