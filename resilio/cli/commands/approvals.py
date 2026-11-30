@@ -167,6 +167,11 @@ def approvals_approve_week_command(
         "--timestamp",
         help="Override approval timestamp (ISO format). Defaults to now (UTC).",
     ),
+    note: Optional[str] = typer.Option(
+        None,
+        "--note",
+        help="Approval note, e.g. 'standing approval - automated run'",
+    ),
 ) -> None:
     """Record weekly plan approval with the exact JSON file path."""
     file_path = Path(file)
@@ -194,6 +199,7 @@ def approvals_approve_week_command(
         week_number=week,
         approved_at=timestamp or _now_iso(),
         approved_file=str(resolved),
+        note=note,
     )
 
     save_error = save_approval_state(state)
@@ -212,6 +218,7 @@ def approvals_approve_week_command(
             "week_number": week,
             "approved_file": str(resolved),
             "approved_at": state.weekly_approval.approved_at,
+            "note": note,
         },
     )
     output_json(envelope)
