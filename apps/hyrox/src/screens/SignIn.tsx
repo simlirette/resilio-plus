@@ -1,4 +1,6 @@
-// Email → one-time code typed in the app (a link in Mail would log in Safari, not the installed app).
+// Email + password. The password is set once on the coach's PC (`pnpm --filter @resilio/hyrox set-password`),
+// so sign-in needs no email: Supabase only allows editing the email template with a custom mail server,
+// and a link in Mail would log in Safari, not the installed app.
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -6,29 +8,21 @@ const EMAIL_KEY = "hyrox-email";
 
 export default function SignIn() {
   const [email, setEmail] = useState(() => localStorage.getItem(EMAIL_KEY) ?? "");
-  const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function send() {
+  async function signIn() {
     const e = email.trim();
-    if (!e) return;
+    if (!e || !password) return;
     setBusy(true); setMsg(null);
     localStorage.setItem(EMAIL_KEY, e);
-    const { error } = await supabase.auth.signInWithOtp({ email: e, options: { shouldCreateUser: false } });
+    const { error } = await supabase.auth.signInWithPassword({ email: e, password });
     setBusy(false);
-    if (error) setMsg(navigator.onLine ? `Could not send the code: ${error.message}` : "You're offline. Connect to sign in.");
-    else { setStep("code"); setMsg(`Code sent to ${e}. Check your email.`); }
-  }
-
-  async function verify() {
-    const token = code.replace(/\D/g, "");
-    if (token.length < 6) return;
-    setBusy(true); setMsg(null);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: "email" });
-    setBusy(false);
-    if (error) setMsg(`That code didn't work: ${error.message}`);
+    if (!error) return;
+    if (!navigator.onLine) setMsg("You're offline. Connect once to sign in.");
+    else if (/invalid login credentials/i.test(error.message)) setMsg("Wrong email or password.");
+    else setMsg(`Could not sign in: ${error.message}`);
   }
 
   return (
@@ -36,25 +30,15 @@ export default function SignIn() {
       <div className="mute">HYROX Training</div>
       <h1>Sign in</h1>
       <div className="card">
-        {step === "email" ? (
-          <form onSubmit={(ev) => { ev.preventDefault(); void send(); }}>
-            <label className="mute" htmlFor="email">Your email</label>
-            <input id="email" type="email" inputMode="email" autoComplete="email" value={email}
-              onChange={(ev) => setEmail(ev.target.value)} style={{ textAlign: "left", marginTop: 6 }} />
-            <div className="row"><button className="btn" type="submit" disabled={busy}>{busy ? "Sending…" : "Send me a code"}</button></div>
-          </form>
-        ) : (
-          <form onSubmit={(ev) => { ev.preventDefault(); void verify(); }}>
-            <label className="mute" htmlFor="code">Code from the email</label>
-            <input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code}
-              onChange={(ev) => setCode(ev.target.value)} className="num" style={{ fontSize: 28, letterSpacing: 4, marginTop: 6 }} />
-            <div className="row"><button className="btn" type="submit" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button></div>
-            <div className="row">
-              <button type="button" className="mini" onClick={() => { setStep("email"); setCode(""); setMsg(null); }}>Change email</button>
-              <button type="button" className="mini" disabled={busy} onClick={() => void send()}>Send a new code</button>
-            </div>
-          </form>
-        )}
+        <form onSubmit={(ev) => { ev.preventDefault(); void signIn(); }}>
+          <label className="mute" htmlFor="email">Email</label>
+          <input id="email" type="email" inputMode="email" autoComplete="username" value={email}
+            onChange={(ev) => setEmail(ev.target.value)} style={{ textAlign: "left", marginTop: 6 }} />
+          <label className="mute" htmlFor="password" style={{ display: "block", marginTop: 12 }}>Password</label>
+          <input id="password" type="password" autoComplete="current-password" value={password}
+            onChange={(ev) => setPassword(ev.target.value)} style={{ textAlign: "left", marginTop: 6 }} />
+          <div className="row"><button className="btn" type="submit" disabled={busy || !email.trim() || !password}>{busy ? "Signing in…" : "Sign in"}</button></div>
+        </form>
         {msg && <p className="mute" role="status">{msg}</p>}
       </div>
       <p className="mute">You stay signed in on this phone. Sign-in needs a connection once; after that the app works offline.</p>

@@ -1,12 +1,13 @@
-// V1 gate, automated on the local stack: sign in with the email code, start today's gym session,
+// V1 gate, automated on the local stack: sign in with email + password, start today's gym session,
 // see "last time" from Hevy, go offline, log + finish, reload offline, come back online → row in DB.
-// Needs: `supabase start` + seed with HYROX_ATHLETE_EMAIL=athlete@hyrox.test (see the V1 plan).
+// Needs: `supabase start`, seed + set-password with HYROX_ATHLETE_EMAIL=athlete@hyrox.test and
+// HYROX_ATHLETE_PASSWORD=local-e2e-password against the local stack (see the V1 plan).
 import { expect, test } from "@playwright/test";
 import { execSync } from "node:child_process";
 
 const API = "http://127.0.0.1:54321";
-const MAIL = "http://127.0.0.1:54324";
 const EMAIL = "athlete@hyrox.test";
+const PASSWORD = "local-e2e-password"; // local test stack only (set by the local seed)
 // The local stack's secret key, read from the running stack. Never a hosted key, never in git.
 const SECRET: string = process.env.HYROX_LOCAL_SECRET ??
   JSON.parse(execSync("pnpm dlx supabase status -o json", { encoding: "utf8" }).replace(/^[^{]*/, "")).SECRET_KEY;
@@ -14,23 +15,10 @@ const SECRET: string = process.env.HYROX_LOCAL_SECRET ??
 const rest = (path: string, init: RequestInit = {}) =>
   fetch(`${API}/rest/v1/${path}`, { ...init, headers: { apikey: SECRET, "Content-Type": "application/json", ...(init.headers ?? {}) } });
 
-async function latestCode(): Promise<string | null> {
-  const list = await (await fetch(`${MAIL}/api/v1/messages?limit=1`)).json();
-  const id = list.messages?.[0]?.ID;
-  if (!id) return null;
-  const msg = await (await fetch(`${MAIL}/api/v1/message/${id}`)).json();
-  return /\b(\d{6})\b/.exec(`${msg.Text ?? ""} ${msg.HTML ?? ""}`)?.[1] ?? null;
-}
-
 async function signIn(page: import("@playwright/test").Page) {
-  await fetch(`${MAIL}/api/v1/messages`, { method: "DELETE" });
   await page.goto("/");
-  await page.getByLabel("Your email").fill(EMAIL);
-  await page.getByRole("button", { name: "Send me a code" }).click();
-  await expect(page.getByText(/Code sent/)).toBeVisible();
-  let code: string | null = null;
-  await expect.poll(async () => (code = await latestCode()), { timeout: 15_000 }).not.toBeNull();
-  await page.getByLabel("Code from the email").fill(code!);
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 }
@@ -57,18 +45,14 @@ test("real clock: the workout clock runs; an extra session can be Gym or HYROX",
 test("log a gym session offline and sync it when back online", async ({ page, context }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
   await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
-  await fetch(`${MAIL}/api/v1/messages`, { method: "DELETE" });
   await page.clock.setSystemTime(new Date("2026-11-30T12:00:00"));
-
-  // Sign in with the code from the email.
+  // Wrong password first: clear message, no sign-in.
   await page.goto("/");
-  await page.getByLabel("Your email").fill(EMAIL);
-  await page.getByRole("button", { name: "Send me a code" }).click();
-  await expect(page.getByText(/Code sent/)).toBeVisible();
-  let code: string | null = null;
-  await expect.poll(async () => (code = await latestCode()), { timeout: 15_000 }).not.toBeNull();
-  await page.getByLabel("Code from the email").fill(code!);
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Wrong email or password.")).toBeVisible();
+  await signIn(page);
 
   // Today: plan loaded from Supabase.
   await expect(page.getByText(/days to HYROX/)).toBeVisible();

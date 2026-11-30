@@ -283,13 +283,7 @@
       //   "sender_name": "Admin"
       // },
 
-      // Sign-in email carries the code typed in the app (iOS home-screen apps can't use the link).
-      "template": {
-        "magic_link": {
-          "subject": "Your HYROX sign-in code",
-          "content_path": "./supabase/templates/magic_link.html"
-        }
-      },
+      // Sign-in is email + password (set by scripts/set-password.ts): no auth email is sent.
       // Uncomment to customize email template
       // "template": {
       //   "invite": {

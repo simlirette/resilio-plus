@@ -40,20 +40,22 @@ iPhone PWA (apps/hyrox, Vercel)          Supabase (free tier)               Coac
 - Vercel Hobby project `hyrox`, root `apps/hyrox`, built from GitHub (`vercel.json` installs only
   this package). Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. SPA rewrite; `sw.js` served
   no-cache. Never `vercel deploy` from the repo root (it would upload `data/`).
-- Auth settings not in git-pushable config: sign-ups off, Magic Link template with `{{ .Token }}`
-  (same as `supabase/templates/magic_link.html`). `supabase config push` is not used: it would also
-  change MFA, storage and SMS settings.
+- Auth setting set by hand in the dashboard: sign-ups off. `supabase config push` is not used: it
+  would also change MFA, storage and SMS settings.
 
 ## Auth
 
-Supabase email auth with a one-time **code** typed in the app (the sign-in email carries a
-code as well as the link). Reason: on iOS a home-screen app has its own storage, separate from
-Safari. A link tapped in Mail opens Safari and logs Safari in, not the installed app. Typing the
-code inside the app logs the app in. The session is stored and refreshed silently, so login is
-once per device.
+Supabase **email + password** (changed 2026-11-30 from an email code). Why not email: Supabase
+only lets you edit the email template once a custom mail server (SMTP) is configured, and its
+default email holds only a link. On iOS a home-screen app has its own storage, separate from
+Safari, so a link tapped in Mail logs Safari in, not the installed app. A password needs no email,
+no mail server and has no email rate limit. The session is stored and refreshed silently, so login
+is once per device.
 
-- Sign-ups are closed (`shouldCreateUser: false` + "Allow new users to sign up" off). The seed
-  script creates the auth user for the athlete's email and links it to `athletes.auth_user_id`.
+- The password is set on the coach's PC with `pnpm --filter @resilio/hyrox set-password` (hidden
+  prompt, sent to Supabase's admin API with the service-role key; never in chat or git).
+- Sign-ups are closed ("Allow new users to sign up" off in the dashboard). The seed script creates
+  the auth user for the athlete's email and links it to `athletes.auth_user_id`.
 - Offline with a stored session: the app opens from cache and queues writes; it never forces a
   login because the network is down.
 

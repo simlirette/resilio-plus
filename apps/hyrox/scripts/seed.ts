@@ -5,34 +5,16 @@
 //   HYROX_SUPABASE_URL=… HYROX_SERVICE_ROLE_KEY=… HYROX_ATHLETE_EMAIL=… pnpm --filter @resilio/hyrox seed
 //
 // Uses the secret (service-role) key: run on this machine only, never in the browser.
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { Plan, SessionLog } from "../src/lib/types";
+import { adminClient, findUserId, loadConfig, ROOT } from "./config";
 import { hevyToLog, planRows, v0ToLog, type HevyWorkout, type V0Log } from "./seed-map";
 
 interface V0Feedback { text: string; at?: string; screen?: string }
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-
-interface Config { url: string; serviceKey: string; email: string; name: string }
-
-function loadConfig(): Config {
-  const file = join(ROOT, "config", "secrets.local.yaml");
-  const y = existsSync(file) ? (parseYaml(readFileSync(file, "utf8"))?.hyrox_app ?? {}) : {};
-  const cfg = {
-    url: process.env.HYROX_SUPABASE_URL ?? y.supabase_url,
-    serviceKey: process.env.HYROX_SERVICE_ROLE_KEY ?? y.service_role_key,
-    email: process.env.HYROX_ATHLETE_EMAIL ?? y.athlete_email,
-    name: process.env.HYROX_ATHLETE_NAME ?? y.athlete_name ?? "Athlete",
-  };
-  const missing = Object.entries(cfg).filter(([, v]) => !v).map(([k]) => k);
-  if (missing.length) throw new Error(`Missing config (hyrox_app in config/secrets.local.yaml): ${missing.join(", ")}`);
-  return cfg as Config;
-}
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -53,13 +35,8 @@ const ok = <T>(res: { data: T; error: { message: string } | null }, what: string
 };
 
 async function ensureUser(db: SupabaseClient, email: string): Promise<string> {
-  for (let page = 1; ; page++) {
-    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(`list users: ${error.message}`);
-    const hit = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
-    if (hit) return hit.id;
-    if (data.users.length < 200) break;
-  }
+  const found = await findUserId(db, email);
+  if (found) return found;
   const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true });
   if (error) throw new Error(`create user: ${error.message}`);
   return data.user.id;
@@ -79,7 +56,7 @@ async function upsertChunks(db: SupabaseClient, table: string, rows: object[], o
 
 async function main() {
   const cfg = loadConfig();
-  const db = createClient(cfg.url, cfg.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = adminClient(cfg);
   const planPath = arg("plan", "apps/hyrox-v0/export/plan.json");
   const workoutsDir = arg("workouts", "data/lifting/workouts");
   const v0Path = arg("v0-logs", "apps/hyrox-v0/export/v0_logs.json");
