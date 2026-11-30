@@ -42,6 +42,11 @@ describe("last-time index", () => {
     expect(idx.PLANK).toBeUndefined();
   });
 
+  it("rounds Hevy's lb-converted weights to 0.1 kg", () => {
+    expect(lastText({ date: "2026-04-04", title: "Cable Crunch", sets: [set({ weight_kg: 77.11079460405875, reps: 12 })] }))
+      .toBe("Last (4 Apr): 77.1×12");
+  });
+
   it("lists exercise titles for the add-exercise picker", () => {
     expect(exerciseTitles(buildLastIndex({ hevy_1: hevy, log_s_0: olderApp }))).toEqual(["Incline Bench Press (Dumbbell)", "Plank"]);
   });

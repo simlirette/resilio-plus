@@ -1,5 +1,5 @@
 // "Last time" numbers and the History list. Hevy imports and app logs are treated the same.
-import { fmtS, shortDate } from "./dates";
+import { fmtS, roundKg, shortDate } from "./dates";
 import type { LastEntry, LastIndex, LogMap, LogSet, SessionLog } from "./types";
 
 const newestFirst = (a: SessionLog, b: SessionLog) =>
@@ -23,7 +23,7 @@ export function buildLastIndex(logs: LogMap, excludeId?: string): LastIndex {
 }
 
 const setText = (x: LogSet) =>
-  x.duration_seconds && !x.reps ? fmtS(x.duration_seconds) : `${x.weight_kg != null ? `${x.weight_kg}×` : ""}${x.reps ?? ""}`;
+  x.duration_seconds && !x.reps ? fmtS(x.duration_seconds) : `${x.weight_kg != null ? `${roundKg(x.weight_kg)}×` : ""}${x.reps ?? ""}`;
 
 export function lastText(e: LastEntry | undefined): string {
   if (!e) return "No history";

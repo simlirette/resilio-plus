@@ -43,3 +43,6 @@ export const parseDuration = (s: string): number | null => {
 
 export const cap = (s: string | null | undefined): string =>
   String(s ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Hevy stores lb-converted floats (77.11079…); show and suggest weights to 0.1 kg. */
+export const roundKg = (v: number | null | undefined): number | null => (v == null ? null : Math.round(v * 10) / 10);

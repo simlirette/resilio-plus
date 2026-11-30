@@ -47,6 +47,16 @@ describe("newPlannedLog", () => {
   });
 });
 
+describe("placeholders", () => {
+  it("rounds last-time weights to 0.1 kg", () => {
+    const last: LastIndex = { SWING: { date: "2026-04-04", title: "Kettlebell Swing", sets: [
+      { type: "normal", weight_kg: 77.11079460405875, reps: 12, duration_seconds: null, distance_meters: null, done: true }] } };
+    const l = newPlannedLog(strengthRef(), last, T0);
+    expect(l.payload.exercises![2].sets[0].ph?.weight_kg).toBe(77.1);
+    expect(addExercise(l, "Kettlebell Swing", last, T1).payload.exercises![3].sets[0].ph?.weight_kg).toBe(77.1);
+  });
+});
+
 describe("strength edits", () => {
   it("ticking an empty set fills it from placeholders and returns the rest", () => {
     const l0 = newPlannedLog(strengthRef(), LAST, T0);

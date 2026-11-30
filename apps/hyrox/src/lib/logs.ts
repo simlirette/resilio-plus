@@ -1,6 +1,6 @@
 // Session log model: create a log from a planned session and apply edits.
 // Every function is pure and returns a new log with `updated_at = now` (last-write-wins key).
-import { cap } from "./dates";
+import { cap, roundKg } from "./dates";
 import { segmentTarget } from "./plan";
 import type {
   HyroxItem, HyroxSession, LastIndex, LogExercise, LogSet, SessionLog, SessionRef, StrengthSession,
@@ -26,7 +26,7 @@ function skeleton(ref: SessionRef, now: string): SessionLog {
 function strengthExercises(s: StrengthSession, last: LastIndex): LogExercise[] {
   return s.exercises.map((e) => {
     const lw = e.exercise_template_id ? last[e.exercise_template_id]?.sets[0] : undefined;
-    const kg = e.load_kg ?? lw?.weight_kg ?? null;
+    const kg = roundKg(e.load_kg ?? lw?.weight_kg);
     const reps = lw?.reps ?? e.rep_range?.[0] ?? null;
     const sets: LogSet[] = [];
     for (let i = 0; i < (e.warmup_sets ?? 0); i++)
@@ -119,7 +119,7 @@ export function addSet(log: SessionLog, ei: number, now: string): SessionLog {
   return edit(log, now, (l) => {
     const e = exOf(l)[ei], p = e.sets.at(-1);
     e.sets.push(emptySet("normal", {
-      weight_kg: p?.weight_kg ?? p?.ph?.weight_kg ?? null,
+      weight_kg: roundKg(p?.weight_kg ?? p?.ph?.weight_kg),
       reps: p?.reps ?? p?.ph?.reps ?? null,
       duration_seconds: p?.ph?.duration_seconds ?? null,
     }));
@@ -138,7 +138,7 @@ export function addExercise(log: SessionLog, title: string, last: LastIndex, now
   const t = title.trim();
   const hit = Object.entries(last).find(([, v]) => v.title.toLowerCase() === t.toLowerCase());
   const lw = hit?.[1].sets[0];
-  const ph: Ph = { weight_kg: lw?.weight_kg ?? null, reps: lw?.reps ?? null, duration_seconds: null };
+  const ph: Ph = { weight_kg: roundKg(lw?.weight_kg), reps: lw?.reps ?? null, duration_seconds: null };
   return edit(log, now, (l) => {
     exOf(l).push({
       template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, added: true, target: null,
