@@ -23,7 +23,7 @@ export function doneSummary(e: LogExercise): string {
   const done = e.sets.filter((s) => s.done);
   const work = done.some((s) => s.type !== "warmup") ? done.filter((s) => s.type !== "warmup") : done;
   if (!work.length) return "";
-  if (work.every((s) => !s.reps && s.duration_seconds)) return work.map((s) => fmtS(s.duration_seconds)).join(", ");
+  if (work.every((s) => !s.reps)) return work.map((s) => fmtS(s.duration_seconds)).join(", ");
   const reps = (s: LogSet) => String(s.reps ?? "–");
   const kgs = new Set(work.map((s) => (s.weight_kg == null ? null : roundKg(s.weight_kg))));
   if (kgs.size === 1) {

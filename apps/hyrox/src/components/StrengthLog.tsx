@@ -30,7 +30,7 @@ export function Folded({ title, text, done, onOpen }: { title: string; text: str
         <button className="ex-fold" aria-expanded={false} onClick={onOpen}>
           <span className="t">{title}</span>
           {text && <span className="s">· {text}</span>}
-          {done && <span className="ck" aria-label="done">✓</span>}
+          {done && <span className="ck">✓</span>}
         </button>
       </h3>
     </div>

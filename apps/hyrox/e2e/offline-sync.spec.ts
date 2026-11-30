@@ -124,7 +124,7 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
   // History shows it next to the Hevy imports.
-  await page.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Mon 30 Nov Legs \+ abs/ })).toBeVisible();
   await expect(page.getByText(/· Hevy/).first()).toBeVisible();
 
@@ -143,7 +143,7 @@ test("workout mode: one exercise open, fold/unfold, rest cue, minimised bar, HYR
   await page.locator(".card", { hasText: "Legs + abs" }).getByRole("button", { name: "Start" }).click();
 
   // Full screen: tabs hidden. Current = Air Bike (first unfinished set), open; the rest folded with a preview.
-  await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "History", exact: true })).toHaveCount(0);
   const bike = page.getByRole("button", { name: /^Air Bike set 1 timer/ });
   await expect(bike).toBeVisible();
   await expect(page.getByRole("button", { name: /^Goblet Squat/, expanded: false })).toContainText("2×6–8");
@@ -190,11 +190,11 @@ test("workout mode: one exercise open, fold/unfold, rest cue, minimised bar, HYR
   await page.getByRole("button", { name: "Minimise workout" }).click();
   const bar = page.getByRole("button", { name: /^Workout in progress/ });
   await expect(bar).toContainText(/\d+:\d\d/);
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(bar).toBeVisible();
   await page.screenshot({ path: "test-results/screens/ui-4-minimised.png" });
   await bar.click();
-  await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "History", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Goblet Squat .*✓/, expanded: false })).toBeVisible();
 
   // Finish sheet.
@@ -205,7 +205,7 @@ test("workout mode: one exercise open, fold/unfold, rest cue, minimised bar, HYR
 
   // HYROX: rounds as sections, stations as exercises, same timer button.
   await page.getByRole("button", { name: "Minimise workout" }).click();
-  await page.getByRole("button", { name: "Plan" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: /HYROX technique/ }).click();
   await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Round 2" })).toBeVisible();

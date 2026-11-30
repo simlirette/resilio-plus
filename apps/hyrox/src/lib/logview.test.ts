@@ -52,6 +52,7 @@ describe("one-line summaries", () => {
     expect(doneSummary(ex([set({ weight_kg: 20, reps: 8 }), set({ weight_kg: 22.5, reps: 6 })]))).toBe("20×8, 22.5×6");
     expect(doneSummary(ex([set({ reps: 10 }), set({ reps: 9 })]))).toBe("BW × 10, 9");
     expect(doneSummary(ex([set({ duration_seconds: 240 })]))).toBe("4:00");
+    expect(doneSummary(ex([set({ duration_seconds: 0 })]))).toBe("0:00"); // timer tapped twice quickly
     expect(doneSummary(ex([set({ weight_kg: 77.11079460405875, reps: 12 })]))).toBe("77 kg × 12");
   });
   it("done: only warm-up sets done → the warm-ups", () => {
