@@ -1,9 +1,11 @@
-import { Fragment, useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtS } from "../lib/dates";
-import { addItem, stopItemTimer, toggleItem, updateItem } from "../lib/logs";
-import type { SessionLog } from "../lib/types";
+import { addItem, stopItemTimer, undoItem, updateItem } from "../lib/logs";
+import { currentItem, itemSummary, roundBlocks } from "../lib/logview";
+import type { HyroxItem, SessionLog } from "../lib/types";
 import { useTimers } from "../state/Timers";
-import { NumInput, StopwatchButton } from "./ui";
+import { Folded } from "./StrengthLog";
+import { CoachNote, NumInput, Sheet, TimerButton } from "./ui";
 
 const nowIso = () => new Date().toISOString();
 const STATIONS = ["Run", "SkiErg", "Sled push", "Sled pull", "Burpee broad jumps", "Rowing", "Farmers carry", "Sandbag lunges", "Wall balls"];
@@ -12,53 +14,92 @@ const STATIONS = ["Run", "SkiErg", "Sled push", "Sled pull", "Burpee broad jumps
 function AddStation({ onAdd }: { onAdd: (label: string) => void }) {
   const [name, setName] = useState("");
   return (
-    <div className="card">
+    <div className="add">
       <input list="stations" value={name} onChange={(e) => setName(e.target.value)} placeholder="Station (e.g. Wall balls) or Run"
-        aria-label="Station name" style={{ textAlign: "left" }} />
+        aria-label="Station name" />
       <datalist id="stations">{STATIONS.map((t) => <option key={t} value={t} />)}</datalist>
-      <div className="row"><button disabled={!name.trim()} onClick={() => { onAdd(name); setName(""); }}>+ Add station</button></div>
+      <button className="mini" disabled={!name.trim()} onClick={() => { onAdd(name); setName(""); }}>+ Add station</button>
     </div>
   );
 }
 
+/** Same treatment as the gym log: rounds are the sections, stations the exercises, one timer button each. */
 export default function HyroxLog({ log, commit }: { log: SessionLog; commit: (l: SessionLog) => void }) {
-  const { sw, startSw, stopSw, startRest } = useTimers();
+  const { sw, cue, startSw, stopSw, startRest } = useTimers();
+  const [undo, setUndo] = useState<number | null>(null);
   const items = log.payload.items ?? [];
+  const cur = currentItem(log);
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => setPicked(null), [cur]);
+  const openI = picked != null && picked < items.length ? picked : cur;
+
+  const tap = (i: number) => {
+    const key = `h:${log.id}:${i}`;
+    if (sw?.key === key) { const r = stopItemTimer(log, i, stopSw(), nowIso()); commit(r.log); startRest(r.rest); }
+    else if (items[i].done) setUndo(i);
+    else startSw(key);
+  };
+
+  const open = (x: HyroxItem, i: number) => {
+    const key = `h:${log.id}:${i}`;
+    const running = sw?.key === key;
+    const isNext = !x.done && !sw;
+    const run = x.segment_type === "run";
+    const field = (k: "weight_kg" | "reps" | "distance_meters", name: string, decimal: boolean) => (
+      <NumInput label={`${x.label} ${name}`} decimal={decimal} value={x[k]} placeholder={x.ph[k]}
+        onCommit={(v) => commit(updateItem(log, i, { [k]: v }, nowIso()))} />
+    );
+    return (
+      <div className="ex ex-open" key={i}>
+        <h3>{x.label}</h3>
+        {(x.target_text || x.rest_seconds > 0) && (
+          <div className="tgt">{[x.target_text, x.rest_seconds ? `rest ${fmtS(x.rest_seconds)}` : ""].filter(Boolean).join(" · ")}</div>
+        )}
+        {x.notes && x.round === 1 && <CoachNote text={x.notes} />}
+        <div className="setgrid">
+          <div className={`set hy ${run ? "run" : ""} head`} aria-hidden="true">
+            {!run && <><span className="label">kg</span><span className="label">Reps</span></>}
+            <span className="label">m</span><span className="label">Go</span>
+          </div>
+          <div className={`set hy ${run ? "run" : ""} ${running || isNext ? "cur" : ""} ${x.done ? "done" : ""}`}>
+            {!run && <>{field("weight_kg", "kg", true)}{field("reps", "reps", false)}</>}
+            {field("distance_meters", "metres", false)}
+            <TimerButton done={x.done} recorded={x.duration_seconds} running={running} t0={running ? sw!.t0 : null}
+              next={isNext} pulse={isNext && cue} label={x.label} onTap={() => tap(i)} />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
-      {items.map((x, i) => {
-        const key = `h:${log.id}:${i}`;
-        const running = sw?.key === key;
-        return (
-          <Fragment key={i}>
-            {x.segment_index === 0 && <h2>Round {x.round}</h2>}
-            <div className={`card ${x.done ? "done-row" : ""}`}>
-              <div className="top">
-                <h3>{x.label}</h3>
-                <button className={`ck ${x.done ? "on" : ""}`} style={{ width: 48 }} aria-label={`${x.label} done`} aria-pressed={x.done}
-                  onClick={() => { const r = toggleItem(log, i, nowIso()); commit(r.log); startRest(r.rest); }}>✓</button>
-              </div>
-              <div className="tgt">{x.target_text}{x.rest_seconds ? ` · rest ${fmtS(x.rest_seconds)}` : ""}</div>
-              {x.notes && x.round === 1 && <div className="note">{x.notes}</div>}
-              <div className="sets" style={{ gridTemplateColumns: "1fr 1fr 1fr 1.3fr" }}>
-                <span className="h">kg</span><span className="h">Reps</span><span className="h">m</span><span className="h">Time</span>
-                <NumInput label={`${x.label} kg`} value={x.weight_kg} placeholder={x.ph.weight_kg}
-                  onCommit={(v) => commit(updateItem(log, i, { weight_kg: v }, nowIso()))} />
-                <NumInput label={`${x.label} reps`} decimal={false} value={x.reps} placeholder={x.ph.reps}
-                  onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
-                <NumInput label={`${x.label} metres`} decimal={false} value={x.distance_meters} placeholder={x.ph.distance_meters}
-                  onCommit={(v) => commit(updateItem(log, i, { distance_meters: v }, nowIso()))} />
-                <StopwatchButton label={`${x.label} stopwatch`} running={running} t0={running ? sw!.t0 : null}
-                  recorded={x.duration_seconds} onToggle={() => {
-                    if (running) { const r = stopItemTimer(log, i, stopSw(), nowIso()); commit(r.log); startRest(r.rest); }
-                    else startSw(key);
-                  }} />
-              </div>
-            </div>
-          </Fragment>
-        );
-      })}
-      {!log.planned_session_id && <AddStation onAdd={(t) => commit(addItem(log, t, nowIso()))} />}
+      {roundBlocks(log).map((b) => (
+        <section key={b.round} aria-label={`Round ${b.round}`}>
+          <div className="sec">
+            <h2>Round {b.round}</h2>
+            <span className="label sec-n">{b.items.filter(({ x }) => x.done).length} / {b.items.length}</span>
+          </div>
+          {b.items.map(({ x, i }) => i === openI ? open(x, i) : (
+            <Folded key={i} title={x.label} done={x.done} text={x.done ? itemSummary(x) : x.target_text} onOpen={() => setPicked(i)} />
+          ))}
+        </section>
+      ))}
+      {!log.planned_session_id && (
+        <>
+          {!items.length && <div className="sec"><h2>Stations</h2></div>}
+          <AddStation onAdd={(t) => { commit(addItem(log, t, nowIso())); setPicked(items.length); }} />
+        </>
+      )}
+
+      <Sheet open={undo != null} onClose={() => setUndo(null)}>
+        <b>Undo this?</b>
+        <p className="mute">It goes back to ▶ and its time is cleared. What you typed stays.</p>
+        <div className="row">
+          <button onClick={() => setUndo(null)}>Keep</button>
+          <button className="danger" onClick={() => { if (undo != null) commit(undoItem(log, undo, nowIso())); setUndo(null); }}>Undo</button>
+        </div>
+      </Sheet>
     </>
   );
 }

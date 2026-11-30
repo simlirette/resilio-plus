@@ -1,8 +1,11 @@
-// Small shared pieces: header with sync dot, bottom sheet, number input, RPE row, rest bar.
+// Small shared pieces: header with sync dot, bottom sheet, number input, RPE row, rest bar,
+// workout clock, coach note, set timer button.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtS } from "../lib/dates";
+import { workoutSeconds } from "../lib/logs";
 import { useNow } from "../lib/timers";
 import type { SyncStatus } from "../lib/sync";
+import type { SessionLog } from "../lib/types";
 import { useApp } from "../state/AppState";
 import { useTimers } from "../state/Timers";
 
@@ -67,26 +70,56 @@ export function Rpe({ value, onPick }: { value: number | null; onPick: (n: numbe
   );
 }
 
+/** Rest countdown, full width at the bottom of the workout: −15 / +15 / Skip. When it runs out it
+ *  flashes once (CSS) and shows the overtime; the next set's ▶ pulses (Timers.cue). */
 export function RestBar() {
   const { rest, adjustRest, clearRest } = useTimers();
   const now = useNow(!!rest);
   if (!rest) return null;
   const left = (rest.end - now) / 1000;
   return (
-    <div className={`rest ${left < 0 ? "over" : ""}`}>
-      <span className="t">{left < 0 ? `+${fmtS(-left)}` : `Rest ${fmtS(left)}`}</span>
-      <button onClick={() => adjustRest(-15)}>−15</button>
-      <button onClick={() => adjustRest(15)}>+15</button>
+    <div className={`rest ${left < 0 ? "over" : ""}`} role="timer" aria-label="Rest">
+      <span className="t">
+        <span className="label">{left < 0 ? "Rest over · go" : "Rest"}</span>
+        <span className="num">{left < 0 ? `+${fmtS(-left)}` : fmtS(left)}</span>
+      </span>
+      <button onClick={() => adjustRest(-15)} aria-label="Rest minus 15 seconds">−15</button>
+      <button onClick={() => adjustRest(15)} aria-label="Rest plus 15 seconds">+15</button>
       <button onClick={clearRest}>Skip</button>
     </div>
   );
 }
 
-/** Stopwatch button: shows the running time, the recorded time, or ▶ + target. */
-export function StopwatchButton({ running, t0, recorded, target, onToggle, label }: {
-  running: boolean; t0: number | null; recorded: number | null; target?: number | null; onToggle: () => void; label: string;
+/** Whole-workout seconds, from started_at (right after a locked phone or a backgrounded app).
+ *  Stops at Finish (the saved duration). */
+export function useWorkoutSeconds(log: SessionLog): { secs: number | null; running: boolean } {
+  const running = log.status === "in_progress" && !!log.started_at;
+  const now = useNow(running, 1000);
+  const secs = log.status === "done" ? (log.payload.duration_seconds ?? workoutSeconds(log)) : workoutSeconds(log, now);
+  return { secs, running };
+}
+
+/** Coach note: first line visible, tap to read all of it. */
+export function CoachNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button className={`note ${open ? "open" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span className="label">Coach</span>{text}
+    </button>
+  );
+}
+
+/** The one control per set / station: ▶ (+ planned time) → ■ running time → ✓ final time.
+ *  `next` = the set to do now (orange); `pulse` = rest just ran out. */
+export function TimerButton({ done, recorded, planned, running, t0, next, pulse, label, onTap }: {
+  done: boolean; recorded: number | null; planned?: number | null; running: boolean; t0: number | null;
+  next: boolean; pulse: boolean; label: string; onTap: () => void;
 }) {
   const now = useNow(running);
-  const text = running && t0 ? fmtS((now - t0) / 1000) : recorded ? fmtS(recorded) : target ? `▶ ${fmtS(target)}` : "▶";
-  return <button className={`sw ${running ? "run" : ""}`} onClick={onToggle} aria-label={label}>{text}</button>;
+  const text = running && t0 ? `■ ${fmtS((now - t0) / 1000)}`
+    : done ? (recorded ? `✓ ${fmtS(recorded)}` : "✓")
+    : `▶${planned ? ` ${fmtS(planned)}` : ""}`;
+  const state = running ? "running" : done ? "done" : "not started";
+  const cls = running ? "run" : done ? "done" : `${next ? "next" : ""} ${pulse ? "pulse" : ""}`;
+  return <button className={`tbtn ${cls}`} onClick={onTap} aria-label={`${label} timer, ${state}`}>{text}</button>;
 }

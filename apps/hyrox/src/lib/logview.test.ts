@@ -69,8 +69,8 @@ describe("progress", () => {
     let l = strength();
     l = stopSetTimer(l, 0, 0, 240, T0).log;
     const ex0 = l.payload.exercises!;
-    expect(sectionProgress([{ e: ex0[0], ei: 0 }])).toEqual({ done: 1, total: 1 });
-    expect(sectionProgress([{ e: ex0[1], ei: 1 }, { e: ex0[2], ei: 2 }])).toEqual({ done: 0, total: 2 });
+    expect(sectionProgress([{ e: ex0[0] }])).toEqual({ done: 1, total: 1 });
+    expect(sectionProgress([{ e: ex0[1] }, { e: ex0[2] }])).toEqual({ done: 0, total: 2 });
   });
   it("whole log: sets or stations done / total", () => {
     let l = strength();

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { todayIso } from "./lib/dates";
+import { fmtHMS, fmtS, todayIso } from "./lib/dates";
 import { buildLastIndex } from "./lib/history";
 import { markMissed, newExtraLog, newPlannedLog } from "./lib/logs";
 import { weekIndexOf } from "./lib/plan";
 import { supabaseConfigured } from "./lib/supabase";
-import { unlockAudio } from "./lib/timers";
+import { keepAwake, unlockAudio, useNow } from "./lib/timers";
 import type { SessionLog, SessionRef } from "./lib/types";
-import { RestBar, Sheet } from "./components/ui";
+import { RestBar, Sheet, useWorkoutSeconds } from "./components/ui";
 import History from "./screens/History";
 import LogScreen from "./screens/LogScreen";
 import PlanWeek from "./screens/PlanWeek";
@@ -32,6 +32,32 @@ function useToday() {
   return today;
 }
 
+/** Minimised workout: slim bar above the tabs, tap to go back. */
+function WorkoutBar({ log, onOpen }: { log: SessionLog; onOpen: () => void }) {
+  const { rest } = useTimers();
+  const { secs } = useWorkoutSeconds(log);
+  const now = useNow(!!rest, 500);
+  const left = rest ? (rest.end - now) / 1000 : 0;
+  return (
+    <button className="wk-mini" onClick={onOpen}>
+      <span className="label">Workout in progress</span>
+      {rest && <span className="num r">{left < 0 ? `Rest +${fmtS(-left)}` : `Rest ${fmtS(left)}`}</span>}
+      <span className="num">{fmtHMS(secs ?? 0)}</span>
+    </button>
+  );
+}
+
+/** Screen stays on while a log is open (full screen or minimised). Fails silently. */
+function useKeepAwake(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    void keepAwake(true);
+    const again = () => { if (document.visibilityState === "visible") void keepAwake(true); };
+    document.addEventListener("visibilitychange", again);
+    return () => { document.removeEventListener("visibilitychange", again); void keepAwake(false); };
+  }, [on]);
+}
+
 function Shell() {
   const { plan, logs, save, feedback } = useApp();
   const { rest, stopSw, sw } = useTimers();
@@ -44,16 +70,24 @@ function Shell() {
   const [fbOpen, setFbOpen] = useState(false);
   const [fbText, setFbText] = useState("");
   const [extraOpen, setExtraOpen] = useState(false);
+  const [min, setMin] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
   const openLog = open ? existing(open.id) ?? open.draft : null;
+  /** Workout mode: a log fills the screen, tabs hidden. ⌄ minimises a started workout (it keeps
+   *  running, a slim bar above the tabs brings it back); anything else ⌄ simply closes. */
+  const full = !!openLog && !min;
+  const running = !!openLog && openLog.status === "in_progress" && openLog.kind !== "run" && !!openLog.started_at && !!existing(openLog.id);
+  useKeepAwake(!!openLog);
 
-  const leave = () => { if (sw) stopSw(); setOpen(null); window.scrollTo(0, 0); };
+  const leave = () => { if (sw) stopSw(); setOpen(null); setMin(false); window.scrollTo(0, 0); };
+  const minimise = () => { if (running) { setMin(true); window.scrollTo(0, 0); } else leave(); };
   /** Start: the log is created now and the workout clock runs from this tap. Opening from the plan
    *  or the Tomorrow list only previews it; the clock then starts at the first action. */
   const openRef = (s: SessionRef, start = false) => {
     const cur = existing(s.logId);
     window.scrollTo(0, 0);
+    setMin(false);
     if (cur) { setOpen({ id: s.logId, draft: null }); return; }
     const fresh = newPlannedLog(s, buildLastIndex(logs, s.logId), nowIso());
     if (start && s.kind !== "run") { save(fresh); setOpen({ id: fresh.id, draft: null }); }
@@ -68,38 +102,44 @@ function Shell() {
     const l = newExtraLog(today, `x_${crypto.randomUUID()}`, nowIso(), kind);
     save(l);
     setExtraOpen(false);
+    setMin(false);
     setOpen({ id: l.id, draft: null });
     window.scrollTo(0, 0);
   };
 
   const go = (v: View) => {
-    leave();
+    if (!min) leave();
+    else window.scrollTo(0, 0);
     if (v === "plan" && plan) setWeek(Math.max(0, weekIndexOf(plan, today)));
     setView(v);
   };
 
   return (
     <>
-      <main>
-        {openLog ? (
-          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} />
+      <main className={full ? "workout" : ""}>
+        {full && openLog ? (
+          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} onMin={minimise} />
         ) : view === "today" ? (
           <Today today={today} onOpen={openRef} onMissed={(s) => { setMissRef(s); setMissText(""); }}
             onExtra={() => setExtraOpen(true)} />
         ) : view === "plan" ? (
           <PlanWeek today={today} week={week} setWeek={setWeek} onOpen={openRef} />
         ) : (
-          <History onOpenLog={(id) => { setOpen({ id, draft: null }); window.scrollTo(0, 0); }} />
+          <History onOpenLog={(id) => { setOpen({ id, draft: null }); setMin(false); window.scrollTo(0, 0); }} />
         )}
       </main>
 
-      <RestBar />
-      <button className={`fab ${rest ? "up" : ""}`} aria-label="Note about the app" onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
-      <nav className="tabs">
-        {(["today", "plan", "history"] as View[]).map((v) => (
-          <button key={v} className={!openLog && view === v ? "on" : ""} onClick={() => go(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
-        ))}
-      </nav>
+      {full && <RestBar />}
+      {min && openLog && <WorkoutBar log={openLog} onOpen={() => { setMin(false); window.scrollTo(0, 0); }} />}
+      <button className={`fab ${full ? "wk" : min ? "mini" : ""} ${full && rest ? "up" : ""}`} aria-label="Note about the app"
+        onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
+      {!full && (
+        <nav className="tabs">
+          {(["today", "plan", "history"] as View[]).map((v) => (
+            <button key={v} className={view === v ? "on" : ""} onClick={() => go(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+          ))}
+        </nav>
+      )}
 
       <Sheet open={!!missRef} onClose={() => setMissRef(null)}>
         <b>Mark as missed</b>
