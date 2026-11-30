@@ -114,9 +114,11 @@ def run_cli(args: list[str], timeout: int = 900) -> dict[str, Any]:
             "message": " | ".join(tail) or "no JSON output",
             "data": None,
         }
+    # Most commands use the {"ok": ...} envelope; validate-week prints {"success": ...}.
+    flag = envelope["ok"] if "ok" in envelope else envelope.get("success")
     return {
         "rc": proc.returncode,
-        "ok": bool(envelope.get("ok")) and proc.returncode == 0,
+        "ok": bool(flag) and proc.returncode == 0,
         "message": envelope.get("message", ""),
         "error_type": envelope.get("error_type"),
         "data": envelope.get("data"),
@@ -274,10 +276,11 @@ def cmd_precheck(args: argparse.Namespace) -> int:
                 sync["strava"]["new"] = strava["data"][key]
     if not strava["ok"]:
         blockers.append(f"Strava sync failed: {strava['message']}")
-    auth = run_cli(["auth", "status"])
-    sync["strava_auth"] = {"ok": auth["ok"], "message": auth["message"]}
-    if not auth["ok"] and strava["ok"] is False:
-        blockers.append(f"Strava auth: {auth['message']}")
+    if not strava["ok"]:
+        # Only to explain a failed sync: `auth status` reads the stored access-token
+        # expiry, which looks expired between syncs even though sync refreshes it.
+        auth = run_cli(["auth", "status"])
+        sync["strava_auth"] = {"ok": auth["ok"], "message": auth["message"]}
 
     if not os.environ.get("HEVY_API_KEY"):
         sync["hevy"] = {"ok": False, "message": "HEVY_API_KEY is not set in the environment"}
