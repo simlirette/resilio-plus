@@ -80,8 +80,10 @@ All tables in `public`, RLS on, `athlete_id` on every row.
   skips any update older than the stored row, so a stale outbox flush never overwrites newer data.
 - "Discard log" = soft delete (`deleted = true`), so the delete syncs through the outbox too.
 - `payload` by kind (Hevy field names so the coach's lifting maths keeps working in V2):
-  - strength: `{exercises:[{template_id, title, added?, target?, sets:[{type, weight_kg, reps, duration_seconds, distance_meters, done}]}]}`
-    (`target` = planned prescription copied for display; `done` = ticked in the app)
+  - strength: `{duration_seconds, exercises:[{template_id, title, section, added?, target?, sets:[{type, weight_kg, reps, duration_seconds, distance_meters, done, ph}]}]}`
+    (`duration_seconds` = whole workout, Start → Finish; `section` = warmup | main | cooldown;
+    `target` = planned prescription copied for display; `done` = set timer stopped; `ph` =
+    scheduled values; `weight_kg = null` = bodyweight, like Hevy)
   - hyrox: `{items:[{round, segment_index, segment_type, station, label, weight_kg, reps, distance_meters, duration_seconds, done}]}`
   - run: `{distance_km, duration_seconds}` (Strava fills it in V3)
   - missed: `{}` (reason in `notes`, `flag_for_coach = true`)
@@ -100,6 +102,23 @@ distance/time; RPE, notes, flag, finish, discard), **History** (all logs incl. H
 **✎ app note** sheet, **rest timer** bar (starts on tick, −15/+15/skip, beep), screen wake lock.
 Plus a **Sign in** screen (email → code). The v0 "Copy all logs (JSON)" button is dropped (data
 lives in Supabase now).
+
+Changes from the athlete's v0 workout review (2026-11-30), overriding v0:
+
+- **Blocks**: Warm-up / Workout / Cool-down. Section = the coach's `section` if present, else
+  inferred (kind `mobility` or notes "Warm-up…" → warm-up; kind `cooldown` or notes "Cool-down…" →
+  cool-down; else workout). Empty blocks hidden, except Cool-down (always, to log stretching) and
+  Workout in an extra session. Each block has its own "+ Add exercise".
+- **Workout clock**: sticky at the top of the log, from `started_at` (set by the Start tap; a
+  preview opened from Plan starts at the first action), so locking the phone doesn't matter. Stops
+  at Finish; `payload.duration_seconds` saved. Runs have no clock (the watch times them).
+- **One control per set**: ▶ (planned time shown for timed work) → ■ running → final time = done,
+  rest timer starts. Tapping a done set asks "Undo this set?". No separate ✓.
+- **Empty = planned**: on stop, empty kg / reps take the scheduled value; fields stay editable.
+- **Bodyweight**: no planned load and no history → "BW" placeholder, saved as `weight_kg = null`;
+  a typed number is added weight.
+- **Placeholders** rounded to 0.5 kg (Hevy history holds lb-converted floats).
+- **Extra session**: choose Gym or HYROX; an extra HYROX session adds stations from a list.
 
 Module layout (`apps/hyrox/src`):
 
@@ -127,7 +146,10 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
 3. Load `apps/hyrox-v0/export/plan.json` → `plan_meta`, `plan_weeks`, `plan_sessions`.
 4. Load every `data/lifting/workouts/**/*.yaml` → `session_logs` (`source=hevy`, `status=done`,
    date = local date of `start_time`).
-5. If `apps/hyrox-v0/export/v0_logs.json` exists, map v0 logs → `session_logs` (`source=app`).
+5. If `apps/hyrox-v0/export/v0_logs.json` exists (`{logs, feedback, import_notes}` or a bare
+   array), map v0 logs → `session_logs` (`source=app`) with the athlete's rules: empty kg / reps
+   on a done set = scheduled value, kg equal to the unrounded Hevy placeholder → 0.5 kg, stopwatch
+   < 3 s dropped (accidental tap), sections inferred; v0 notes → `app_feedback`.
 6. Idempotent (upserts); prints counts.
 
 ## Later phases (fixed here, built later)
@@ -136,7 +158,9 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
   weekly-plan-apply and the weekly automation next to `calendar sync`); `resilio lift sync` reads
   `session_logs` (source=app, kind=strength, status=done) and writes `data/lifting/workouts`
   YAML; `lift push` / Hevy writes kept behind a flag. CLAUDE.md "Lifting (Hevy)" updated. Tests
-  both ways.
+  both ways. **weekly-plan-generate emits `section: warmup|main|cooldown` on every exercise and
+  plans a cool-down** in each strength session (the app's inference then becomes the fallback).
+  `lift sync` keeps `section` and `payload.duration_seconds` when writing workouts.
 - **V3 Strava + flags**: Edge Function `strava-sync` (refresh token as a Supabase secret) called
   on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
   log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the

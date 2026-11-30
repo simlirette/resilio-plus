@@ -22,6 +22,38 @@ async function latestCode(): Promise<string | null> {
   return /\b(\d{6})\b/.exec(`${msg.Text ?? ""} ${msg.HTML ?? ""}`)?.[1] ?? null;
 }
 
+async function signIn(page: import("@playwright/test").Page) {
+  await fetch(`${MAIL}/api/v1/messages`, { method: "DELETE" });
+  await page.goto("/");
+  await page.getByLabel("Your email").fill(EMAIL);
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await expect(page.getByText(/Code sent/)).toBeVisible();
+  let code: string | null = null;
+  await expect.poll(async () => (code = await latestCode()), { timeout: 15_000 }).not.toBeNull();
+  await page.getByLabel("Code from the email").fill(code!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
+}
+
+test("real clock: the workout clock runs; an extra session can be Gym or HYROX", async ({ page }) => {
+  await rest("session_logs?source=eq.app", { method: "DELETE" });
+  await signIn(page);
+  await page.getByRole("button", { name: "+ Log an extra session" }).click();
+  await page.getByRole("button", { name: "HYROX", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Extra HYROX session" })).toBeVisible();
+  const clock = page.getByRole("timer", { name: "Workout time" });
+  await expect(clock).toHaveText("0:00");
+  await expect(clock).toHaveText(/^0:0[2-9]$/, { timeout: 8_000 });
+  await page.getByLabel("Station name").fill("Wall balls");
+  await page.getByRole("button", { name: "+ Add station" }).click();
+  await expect(page.getByRole("heading", { name: "Wall balls" })).toBeVisible();
+  await page.getByRole("button", { name: "Finish session" }).click();
+  await expect.poll(async () => {
+    const rows = await (await rest("session_logs?source=eq.app&select=kind,status,payload")).json();
+    return rows[0] ? [rows[0].kind, rows[0].status, rows[0].payload.items?.[0]?.station, rows[0].payload.duration_seconds >= 2] : null;
+  }, { timeout: 15_000 }).toEqual(["hyrox", "done", "wall_balls", true]);
+});
+
 test("log a gym session offline and sync it when back online", async ({ page, context }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
   await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
@@ -48,12 +80,29 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   const card = page.locator(".card", { hasText: "Legs + abs" });
   await card.getByRole("button", { name: "Start" }).click();
   await expect(page.locator(".last").filter({ hasText: "Last (" }).first()).toBeVisible();
+  // Blocks, sticky workout clock, bodyweight placeholder.
+  for (const h of ["Warm-up", "Workout", "Cool-down"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
+  await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
+  await expect(page.getByLabel("Nordic Hamstrings Curls set 1 kg")).toHaveAttribute("placeholder", "BW");
+  await expect(page.getByRole("button", { name: /^Air Bike set 1 timer/ })).toHaveText("▶ 4:00");
 
   await page.screenshot({ path: "test-results/screens/2-log.png", fullPage: true });
-  // Offline: tick a set, RPE, notes, finish.
+  // Offline: one control per set (start → stop = done, empty fields take the plan), undo prompt, RPE, notes, finish.
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Set 1 done" }).first().click();
+  const goblet1 = page.getByRole("button", { name: /^Goblet Squat set 1 timer/ });
+  await goblet1.click();
+  await expect(goblet1).toHaveText(/^■ /);
+  await goblet1.click();
   await expect(page.locator(".rest")).toBeVisible();
+  await expect(goblet1).toHaveAccessibleName(/done/);
+  await expect(page.getByLabel("Goblet Squat set 1 kg")).toHaveValue("25");
+  await goblet1.click();
+  await expect(page.getByText("Undo this set?")).toBeVisible();
+  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByLabel("Exercise name (cooldown)").fill("Couch stretch");
+  await page.getByRole("button", { name: "+ Add exercise" }).last().click();
+  await expect(page.getByRole("heading", { name: "Couch stretch" })).toBeVisible();
+  await page.screenshot({ path: "test-results/screens/2b-log-done-set.png", fullPage: false });
   await page.getByRole("button", { name: "7", exact: true }).click();
   await page.getByLabel("Notes for the coach").fill("e2e offline");
   await page.getByRole("button", { name: "Finish session" }).click();
@@ -70,8 +119,19 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(async () => {
     const rows = await (await rest("session_logs?source=eq.app&select=status,rpe,notes,payload")).json();
-    return rows[0] ? { status: rows[0].status, rpe: rows[0].rpe, notes: rows[0].notes, set1: rows[0].payload.exercises[0].sets[0].done } : null;
-  }, { timeout: 20_000 }).toEqual({ status: "done", rpe: 7, notes: "e2e offline", set1: true });
+    const r = rows[0];
+    if (!r) return null;
+    const goblet = r.payload.exercises.find((e: { title: string }) => e.title === "Goblet Squat");
+    const set1 = goblet.sets.find((s: { type: string }) => s.type === "normal");
+    return {
+      status: r.status, rpe: r.rpe, notes: r.notes, timed: typeof r.payload.duration_seconds === "number",
+      firstSection: r.payload.exercises[0].section, lastSection: r.payload.exercises.at(-1).section,
+      set1: { done: set1.done, weight_kg: set1.weight_kg, reps: typeof set1.reps === "number" },
+    };
+  }, { timeout: 20_000 }).toEqual({
+    status: "done", rpe: 7, notes: "e2e offline", timed: true, firstSection: "warmup", lastSection: "cooldown",
+    set1: { done: true, weight_kg: 25, reps: true },
+  });
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
   // History shows it next to the Hevy imports.
