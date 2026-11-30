@@ -30,12 +30,19 @@ iPhone PWA (apps/hyrox, Vercel)          Supabase (free tier)               Coac
   Tailwind v4 + `vite-plugin-pwa` (generateSW). Fonts self-hosted (`@fontsource`) so the shell
   works offline. Colour tokens live in `apps/hyrox/src/styles/tokens.css` (v0 palette, light/dark);
   this app does not use `packages/design-tokens` because it keeps the v0 look on purpose.
-- Supabase project (free): schema in `apps/hyrox/supabase/migrations/*.sql`, applied with the
-  Supabase CLI (`supabase db push --db-url …`). Keys: URL + publishable/anon key go to the
-  frontend (public by design, RLS protects data); the secret/service-role key and DB URL stay in
-  `config/secrets.local.yaml` and never reach the frontend or git.
-- Vercel Hobby, project root `apps/hyrox`, built from GitHub. SPA rewrite; `sw.js` served
-  no-cache.
+- Supabase project `hyrox` (free, ca-central-1): schema in `apps/hyrox/supabase/migrations/*.sql`,
+  applied with the linked Supabase CLI (`SUPABASE_DB_PASSWORD=… supabase db push --remote`; RLS
+  smoke via `supabase db query --remote -f supabase/tests/rls_smoke.sql`). Keys: URL + publishable
+  key go to the frontend (public by design, RLS protects data). `config/secrets.local.yaml` →
+  `hyrox_app.{project_ref, db_password, supabase_url, anon_key, service_role_key, athlete_email,
+  athlete_name}`; the secret key and DB password never reach the frontend or git.
+  `supabase projects api-keys` masks the secret key unless `--reveal` is passed.
+- Vercel Hobby project `hyrox`, root `apps/hyrox`, built from GitHub (`vercel.json` installs only
+  this package). Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. SPA rewrite; `sw.js` served
+  no-cache. Never `vercel deploy` from the repo root (it would upload `data/`).
+- Auth settings not in git-pushable config: sign-ups off, Magic Link template with `{{ .Token }}`
+  (same as `supabase/templates/magic_link.html`). `supabase config push` is not used: it would also
+  change MFA, storage and SMS settings.
 
 ## Auth
 
