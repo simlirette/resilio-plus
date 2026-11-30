@@ -17,9 +17,14 @@ export interface RunWorkout {
   [k: string]: unknown;
 }
 
+/** Block of a strength session. The coach will emit it in V2; until then it is inferred. */
+export type Section = "warmup" | "main" | "cooldown";
+
 export interface PlannedExercise {
   exercise_template_id: string | null;
   title: string;
+  kind?: string | null;
+  section?: Section | null;
   sets: number;
   warmup_sets?: number | null;
   rep_range?: [number, number] | null;
@@ -119,6 +124,7 @@ export interface LogExercise {
   template_id: string | null;
   title: string;
   notes?: string | null;
+  section?: Section;
   added?: boolean;
   target?: PlannedExercise | null;
   sets: LogSet[];

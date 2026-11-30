@@ -44,5 +44,12 @@ export const parseDuration = (s: string): number | null => {
 export const cap = (s: string | null | undefined): string =>
   String(s ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
-/** Hevy stores lb-converted floats (77.11079…); show and suggest weights to 0.1 kg. */
-export const roundKg = (v: number | null | undefined): number | null => (v == null ? null : Math.round(v * 10) / 10);
+/** Hevy stores lb-converted floats (77.11079…); show and suggest weights to the nearest 0.5 kg. */
+export const roundKg = (v: number | null | undefined): number | null => (v == null ? null : Math.round(v * 2) / 2);
+
+/** Workout clock: "0:42", "12:05", "1:22:15". */
+export const fmtHMS = (s: number | null | undefined): string => {
+  const v = Math.max(0, Math.floor(s ?? 0));
+  const h = Math.floor(v / 3600);
+  return h ? `${h}:${pad(Math.floor((v % 3600) / 60))}:${pad(v % 60)}` : fmtS(v);
+};

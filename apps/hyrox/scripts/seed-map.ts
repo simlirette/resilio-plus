@@ -1,7 +1,10 @@
 // Pure mappers for the one-off seed: plan export → plan rows, Hevy workout → log, v0 log → log.
-import { parseDuration, toIso } from "../src/lib/dates";
+import { parseDuration, roundKg, toIso } from "../src/lib/dates";
+import { inferSection, workoutSeconds } from "../src/lib/logs";
 import { findPlanned, runTitle } from "../src/lib/plan";
-import type { HyroxItem, HyroxSession, Kind, LogExercise, LogStatus, Plan, PlannedSession, SessionLog } from "../src/lib/types";
+import type {
+  HyroxItem, HyroxSession, Kind, LogExercise, LogSet, LogStatus, Plan, PlannedExercise, PlannedSession, SessionLog, StrengthSession,
+} from "../src/lib/types";
 
 // ---- plan ----
 
@@ -78,6 +81,24 @@ const num = (v: Val): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** v0 set → log set, with the athlete's rules (2026-11-30 review): an empty kg / reps on a done set
+ *  means "did what was planned"; kg are rounded to 0.5 when they are the unrounded Hevy placeholder
+ *  (v0 copied it on stop); a stopwatch under 3 s is an accidental tap and is dropped. */
+function v0Set(s: NonNullable<V0Log["exercises"]>[number]["sets"][number]): LogSet {
+  const phKgRaw = num(s.ph_kg);
+  const ph = { weight_kg: roundKg(phKgRaw), reps: num(s.ph_reps), duration_seconds: num(s.ph_dur) };
+  const kgRaw = num(s.kg);
+  let weight = kgRaw != null && phKgRaw != null && kgRaw === phKgRaw ? roundKg(kgRaw) : kgRaw;
+  let reps = num(s.reps);
+  let dur = num(s.dur);
+  if (dur != null && dur < 3) dur = null;
+  if (s.done) {
+    weight ??= ph.weight_kg;
+    reps ??= ph.reps;
+  }
+  return { type: s.type, weight_kg: weight, reps, duration_seconds: dur, distance_meters: null, done: !!s.done, ph };
+}
+
 export function v0ToLog(v: V0Log, plan: Plan): SessionLog | null {
   if (v._draft || !v.status) return null;
   const extra = !!v.extra || v.id.startsWith("x_");
@@ -89,14 +110,17 @@ export function v0ToLog(v: V0Log, plan: Plan): SessionLog | null {
   };
   if (v.status === "missed") return log;
   if (v.exercises) {
-    log.payload.exercises = v.exercises.map((e): LogExercise => ({
-      template_id: e.template_id, title: e.title, ...(e.added ? { added: true } : {}),
-      target: (e.target as LogExercise["target"]) ?? null,
-      sets: e.sets.map((s) => ({
-        type: s.type, weight_kg: num(s.kg), reps: num(s.reps), duration_seconds: num(s.dur), distance_meters: null, done: !!s.done,
-        ph: { weight_kg: num(s.ph_kg), reps: num(s.ph_reps), duration_seconds: num(s.ph_dur) },
-      })),
-    }));
+    const planned = (findPlanned(plan, v.id) as StrengthSession | null)?.exercises ?? [];
+    log.payload.exercises = v.exercises.map((e): LogExercise => {
+      const target = (e.target as PlannedExercise | null | undefined) ?? null;
+      const pe = planned.find((p) => p.exercise_template_id === e.template_id);
+      return {
+        template_id: e.template_id, title: e.title, ...(e.added ? { added: true } : {}),
+        section: inferSection({ kind: pe?.kind, notes: pe?.notes ?? target?.notes, section: pe?.section }),
+        target, sets: e.sets.map(v0Set),
+      };
+    });
+    log.payload.duration_seconds = workoutSeconds(log);
   }
   if (v.items) {
     const segs = (findPlanned(plan, v.id) as HyroxSession | null)?.segments ?? [];

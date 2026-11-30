@@ -3,8 +3,42 @@
 import { cap, roundKg } from "./dates";
 import { segmentTarget } from "./plan";
 import type {
-  HyroxItem, HyroxSession, LastIndex, LogExercise, LogSet, SessionLog, SessionRef, StrengthSession,
+  HyroxItem, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
 } from "./types";
+
+// ---- sections (Warm-up / Workout / Cool-down) ----
+
+const SECTIONS: Section[] = ["warmup", "main", "cooldown"];
+export const SECTION_LABEL: Record<Section, string> = { warmup: "Warm-up", main: "Workout", cooldown: "Cool-down" };
+
+/** The coach's explicit section wins (V2); until then: mobility / "Warm-up…" notes → warm-up,
+ *  cooldown / "Cool-down…" notes → cool-down, everything else → workout. */
+export function inferSection(e: Pick<PlannedExercise, "kind" | "notes" | "section">): Section {
+  if (e.section && SECTIONS.includes(e.section)) return e.section;
+  const kind = (e.kind ?? "").toLowerCase();
+  const notes = (e.notes ?? "").trim().toLowerCase();
+  if (kind === "mobility" || /^warm[- ]?up/.test(notes)) return "warmup";
+  if (kind === "cooldown" || kind === "cool-down" || /^cool[- ]?down/.test(notes)) return "cooldown";
+  return "main";
+}
+
+export interface Block { section: Section; label: string; items: { e: LogExercise; ei: number }[] }
+
+/** Exercises grouped by block. Empty blocks are hidden, except Cool-down (always, to log stretching)
+ *  and Workout in an extra session (somewhere to add the first exercise). */
+export function exerciseBlocks(log: SessionLog): Block[] {
+  const ex = log.payload.exercises ?? [];
+  return SECTIONS.map((section) => ({
+    section, label: SECTION_LABEL[section],
+    items: ex.map((e, ei) => ({ e, ei })).filter(({ e }) => (e.section ?? "main") === section),
+  })).filter((b) => b.items.length || b.section === "cooldown" || (b.section === "main" && !log.planned_session_id));
+}
+
+/** kg placeholder: the planned / last weight, "BW" for bodyweight work, "—" for timed work. */
+export function kgPlaceholder(x: LogSet): number | string {
+  if (x.ph?.weight_kg != null) return x.ph.weight_kg;
+  return x.ph?.duration_seconds ? "—" : "BW";
+}
 
 type Ph = NonNullable<LogSet["ph"]>;
 export interface EditResult { log: SessionLog; rest: number | null }
@@ -35,7 +69,7 @@ function strengthExercises(s: StrengthSession, last: LastIndex): LogExercise[] {
       sets.push(emptySet("normal", {
         weight_kg: kg, reps: e.duration_seconds ? null : reps, duration_seconds: e.duration_seconds ?? null,
       }));
-    return { template_id: e.exercise_template_id, title: e.title, target: { ...e }, sets };
+    return { template_id: e.exercise_template_id, title: e.title, section: inferSection(e), target: { ...e }, sets };
   });
 }
 
@@ -60,8 +94,9 @@ export function newPlannedLog(ref: SessionRef, last: LastIndex, now: string): Se
   return l;
 }
 
-export function newExtraLog(date: string, id: string, now: string): SessionLog {
-  return newPlannedLog({ id, date, kind: "strength", title: "Extra session", time: null, planned: null, logId: id }, {}, now);
+export function newExtraLog(date: string, id: string, now: string, kind: "strength" | "hyrox" = "strength"): SessionLog {
+  const title = kind === "hyrox" ? "Extra HYROX session" : "Extra session";
+  return newPlannedLog({ id, date, kind, title, time: null, planned: null, logId: id }, {}, now);
 }
 
 export function markMissed(ref: SessionRef, existing: SessionLog | null, reason: string | null, now: string): SessionLog {
@@ -89,20 +124,8 @@ export function updateSet(log: SessionLog, ei: number, si: number, patch: Partia
   return edit(log, now, (l) => Object.assign(exOf(l)[ei].sets[si], patch));
 }
 
-export function toggleSet(log: SessionLog, ei: number, si: number, now: string): EditResult {
-  let rest: number | null = null;
-  const out = edit(log, now, (l) => {
-    const e = exOf(l)[ei], x = e.sets[si];
-    x.done = !x.done;
-    if (!x.done) return;
-    x.weight_kg ??= x.ph?.weight_kg ?? null;
-    x.reps ??= x.ph?.reps ?? null;
-    if (x.duration_seconds == null && x.ph?.duration_seconds && x.reps == null) x.duration_seconds = x.ph.duration_seconds;
-    rest = e.target?.rest_seconds || DEFAULT_REST;
-  });
-  return { log: out, rest };
-}
-
+/** The set timer is the done button: stopping it saves the time, marks the set done and fills
+ *  empty kg / reps with the scheduled values (empty = "I did what was planned"). Bodyweight stays null. */
 export function stopSetTimer(log: SessionLog, ei: number, si: number, seconds: number, now: string): EditResult {
   let rest: number | null = null;
   const out = edit(log, now, (l) => {
@@ -110,9 +133,19 @@ export function stopSetTimer(log: SessionLog, ei: number, si: number, seconds: n
     x.duration_seconds = seconds;
     x.done = true;
     x.weight_kg ??= x.ph?.weight_kg ?? null;
+    x.reps ??= x.ph?.reps ?? null;
     rest = e.target?.rest_seconds || DEFAULT_REST;
   });
   return { log: out, rest };
+}
+
+/** "Undo this set?": back to not started. Typed kg / reps are kept (still editable). */
+export function undoSet(log: SessionLog, ei: number, si: number, now: string): SessionLog {
+  return edit(log, now, (l) => {
+    const x = exOf(l)[ei].sets[si];
+    x.done = false;
+    x.duration_seconds = null;
+  });
 }
 
 export function addSet(log: SessionLog, ei: number, now: string): SessionLog {
@@ -134,14 +167,14 @@ export function removeExercise(log: SessionLog, ei: number, now: string): Sessio
   return edit(log, now, (l) => { exOf(l).splice(ei, 1); });
 }
 
-export function addExercise(log: SessionLog, title: string, last: LastIndex, now: string): SessionLog {
+export function addExercise(log: SessionLog, title: string, last: LastIndex, now: string, section: Section = "main"): SessionLog {
   const t = title.trim();
   const hit = Object.entries(last).find(([, v]) => v.title.toLowerCase() === t.toLowerCase());
   const lw = hit?.[1].sets[0];
   const ph: Ph = { weight_kg: roundKg(lw?.weight_kg), reps: lw?.reps ?? null, duration_seconds: null };
   return edit(log, now, (l) => {
     exOf(l).push({
-      template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, added: true, target: null,
+      template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, section, added: true, target: null,
       sets: [emptySet("normal", { ...ph }), emptySet("normal", { ...ph })],
     });
   });
@@ -183,6 +216,22 @@ export function stopItemTimer(log: SessionLog, i: number, seconds: number, now: 
   return { log: out, rest };
 }
 
+/** Extra HYROX session: add a station (or "Run") to log. */
+export function addItem(log: SessionLog, label: string, now: string): SessionLog {
+  const t = label.trim();
+  const run = t.toLowerCase() === "run";
+  return edit(log, now, (l) => {
+    const items = itemsOf(l);
+    items.push({
+      round: 1, segment_index: items.length, segment_type: run ? "run" : "station",
+      station: run ? null : t.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+      label: run ? "Run" : t, target_text: "", notes: "", rest_seconds: 0,
+      ph: { weight_kg: null, reps: null, distance_meters: null },
+      weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false,
+    });
+  });
+}
+
 // ---- whole log ----
 
 export type LogPatch = Partial<Pick<SessionLog, "rpe" | "notes" | "flag_for_coach" | "title">> & {
@@ -198,8 +247,20 @@ export function patchLog(log: SessionLog, patch: LogPatch, now: string): Session
   });
 }
 
+/** Whole-workout duration, from Start to Finish (computed from timestamps, so a locked phone or a
+ *  backgrounded app doesn't matter). Runs are timed on the watch, not here. */
+export function workoutSeconds(l: Pick<SessionLog, "started_at" | "ended_at">, nowMs = Date.now()): number | null {
+  if (!l.started_at) return null;
+  const end = l.ended_at ? Date.parse(l.ended_at) : nowMs;
+  return Math.max(0, Math.round((end - Date.parse(l.started_at)) / 1000));
+}
+
 export function finishLog(log: SessionLog, now: string): SessionLog {
-  return edit(log, now, (l) => { l.status = "done"; l.ended_at ??= now; });
+  return edit(log, now, (l) => {
+    l.status = "done";
+    l.ended_at ??= now;
+    if (l.kind !== "run") l.payload.duration_seconds = workoutSeconds(l);
+  });
 }
 
 export function discardLog(log: SessionLog, now: string): SessionLog {
