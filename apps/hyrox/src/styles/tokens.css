@@ -1,16 +1,42 @@
-/* v0 palette: chalk-white board by day, black slate at night, one signal orange for actions.
-   The only place colours are defined in this app. */
+/* HYROX design tokens (docs/design/hyrox-ui.md). Dark only. The only place colours are defined.
+   Orange = "what to do now" (primary button, running timer, current set, progress, section bar).
+   Done = quiet grey + check, never green. Red = undo / discard only. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f3f4f1, #101315);
-  --card: light-dark(#ffffff, #1a1e21);
-  --ink: light-dark(#14181b, #eef0ec);
-  --mute: light-dark(#646b70, #9aa2a7);
-  --line: light-dark(#dfe2dd, #2b3135);
-  --acc: #ff5a1f;
-  --acc-ink: #ffffff;
-  --soft: light-dark(#fff1ea, #2a1c15);
-  --good: #2fae5f;
-  --scrim: #0007;
-  --shadow: #0003;
+  color-scheme: dark;
+  --bg: #0A0A0B;
+  --surface: #151517;
+  --surface-2: #1E1E21;
+  --line: #2A2A2E;
+  --text: #F5F5F2;
+  --text-2: #8D8D93;
+  --accent: #FF6B1A;
+  --accent-ink: #0A0A0B;   /* text on orange: near-black 6.9:1, white only 2.9:1 */
+  --accent-soft: #FF6B1A1F; /* orange wash behind the current set */
+  --danger: #FF453A;
+  --scrim: #000000B3;
+
+  /* type */
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --track-label: .12em;
+
+  /* touch */
+  --tap: 44px;          /* any control */
+  --tap-primary: 56px;  /* primary buttons */
+  --tap-timer: 64px;    /* set timer button width */
+
+  /* layout */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --tabs-h: 64px;
+
+  /* V1 names, kept so the screens not redesigned yet pick up the new palette. */
+  --card: var(--surface);
+  --ink: var(--text);
+  --mute: var(--text-2);
+  --acc: var(--accent);
+  --acc-ink: var(--accent-ink);
+  --soft: var(--surface-2);
+  --good: var(--text-2);
+  --shadow: #000000;
 }
