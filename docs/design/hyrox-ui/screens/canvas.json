@@ -1,0 +1,160 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Finish.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Finish session",
+      "w": 390,
+      "x": 2730,
+      "y": 0
+    },
+    "Log.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Log",
+      "w": 390,
+      "x": 1790,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 1380,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Workout — in progress",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Plan.dc.html": {
+      "h": 1000,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Plan",
+      "w": 390,
+      "x": 1320,
+      "y": 0
+    },
+    "Progress.dc.html": {
+      "h": 1120,
+      "radius": 40,
+      "title": "Progress",
+      "w": 390,
+      "x": 2260,
+      "y": 0
+    },
+    "Today.dc.html": {
+      "h": 844,
+      "radius": 40,
+      "title": "Today",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Hyrox.dc.html": {
+      "h": 1060,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "HYROX — in progress",
+      "w": 390,
+      "x": 0,
+      "y": 1500
+    },
+    "SessionLog.dc.html": {
+      "h": 1220,
+      "radius": 40,
+      "title": "Logged session",
+      "w": 390,
+      "x": 470,
+      "y": 1500
+    },
+    "Extra.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Extra session",
+      "w": 390,
+      "x": 940,
+      "y": 1500
+    },
+    "SignIn.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "radius": 40,
+      "title": "Sign in",
+      "w": 390,
+      "x": 1410,
+      "y": 1500
+    },
+    "Exercise.dc.html": {
+      "h": 860,
+      "radius": 40,
+      "title": "Exercise history",
+      "w": 390,
+      "x": 1880,
+      "y": 1500
+    },
+    "RunLog.dc.html": {
+      "h": 844,
+      "radius": 40,
+      "title": "Logged run",
+      "w": 390,
+      "x": 2350,
+      "y": 1500
+    },
+    "AppNote.dc.html": {
+      "h": 844,
+      "radius": 40,
+      "title": "Note about the app",
+      "w": 390,
+      "x": 2820,
+      "y": 1500
+    },
+    "LiveBar.dc.html": {
+      "h": 1000,
+      "radius": 40,
+      "title": "Workout minimised",
+      "w": 390,
+      "x": 3290,
+      "y": 1500
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-30T18:49:38Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "intro": {
+      "size": 24,
+      "text": "Dark only · race-day type (Barlow Condensed + Inter) · orange only for what to do now. Workout board: switch Tweaks › state between 'set running', 'resting' and 'ready'.",
+      "w": 300,
+      "x": 940,
+      "y": 0
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Today.dc.html",
+    "Plan.dc.html",
+    "Log.dc.html",
+    "Progress.dc.html",
+    "Finish.dc.html",
+    "Hyrox.dc.html",
+    "SessionLog.dc.html",
+    "Extra.dc.html",
+    "SignIn.dc.html",
+    "Exercise.dc.html",
+    "RunLog.dc.html",
+    "AppNote.dc.html",
+    "LiveBar.dc.html"
+  ],
+  "pages": [],
+  "title": "HYROX App — UI Design"
+}

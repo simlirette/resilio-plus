@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout minimised</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#FF6B1A}a:hover{color:#FF8A47}
+</style>
+</helmet>
+<div style="width: 390px; height: 1000px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden">
+  <div style="padding: 20px 18px 160px; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.08em; line-height: 1.1">LOG</span>
+      <span style="font-size: 14px; color: #8D8D93">Every session you've done, newest first</span>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+        <button onClick="{{ f.pick }}" style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid {{ f.border }}; background: {{ f.bg }}; color: {{ f.color }}; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.1em">{{ f.label }}</button>
+      </sc-for>
+    </div>
+
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; padding-top: 4px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+            <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">{{ g.title }}</span>
+          </div>
+          <span style="font-size: 13px; color: #8D8D93">{{ g.summary }}</span>
+        </div>
+        <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+          <button style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 16px; gap: 12px; align-items: center; min-height: 60px; padding: 8px 12px; border-radius: 12px; border: 1px solid #2A2A2E; background: #151517; color: #F5F5F2; text-align: left">
+            <div style="display: flex; flex-direction: column; align-items: center">
+              <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 0.12em; color: #8D8D93">{{ r.day }}</span>
+              <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; line-height: 1">{{ r.num }}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+              <div style="display: flex; align-items: center; gap: 8px">
+                <sc-if value="{{ r.isRun }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg></sc-if><sc-if value="{{ r.isGym }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></sc-if><sc-if value="{{ r.isHyrox }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 16px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; line-height: 1; color: #C9C9CD">H</span></sc-if>
+                <span style="font-size: 15px; font-weight: 600">{{ r.title }}</span>
+                <sc-if value="{{ r.fromHevy }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #8D8D93; border: 1px solid #2A2A2E; border-radius: 5px; padding: 1px 5px">Hevy</span></sc-if>
+              </div>
+              <span style="font-size: 13px; color: #C9C9CD; font-variant-numeric: tabular-nums">{{ r.meta }}</span>
+              <sc-if value="{{ r.hasNote }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #8D8D93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.note }}</span></sc-if>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6E6E74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+
+<!-- Live workout bar -->
+  <a href="Main.dc.html" style="position: absolute; left: 10px; right: 10px; bottom: 88px; height: 56px; box-sizing: border-box; border-radius: 14px; background: #FF6B1A; color: #0A0A0B; display: flex; align-items: center; gap: 12px; padding: 0 14px; text-decoration: none; box-shadow: 0 6px 24px rgba(0,0,0,0.5)">
+    <span style="width: 10px; height: 10px; border-radius: 5px; background: #0A0A0B"></span>
+    <span style="flex: 1; display: flex; flex-direction: column"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.14em">WORKOUT IN PROGRESS</span><span style="font-size: 14px; font-weight: 600">Legs + abs · split squat, set 2</span></span>
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums">24:18</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0A0A0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>
+  </a>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 80px; box-sizing: border-box; padding: 8px 8px 22px; background: #0A0A0B; border-top: 1px solid #2A2A2E; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Today.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="Plan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</a>
+    <a href="Log.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #FF6B1A; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Log</a>
+    <a href="Progress.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/></svg>Progress</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sel = (this.state && this.state.filter) || 'ALL';
+    const filters = ['ALL', 'LIFTING', 'RUNS', 'HYROX'].map((label) => ({
+      label, pick: () => this.setState({ filter: label }),
+      bg: label === sel ? '#F5F5F2' : 'transparent', color: label === sel ? '#0A0A0B' : '#C9C9CD', border: label === sel ? '#F5F5F2' : '#2A2A2E'
+    }));
+    const R = (day, num, kind, title, meta, o) => Object.assign({ day, num, isRun: kind === 'run', isGym: kind === 'gym', isHyrox: kind === 'hyrox', title, meta, fromHevy: false, hasNote: false, note: '' }, o || {});
+    const hevy = { fromHevy: true };
+    const all = [
+      { title: 'THIS WEEK', summary: '1 session · 0 km', rows: [
+        R('MON', '30', 'gym', 'Legs + abs', '82 min · 16 sets · RPE 7', { hasNote: true, note: 'Right knee feeling OK. Felt the stretch in goblet squat…' })
+      ] },
+      { title: 'LAST WEEK · 23–29 NOV', summary: '7 sessions · 1.9 km', rows: [
+        R('SUN', '29', 'gym', 'Pull', '58 min · 14 sets', hevy),
+        R('SAT', '28', 'gym', 'Push', '62 min · 14 sets', hevy),
+        R('FRI', '27', 'run', 'Run · 1.9 km', '13 min · 6:51 /km · avg HR 145'),
+        R('FRI', '27', 'gym', 'Legs + cardio', '47 min · 10 sets', hevy),
+        R('THU', '26', 'gym', 'Arms', '58 min · 19 sets', hevy),
+        R('WED', '25', 'gym', 'Chest + back', '43 min · 14 sets', hevy),
+        R('TUE', '24', 'gym', 'Legs + abs', '44 min · 13 sets', hevy)
+      ] }
+    ];
+    const keep = (r) => sel === 'ALL' || (sel === 'LIFTING' && r.isGym) || (sel === 'RUNS' && r.isRun) || (sel === 'HYROX' && r.isHyrox);
+    const groups = all.map((g) => Object.assign({}, g, { rows: g.rows.filter(keep) })).filter((g) => g.rows.length);
+    return { filters, groups };
+  }
+}
+</script>
+</body>
+</html>
