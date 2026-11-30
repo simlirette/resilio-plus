@@ -1,7 +1,139 @@
-export default function App() {
+import { useEffect, useState } from "react";
+import { todayIso } from "./lib/dates";
+import { buildLastIndex } from "./lib/history";
+import { markMissed, newExtraLog, newPlannedLog } from "./lib/logs";
+import { weekIndexOf } from "./lib/plan";
+import { supabaseConfigured } from "./lib/supabase";
+import { unlockAudio } from "./lib/timers";
+import type { SessionLog, SessionRef } from "./lib/types";
+import { RestBar, Sheet } from "./components/ui";
+import History from "./screens/History";
+import LogScreen from "./screens/LogScreen";
+import PlanWeek from "./screens/PlanWeek";
+import SignIn from "./screens/SignIn";
+import Today from "./screens/Today";
+import { AppProvider, useApp } from "./state/AppState";
+import { TimersProvider, useTimers } from "./state/Timers";
+
+type View = "today" | "plan" | "history";
+type Open = { id: string; draft: SessionLog | null } | null;
+
+const nowIso = () => new Date().toISOString();
+
+/** Today's date, refreshed when the app comes back to the foreground on a new day. */
+function useToday() {
+  const [today, setToday] = useState(todayIso);
+  useEffect(() => {
+    const check = () => setToday(todayIso());
+    document.addEventListener("visibilitychange", check);
+    const t = setInterval(check, 60_000);
+    return () => { document.removeEventListener("visibilitychange", check); clearInterval(t); };
+  }, []);
+  return today;
+}
+
+function Shell() {
+  const { plan, logs, save, feedback } = useApp();
+  const { rest, stopSw, sw } = useTimers();
+  const today = useToday();
+  const [view, setView] = useState<View>("today");
+  const [open, setOpen] = useState<Open>(null);
+  const [week, setWeek] = useState(0);
+  const [missRef, setMissRef] = useState<SessionRef | null>(null);
+  const [missText, setMissText] = useState("");
+  const [fbOpen, setFbOpen] = useState(false);
+  const [fbText, setFbText] = useState("");
+
+  const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
+  const openLog = open ? existing(open.id) ?? open.draft : null;
+
+  const leave = () => { if (sw) stopSw(); setOpen(null); window.scrollTo(0, 0); };
+  const openRef = (s: SessionRef) => {
+    const cur = existing(s.logId);
+    setOpen({ id: s.logId, draft: cur ? null : newPlannedLog(s, buildLastIndex(logs, s.logId), nowIso()) });
+    window.scrollTo(0, 0);
+  };
+  const commit = (l: SessionLog) => { save(l); if (open?.draft) setOpen({ id: l.id, draft: null }); };
+
+  const go = (v: View) => {
+    leave();
+    if (v === "plan" && plan) setWeek(Math.max(0, weekIndexOf(plan, today)));
+    setView(v);
+  };
+
   return (
-    <main>
-      <p className="mute">Loading your plan…</p>
-    </main>
+    <>
+      <main>
+        {openLog ? (
+          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} />
+        ) : view === "today" ? (
+          <Today today={today} onOpen={openRef} onMissed={(s) => { setMissRef(s); setMissText(""); }}
+            onExtra={() => { const l = newExtraLog(today, `x_${crypto.randomUUID()}`, nowIso()); save(l); setOpen({ id: l.id, draft: null }); }} />
+        ) : view === "plan" ? (
+          <PlanWeek today={today} week={week} setWeek={setWeek} onOpen={openRef} />
+        ) : (
+          <History onOpenLog={(id) => { setOpen({ id, draft: null }); window.scrollTo(0, 0); }} />
+        )}
+      </main>
+
+      <RestBar />
+      <button className={`fab ${rest ? "up" : ""}`} aria-label="Note about the app" onClick={() => { setFbText(""); setFbOpen(true); }}>✎</button>
+      <nav className="tabs">
+        {(["today", "plan", "history"] as View[]).map((v) => (
+          <button key={v} className={!openLog && view === v ? "on" : ""} onClick={() => go(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+        ))}
+      </nav>
+
+      <Sheet open={!!missRef} onClose={() => setMissRef(null)}>
+        <b>Mark as missed</b>
+        <p className="mute">The coach sees it on Sunday. Why? (optional)</p>
+        <textarea aria-label="Reason" value={missText} onChange={(e) => setMissText(e.target.value)} />
+        <div className="row">
+          <button onClick={() => setMissRef(null)}>Cancel</button>
+          <button className="btn" onClick={() => {
+            if (missRef) save(markMissed(missRef, existing(missRef.logId), missText.trim(), nowIso()));
+            setMissRef(null);
+          }}>Mark missed</button>
+        </div>
+      </Sheet>
+
+      <Sheet open={fbOpen} onClose={() => setFbOpen(false)}>
+        <b>Note about the app</b>
+        <p className="mute">Anything to improve. Saved for the next version.</p>
+        <textarea aria-label="Note about the app" value={fbText} onChange={(e) => setFbText(e.target.value)}
+          placeholder="e.g. rest timer should start automatically" />
+        <div className="row">
+          <button onClick={() => setFbOpen(false)}>Cancel</button>
+          <button className="btn" onClick={() => {
+            const t = fbText.trim();
+            if (t) feedback(t, openLog ? `log: ${openLog.title}` : view);
+            setFbOpen(false);
+          }}>Save note</button>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+function Gate() {
+  const { phase } = useApp();
+  if (phase === "booting") return <main><p className="mute">Loading your plan…</p></main>;
+  if (phase === "signed_out") return <SignIn />;
+  return <Shell />;
+}
+
+export default function App() {
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    return () => window.removeEventListener("pointerdown", unlockAudio);
+  }, []);
+  if (!supabaseConfigured)
+    return <main><h1>Not configured</h1><p className="mute">VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are missing in this build.</p></main>;
+  return (
+    <AppProvider>
+      <TimersProvider>
+        <Gate />
+      </TimersProvider>
+    </AppProvider>
   );
 }
