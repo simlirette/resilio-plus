@@ -3,7 +3,7 @@ import { PLAN, log } from "./fixtures";
 import { sessionsOn } from "./plan";
 import {
   addExercise, addItem, addSet, discardLog, exerciseBlocks, finishLog, inferSection, kgPlaceholder, markMissed,
-  newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer, stopSetTimer, toggleItem, undoSet,
+  newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer, stopSetTimer, toggleItem, undoItem, undoSet,
   updateItem, updateSet,
 } from "./logs";
 import type { LastIndex } from "./types";
@@ -147,6 +147,12 @@ describe("HYROX edits", () => {
     const s = stopItemTimer(l, 1, 95, T1);
     expect(s.log.payload.items![1]).toMatchObject({ duration_seconds: 95, done: true, distance_meters: 380 });
     expect(s.rest).toBe(0);
+  });
+
+  it("undo puts a timed station back to not started and keeps what was typed", () => {
+    const s = stopItemTimer(updateItem(newPlannedLog(hyroxRef(), {}, T0), 0, { reps: 3 }, T0), 0, 42, T1);
+    const u = undoItem(s.log, 0, T1).payload.items![0];
+    expect(u).toMatchObject({ done: false, duration_seconds: null, reps: 3 });
   });
 
   it("an extra HYROX session starts empty and takes added stations", () => {

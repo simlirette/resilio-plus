@@ -28,8 +28,8 @@ describe("last-time index", () => {
     expect(idx.INCLINE.date).toBe("2026-11-28");
     expect(idx.INCLINE.sets.map((s) => s.weight_kg)).toEqual([30, 32.5]);
     expect(idx.PLANK.sets).toHaveLength(1);
-    expect(lastText(idx.INCLINE)).toBe("Last (28 Nov): 30×9, 32.5×6");
-    expect(lastText(idx.PLANK)).toBe("Last (20 Nov): 1:00");
+    expect(lastText(idx.INCLINE)).toBe("Last: 30×9, 32.5×6 (28 Nov)");
+    expect(lastText(idx.PLANK)).toBe("Last: 1:00 (20 Nov)");
     expect(lastText(undefined)).toBe("No history");
   });
 
@@ -44,7 +44,7 @@ describe("last-time index", () => {
 
   it("rounds Hevy's lb-converted weights to 0.5 kg", () => {
     expect(lastText({ date: "2026-04-04", title: "Cable Crunch", sets: [set({ weight_kg: 77.11079460405875, reps: 12 })] }))
-      .toBe("Last (4 Apr): 77×12");
+      .toBe("Last: 77×12 (4 Apr)");
   });
 
   it("lists exercise titles for the add-exercise picker", () => {

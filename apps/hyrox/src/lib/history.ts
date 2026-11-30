@@ -27,7 +27,7 @@ const setText = (x: LogSet) =>
 
 export function lastText(e: LastEntry | undefined): string {
   if (!e) return "No history";
-  return `Last (${shortDate(e.date)}): ${e.sets.map(setText).join(", ")}`;
+  return `Last: ${e.sets.map(setText).join(", ")} (${shortDate(e.date)})`;
 }
 
 export function exerciseTitles(idx: LastIndex): string[] {
