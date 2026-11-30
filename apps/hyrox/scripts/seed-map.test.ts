@@ -50,6 +50,34 @@ describe("v0ToLog", () => {
     expect(l.payload.exercises![0].sets[0]).toEqual({ type: "normal", weight_kg: 27.5, reps: 8, duration_seconds: null, distance_meters: null, done: true,
       ph: { weight_kg: 25, reps: 8, duration_seconds: null } });
     expect(l.payload.exercises![0].sets[1]).toMatchObject({ weight_kg: null, reps: null, done: false });
+    expect(l.payload.exercises![0].section).toBe("main");
+    expect(l.payload.duration_seconds).toBe(3600); // whole workout, from started_at → ended_at
+  });
+
+  it("applies the athlete's rules to v0 data: empty = planned, 0.5 kg rounding, no 1-second sets, sections", () => {
+    const v: V0Log = { id: "s_1", date: "2026-11-30", kind: "strength", title: "Legs + abs", status: "done", updated_at: 1796061600000,
+      started_at: "2026-11-30T13:48:30.187Z", ended_at: "2026-11-30T15:10:27.878Z",
+      exercises: [
+        { template_id: "AIRBIKE", title: "Air Bike", target: { notes: "Warm-up, easy" }, sets: [
+          { type: "normal", ph_kg: null, ph_reps: null, ph_dur: 240, kg: "", reps: "", dur: null, done: false }] },
+        { template_id: "GOBLET", title: "Goblet Squat", sets: [
+          { type: "normal", ph_kg: 25, ph_reps: 8, kg: 25, reps: 8, dur: 1, done: true }] },
+        { template_id: "CRUNCH", title: "Cable Crunch", sets: [
+          { type: "normal", ph_kg: 77.11079460405875, ph_reps: 12, kg: "72.5", reps: "12", dur: 110, done: true },
+          { type: "normal", ph_kg: 77.11079460405875, ph_reps: 12, kg: 77.11079460405875, reps: "", dur: 55, done: true }] },
+        { template_id: "NORDIC", title: "Nordic Hamstrings Curls", sets: [
+          { type: "normal", ph_kg: null, ph_reps: 5, kg: "", reps: "", dur: 68, done: true }] },
+      ] };
+    const l = v0ToLog(v, PLAN)!;
+    const [bike, goblet, crunch, nordic] = l.payload.exercises!;
+    expect(bike.section).toBe("warmup"); // plan kind "mobility" / notes "Warm-up"
+    expect(bike.sets[0]).toMatchObject({ done: false, duration_seconds: null, weight_kg: null });
+    expect(goblet.sets[0]).toMatchObject({ weight_kg: 25, reps: 8, duration_seconds: null, done: true }); // 1 s tap dropped
+    expect(crunch.sets[0]).toMatchObject({ weight_kg: 72.5, reps: 12 }); // typed value kept
+    expect(crunch.sets[1]).toMatchObject({ weight_kg: 77, reps: 12, duration_seconds: 55 }); // bug value rounded, empty reps = planned
+    expect(crunch.sets[1].ph).toEqual({ weight_kg: 77, reps: 12, duration_seconds: null });
+    expect(nordic.sets[0]).toMatchObject({ weight_kg: null, reps: 5 }); // bodyweight stays null
+    expect(l.payload.duration_seconds).toBe(4918);
   });
 
   it("maps v0 HYROX, run, extra and missed logs; skips drafts", () => {
