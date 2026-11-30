@@ -216,6 +216,15 @@ export function stopItemTimer(log: SessionLog, i: number, seconds: number, now: 
   return { log: out, rest };
 }
 
+/** "Undo this?" on a station: back to not started. Typed values are kept. */
+export function undoItem(log: SessionLog, i: number, now: string): SessionLog {
+  return edit(log, now, (l) => {
+    const x = itemsOf(l)[i];
+    x.done = false;
+    x.duration_seconds = null;
+  });
+}
+
 /** Extra HYROX session: add a station (or "Run") to log. */
 export function addItem(log: SessionLog, label: string, now: string): SessionLog {
   const t = label.trim();

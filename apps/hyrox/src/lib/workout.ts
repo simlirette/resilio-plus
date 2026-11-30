@@ -1,0 +1,178 @@
+// What the workout screen shows: one-line texts, the current exercise / station, progress, the
+// "next" label of the rest bar and the "where" of the live bar. Pure; reads logs, never edits them.
+import { fmtS, roundKg, shortDate } from "./dates";
+import { exerciseBlocks } from "./logs";
+import type { HyroxItem, LastEntry, LogExercise, LogSet, SessionLog } from "./types";
+
+const kg = (v: number | null | undefined) => String(roundKg(v));
+const isWarm = (s: LogSet) => s.type === "warmup";
+const timedOnly = (s: Pick<LogSet, "duration_seconds" | "reps">) => !!s.duration_seconds && !s.reps;
+
+// ---- lifting: text ----
+
+/** "W" for warm-up sets, then 1, 2, … for working sets. */
+export function setLabel(e: LogExercise, si: number): string {
+  if (isWarm(e.sets[si])) return "W";
+  return String(e.sets.slice(0, si + 1).filter((s) => !isWarm(s)).length);
+}
+
+/** Planned work, one line: "2 × 8–10 @ 23 kg", "2 × 5–6 · BW", "4:00". */
+export function plannedMeta(e: LogExercise): string {
+  const work = e.sets.filter((s) => !isWarm(s));
+  const first = work[0] ?? e.sets[0];
+  const n = work.length || e.sets.length;
+  const t = first?.ph?.duration_seconds;
+  if (t) return n === 1 ? fmtS(t) : `${n} × ${fmtS(t)}`;
+  const rr = e.target?.rep_range;
+  const reps = rr ? (rr[0] === rr[1] ? `${rr[0]}` : `${rr[0]}–${rr[1]}`) : first?.ph?.reps != null ? `${first.ph.reps}` : null;
+  const head = reps ? `${n} × ${reps}` : `${n} set${n === 1 ? "" : "s"}`;
+  const w = first?.ph?.weight_kg;
+  return w != null ? `${head} @ ${kg(w)} kg` : `${head} · BW`;
+}
+
+/** Current exercise target: planned work + RIR + rest. */
+export function targetLine(e: LogExercise): string {
+  const p = [plannedMeta(e)];
+  if (e.target?.target_rir != null) p.push(`RIR ${e.target.target_rir}`);
+  if (e.target?.rest_seconds) p.push(`rest ${fmtS(e.target.rest_seconds)}`);
+  return p.join(" · ");
+}
+
+/** "Last 24 Nov: 18 × 10, 18 × 10". Null when the exercise has no history. */
+export function lastLine(last: LastEntry | undefined): string | null {
+  if (!last) return null;
+  const one = (s: LogSet) =>
+    timedOnly(s) ? fmtS(s.duration_seconds) : `${s.weight_kg != null ? kg(s.weight_kg) : "BW"} × ${s.reps ?? "—"}`;
+  return `Last ${shortDate(last.date)}: ${last.sets.map(one).join(", ")}`;
+}
+
+/** Folded exercise: what was done. "25 kg × 8, 8", "4:00", "BW × 12, 12", "20 kg × 8, 22.5 kg × 6". */
+export function doneSummary(e: LogExercise): string {
+  const done = e.sets.filter((s) => s.done);
+  const work = done.some((s) => !isWarm(s)) ? done.filter((s) => !isWarm(s)) : done;
+  if (!work.length) return "";
+  if (work.every(timedOnly)) return work.map((s) => fmtS(s.duration_seconds)).join(", ");
+  const ws = new Set(work.map((s) => roundKg(s.weight_kg)));
+  const reps = work.map((s) => s.reps ?? "—").join(", ");
+  const w = (v: number | null) => (v != null ? `${kg(v)} kg` : "BW");
+  if (ws.size === 1) return `${w(work[0].weight_kg)} × ${reps}`;
+  return work.map((s) => `${w(s.weight_kg)} × ${s.reps ?? "—"}`).join(", ");
+}
+
+// ---- lifting: position ----
+
+const started = (e: LogExercise) => e.sets.some((s) => s.done);
+const finished = (e: LogExercise) => e.sets.every((s) => s.done);
+
+/** Exercise indexes in screen order (Warm-up, Workout, Cool-down). */
+export const exerciseOrder = (l: SessionLog): number[] => exerciseBlocks(l).flatMap((b) => b.items.map((x) => x.ei));
+
+/** First exercise (screen order) with a set not done; -1 when everything is done. */
+export function currentExercise(l: SessionLog): number {
+  const ex = l.payload.exercises ?? [];
+  return exerciseOrder(l).find((i) => !finished(ex[i])) ?? -1;
+}
+
+export const currentSet = (e: LogExercise): number => e.sets.findIndex((s) => !s.done);
+
+export interface Count { done: number; total: number }
+
+/** Exercises with at least one set done / all exercises. */
+export function strengthProgress(l: SessionLog): Count {
+  const ex = l.payload.exercises ?? [];
+  return { done: ex.filter(started).length, total: ex.length };
+}
+
+export function sectionStats(l: SessionLog, eis: number[]): Count {
+  const ex = l.payload.exercises ?? [];
+  return { done: eis.filter((i) => started(ex[i])).length, total: eis.length };
+}
+
+const setName = (e: LogExercise, si: number) => (isWarm(e.sets[si]) ? "Warm-up set" : `Set ${setLabel(e, si)}`);
+
+/** Rest bar "next": the next set of this exercise, else the next exercise, else nothing. */
+export function nextAfterSet(l: SessionLog, ei: number): string {
+  const e = l.payload.exercises?.[ei];
+  const si = e ? currentSet(e) : -1;
+  if (e && si >= 0) return setName(e, si);
+  const ci = currentExercise(l);
+  return ci >= 0 ? l.payload.exercises![ci].title : "";
+}
+
+export interface FinishStats { sets: number; done: number; total: number; skipped: string[] }
+
+export function finishStats(l: SessionLog): FinishStats {
+  const ex = l.payload.exercises ?? [];
+  return {
+    sets: ex.reduce((a, e) => a + e.sets.filter((s) => s.done && !isWarm(s)).length, 0),
+    done: ex.filter(started).length,
+    total: ex.length,
+    skipped: exerciseOrder(l).map((i) => ex[i]).filter((e) => !started(e)).map((e) => e.title),
+  };
+}
+
+// ---- HYROX ----
+
+const SHORT: Record<string, string> = {
+  farmers_carry: "Farmers", sandbag_lunges: "Lunges", burpee_broad_jump: "Burpee BJ", burpee_broad_jumps: "Burpee BJ",
+  wall_balls: "Wall balls", skierg: "SkiErg", ski_erg: "SkiErg", sled_push: "Sled push", sled_pull: "Sled pull",
+  rowing: "Row", row: "Row",
+};
+
+/** Short name for the folded round strip. */
+export const shortStation = (x: HyroxItem): string =>
+  x.segment_type === "run" ? "Run" : SHORT[x.station ?? ""] ?? x.label;
+
+/** "50 m @ 24 kg", "10 reps @ 6 kg", "5 reps": typed values, else the plan's. */
+export function itemSummary(x: HyroxItem): string {
+  const d = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps, w = x.weight_kg ?? x.ph.weight_kg;
+  const p = [d != null ? `${d} m` : r != null ? `${r} reps` : "", w != null ? `@ ${kg(w)} kg` : ""].filter(Boolean);
+  return p.join(" ") || x.target_text;
+}
+
+export const currentItem = (l: SessionLog): number => (l.payload.items ?? []).findIndex((x) => !x.done);
+
+/** Same station in the previous round, when it has a time. */
+export function prevRoundTime(items: HyroxItem[], i: number): { round: number; seconds: number } | null {
+  const x = items[i];
+  const p = items.find((y) => y.round === x.round - 1 && y.segment_index === x.segment_index);
+  return p?.done && p.duration_seconds ? { round: p.round, seconds: p.duration_seconds } : null;
+}
+
+export function roundStats(items: HyroxItem[], round: number): Count & { seconds: number } {
+  const r = items.filter((x) => x.round === round);
+  return {
+    done: r.filter((x) => x.done).length, total: r.length,
+    seconds: r.reduce((a, x) => a + (x.duration_seconds ?? 0), 0),
+  };
+}
+
+export function hyroxProgress(l: SessionLog): Count {
+  const items = l.payload.items ?? [];
+  return { done: items.filter((x) => x.done).length, total: items.length };
+}
+
+/** Rest bar "next" after station i: the next station not done. */
+export function nextAfterItem(l: SessionLog, i: number): string {
+  const items = l.payload.items ?? [];
+  const n = items.findIndex((x, j) => j > i && !x.done);
+  const k = n >= 0 ? n : items.findIndex((x) => !x.done);
+  return k >= 0 ? items[k].label : "";
+}
+
+// ---- live bar ----
+
+/** "Legs + abs · goblet squat, set 1", "HYROX technique #1 · round 2, farmers carry". */
+export function whereText(l: SessionLog): string {
+  if (l.kind === "hyrox") {
+    const items = l.payload.items ?? [];
+    const i = currentItem(l);
+    if (i < 0) return `${l.title} · ${items.length ? "all done" : "no station yet"}`;
+    const rounds = new Set(items.map((x) => x.round)).size;
+    return `${l.title} · ${rounds > 1 ? `round ${items[i].round}, ` : ""}${items[i].label.toLowerCase()}`;
+  }
+  const ci = currentExercise(l);
+  if (ci < 0) return `${l.title} · ${(l.payload.exercises ?? []).length ? "all done" : "no exercise yet"}`;
+  const e = l.payload.exercises![ci];
+  return `${l.title} · ${e.title.toLowerCase()}, ${setName(e, currentSet(e)).toLowerCase()}`;
+}
