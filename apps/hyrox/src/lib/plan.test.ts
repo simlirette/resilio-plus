@@ -57,7 +57,8 @@ describe("plan", () => {
     const seg = PLAN.weeks[0].hyrox_sessions[0].segments;
     expect(segmentTarget(seg[0])).toBe("50 m @ 24 kg");
     expect(segmentTarget(seg[1])).toBe("400 m 5:30/km");
-    expect(runTitle({ id: "w", date: "d", workout_type: "long_run", distance_km: 10 })).toBe("Long run run · 10 km".replace("run run", "run"));
+    expect(runTitle({ id: "w", date: "d", workout_type: "long_run", distance_km: 10 })).toBe("Long run · 10 km");
+    expect(runTitle({ id: "w", date: "d", workout_type: "tempo", distance_km: 6 })).toBe("Tempo run · 6 km");
   });
 
   it("assembles a plan from Supabase rows", () => {
