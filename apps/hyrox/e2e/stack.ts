@@ -21,5 +21,8 @@ export async function signIn(page: Page) {
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 }
 
-export const shot = (page: Page, name: string, fullPage = false) =>
-  page.screenshot({ path: `test-results/screens/${name}.png`, fullPage });
+/** 390×844 viewport shot (+ the whole scrolling screen when `full`). */
+export async function shot(page: Page, name: string, full = false) {
+  await page.screenshot({ path: `test-results/screens/${name}.png` });
+  if (full) await page.screenshot({ path: `test-results/screens/${name}-full.png`, fullPage: true });
+}
