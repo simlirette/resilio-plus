@@ -249,6 +249,25 @@ class GoogleCalendarClient:
 
         return events
 
+    def find_events_by_property(
+        self, calendar_id: str, key: str, value: str, time_min: str, time_max: str
+    ) -> list[dict]:
+        """List events in [time_min, time_max] whose private property *key* equals *value*."""
+        svc = self._svc()
+        result = (
+            svc.events()  # type: ignore[attr-defined]
+            .list(
+                calendarId=calendar_id,
+                timeMin=time_min,
+                timeMax=time_max,
+                privateExtendedProperty=f"{key}={value}",
+                singleEvents=True,
+                maxResults=50,
+            )
+            .execute()
+        )
+        return list(result.get("items", []))
+
     def create_event(self, calendar_id: str, event: dict) -> dict:
         """
         Insert event into calendar.
