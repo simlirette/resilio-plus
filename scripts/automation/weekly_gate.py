@@ -96,6 +96,8 @@ def run_cli(args: list[str], timeout: int = 900) -> dict[str, Any]:
         )
     except subprocess.TimeoutExpired:
         return {"rc": -1, "ok": False, "message": f"timed out after {timeout}s", "data": None}
+    except OSError as exc:
+        return {"rc": -1, "ok": False, "message": f"could not start the CLI: {exc}", "data": None}
     envelope: Optional[dict] = None
     out = proc.stdout.strip()
     start = out.find("{")
