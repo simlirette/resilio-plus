@@ -5,7 +5,7 @@ import { sessionsOn } from "./plan";
 import type { LastIndex, SessionLog } from "./types";
 import {
   currentExercise, currentItem, doneSummary, exerciseOrder, itemSummary, lastLine, nextAfterItem, nextAfterSet,
-  plannedMeta, prevRoundTime, roundStats, sectionStats, setLabel, shortStation, strengthProgress, targetLine,
+  plannedMeta, prevRoundTime, roundStats, sectionStats, setLabel, shortStation, splitTitle, strengthProgress, targetLine,
   hyroxProgress, whereText, finishStats,
 } from "./workout";
 
@@ -53,6 +53,12 @@ describe("lifting text", () => {
     expect(doneSummary(ex(l, 0))).toBe("4:00");
     l = doAll(l, 2);
     expect(doneSummary(ex(l, 2))).toBe("BW × 12, 12");
+  });
+
+  it("equipment in brackets becomes a separate suffix", () => {
+    expect(splitTitle("Bulgarian Split Squat (Dumbbell)")).toEqual({ name: "Bulgarian Split Squat", equip: "(Dumbbell)" });
+    expect(splitTitle("Goblet Squat")).toEqual({ name: "Goblet Squat", equip: null });
+    expect(splitTitle("Bicep Curl (EZ Bar) ")).toEqual({ name: "Bicep Curl", equip: "(EZ Bar)" });
   });
 
   it("set labels: W for warm-ups, then 1, 2…", () => {

@@ -21,6 +21,15 @@ test("lifting: timer states, undo, ⓘ, fold/unfold, rest bar, minimise, app not
   await signIn(page);
   await page.locator(".card", { hasText: "Legs + abs" }).getByRole("button", { name: "Start" }).click();
 
+  // Session coach note: one collapsed row above WARM-UP.
+  const sessionNote = page.getByRole("button", { name: "Session coach note" });
+  await expect(page.getByText(/Romanian Deadlift replaces Glute/)).toHaveCount(0);
+  await sessionNote.click();
+  await expect(sessionNote).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText(/Romanian Deadlift replaces Glute/)).toBeVisible();
+  await sessionNote.click();
+  await expect(page.getByText(/Romanian Deadlift replaces Glute/)).toHaveCount(0);
+
   // No tab bar in workout mode; ✎ next to FINISH.
   await expect(page.getByRole("button", { name: "Today" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Note about the app" })).toBeVisible();
@@ -49,7 +58,7 @@ test("lifting: timer states, undo, ⓘ, fold/unfold, rest bar, minimise, app not
   await shot(page, "01-workout-lifting-ready", true);
 
   // ⓘ: the coach note is hidden until tapped.
-  const info = page.getByRole("button", { name: "Coach note" });
+  const info = page.getByRole("button", { name: "Coach note", exact: true });
   await expect(page.getByText(/Knee: stop if pain/)).toHaveCount(0);
   await info.click();
   await expect(info).toHaveAttribute("aria-expanded", "true");
@@ -101,6 +110,18 @@ test("lifting: timer states, undo, ⓘ, fold/unfold, rest bar, minimise, app not
   await sheet.getByRole("button", { name: "KEEP GOING" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
+
+  // ✕ asks first: KEEP leaves it, REMOVE takes it out.
+  const bss = page.getByRole("heading", { name: "Bulgarian Split Squat (Dumbbell)" });
+  await page.getByRole("button", { name: "Remove Bulgarian Split Squat (Dumbbell)" }).click();
+  await expect(page.getByText("Remove this exercise?")).toBeVisible();
+  await shot(page, "01-remove-exercise-sheet");
+  await page.getByRole("button", { name: "KEEP" }).click();
+  await expect(bss).toBeVisible();
+  await page.getByRole("button", { name: "Remove Bulgarian Split Squat (Dumbbell)" }).click();
+  await page.getByRole("button", { name: "REMOVE", exact: true }).click();
+  await expect(bss).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Bulgarian Split Squat/ })).toHaveCount(0);
 });
 
 test("HYROX: rounds fold into a strip, station timer + undo, rest names the next station", async ({ page }) => {
@@ -109,6 +130,11 @@ test("HYROX: rounds fold into a strip, station timer + undo, rest names the next
   await page.locator(".card", { hasText: "HYROX technique" }).getByRole("button", { name: "Start" }).click();
   await doSet(page, "Farmers carry", 1100);
   for (const s of ["Sandbag lunges", "Burpee broad jump", "Wall balls"]) await doSet(page, s);
+
+  // Session coach note row (technique session, warm-up and cool-down in words).
+  await page.getByRole("button", { name: "Session coach note" }).click();
+  await expect(page.getByText(/Technique only/)).toBeVisible();
+  await page.getByRole("button", { name: "Session coach note" }).click();
 
   // Round 1 done → one strip of station times.
   const strip = page.getByRole("button", { name: /^Round 1, done in/ });

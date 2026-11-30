@@ -163,6 +163,10 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
   both ways. **weekly-plan-generate emits `section: warmup|main|cooldown` on every exercise and
   plans a cool-down** in each strength session (the app's inference then becomes the fallback).
   `lift sync` keeps `section` and `payload.duration_seconds` when writing workouts.
+  **Warm-up and cool-down as structured items (decided 2026-11-30, UI review):** the coach writes
+  them as items, not inside the session note, for lifting (exercises with `section`) and HYROX
+  (`warmup` / `cooldown` segment lists next to the rounds), so the app shows the WARM-UP and
+  COOL-DOWN sections of design 07. Until then the app shows rounds only and never invents them.
 - **V3 Strava + flags**: Edge Function `strava-sync` (refresh token as a Supabase secret) called
   on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
   log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the

@@ -1,6 +1,7 @@
 // Pieces shared by the lifting (01) and HYROX (07) workout screens and their sheets (06, 13).
 import { useState, type ReactNode } from "react";
 import { fmtS } from "../../lib/dates";
+import { splitTitle } from "../../lib/workout";
 import { useNow } from "../../lib/timers";
 import { useTimers } from "../../state/Timers";
 import { Icon } from "../Icon";
@@ -32,6 +33,27 @@ export function ConfirmSheet({ open, title, sub, no, yes, onNo, onYes }: {
         <button className="btn-1" onClick={onYes}>{yes}</button>
       </div>
     </Sheet2>
+  );
+}
+
+/** Exercise name with the equipment as a smaller grey suffix. Reads as the full title. */
+export function Title({ title }: { title: string }) {
+  const { name, equip } = splitTitle(title);
+  return <>{name}{equip && <> <span className="equip">{equip}</span></>}</>;
+}
+
+/** The session's coach note, collapsed into one row above the first section. */
+export function SessionNote({ note }: { note: string | null | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!note) return null;
+  return (
+    <div className="sec">
+      <button className="wrow next note-row" aria-label="Session coach note" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="nm"><span className="ic"><Icon name="info" size={20} color="var(--text-2)" /><span className="dot7" /></span>Coach note</span>
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={18} color="var(--text-3)" strokeWidth={2} />
+      </button>
+      {open && <div className="coach-note">{note}</div>}
+    </div>
   );
 }
 

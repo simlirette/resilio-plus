@@ -6,6 +6,7 @@ import { buildLastIndex } from "../../lib/history";
 import { discardLog, finishLog, workoutSeconds } from "../../lib/logs";
 import { useNow } from "../../lib/timers";
 import type { SessionLog } from "../../lib/types";
+import { findPlanned } from "../../lib/plan";
 import { hyroxProgress, strengthProgress } from "../../lib/workout";
 import { useApp } from "../../state/AppState";
 import { useTimers } from "../../state/Timers";
@@ -13,7 +14,7 @@ import { Icon } from "../Icon";
 import FinishSheet from "./FinishSheet";
 import HyroxWorkout from "./HyroxWorkout";
 import LiftingWorkout from "./LiftingWorkout";
-import { ConfirmSheet, RestBar2 } from "./parts";
+import { ConfirmSheet, RestBar2, SessionNote } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 
@@ -29,7 +30,8 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
   log: SessionLog; saved: boolean; commit: (l: SessionLog) => void;
   onMinimise: () => void; onLeave: () => void; onNote: () => void;
 }) {
-  const { logs } = useApp();
+  const { logs, plan } = useApp();
+  const planned = plan && log.planned_session_id ? findPlanned(plan, log.planned_session_id) : null;
   const { clearAll } = useTimers();
   const last = useMemo(() => buildLastIndex(logs, log.id), [logs, log.id]);
   const clock = useWorkoutClock(log);
@@ -60,6 +62,7 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
       </header>
 
       <div className="wk-body">
+        <SessionNote note={planned?.notes as string | null | undefined} />
         {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} /> : <LiftingWorkout log={log} last={last} commit={commit} />}
         {saved && <button className="quiet" onClick={() => setDiscard(true)}>Discard this session</button>}
       </div>

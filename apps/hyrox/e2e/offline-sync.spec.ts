@@ -3,8 +3,9 @@
 import { expect, test } from "@playwright/test";
 import { EMAIL, rest, signIn } from "./stack";
 
-test("real clock: the workout clock runs; an extra session can be Lifting or HYROX", async ({ page }) => {
+test("real clock: the workout clock runs; an extra session can be Lifting or HYROX; ✎ note saved", async ({ page }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
+  await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await signIn(page);
   await page.getByRole("button", { name: "+ Log an extra session" }).click();
   await page.getByRole("button", { name: "HYROX", exact: true }).click();
@@ -16,6 +17,12 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
   await page.getByLabel("Station name").fill("Wall balls");
   await page.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Wall balls" })).toBeVisible();
+  // ✎ note reaches app_feedback with the screen it was written on.
+  await page.getByRole("button", { name: "Note about the app" }).click();
+  await page.getByLabel("Note", { exact: true }).fill("e2e note");
+  await page.getByRole("button", { name: "SAVE NOTE" }).click();
+  await expect.poll(async () => (await (await rest("app_feedback?text=eq.e2e%20note&select=screen")).json())[0]?.screen)
+    .toBe("Workout · Extra HYROX session");
   await page.getByRole("button", { name: "FINISH" }).click();
   await page.getByRole("button", { name: "SAVE SESSION" }).click();
   await expect.poll(async () => {
@@ -26,7 +33,6 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
 
 test("log a lifting session offline and sync it when back online", async ({ page, context }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
-  await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await page.clock.setSystemTime(new Date("2026-11-30T12:00:00"));
   // Wrong password first: clear message, no sign-in.
   await page.goto("/");
@@ -108,11 +114,6 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await expect(page.getByRole("button", { name: /^Mon 30 Nov Legs \+ abs/ })).toBeVisible();
   await expect(page.getByText(/· Hevy/).first()).toBeVisible();
 
-  // ✎ note reaches app_feedback with the screen it was written on.
-  await page.getByRole("button", { name: "Note about the app" }).click();
-  await expect(page.getByText("On: Log")).toBeVisible();
-  await page.getByLabel("Note", { exact: true }).fill("e2e note");
-  await page.getByRole("button", { name: "SAVE NOTE" }).click();
-  await expect.poll(async () => (await (await rest("app_feedback?text=eq.e2e%20note&select=screen")).json())[0]?.screen)
-    .toBe("Log");
+  // ✎ lives only in the workout.
+  await expect(page.getByRole("button", { name: "Note about the app" })).toHaveCount(0);
 });

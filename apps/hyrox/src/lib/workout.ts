@@ -10,6 +10,12 @@ const timedOnly = (s: Pick<LogSet, "duration_seconds" | "reps">) => !!s.duration
 
 // ---- lifting: text ----
 
+/** Hevy titles carry the equipment in brackets: "Bulgarian Split Squat (Dumbbell)" → name + "(Dumbbell)". */
+export function splitTitle(title: string): { name: string; equip: string | null } {
+  const m = /^(.*\S)\s*(\([^()]+\))\s*$/.exec(title);
+  return m ? { name: m[1], equip: m[2] } : { name: title, equip: null };
+}
+
 /** "W" for warm-up sets, then 1, 2, … for working sets. */
 export function setLabel(e: LogExercise, si: number): string {
   if (isWarm(e.sets[si])) return "W";

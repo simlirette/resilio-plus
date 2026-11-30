@@ -12,13 +12,13 @@ import {
 import { useTimers } from "../../state/Timers";
 import { Icon } from "../Icon";
 import { NumInput } from "../ui";
-import { AddForm, CoachNote, ConfirmSheet, SectionHead, TimerButton, type TimerState } from "./parts";
+import { AddForm, CoachNote, ConfirmSheet, SectionHead, TimerButton, Title, type TimerState } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const setKey = (id: string, ei: number, si: number) => `s:${id}:${ei}:${si}`;
 
-function ExerciseCard({ log, ei, last, commit, onUndo }: {
-  log: SessionLog; ei: number; last: LastIndex; commit: (l: SessionLog) => void; onUndo: (si: number) => void;
+function ExerciseCard({ log, ei, last, commit, onUndo, onRemove }: {
+  log: SessionLog; ei: number; last: LastIndex; commit: (l: SessionLog) => void; onUndo: (si: number) => void; onRemove: () => void;
 }) {
   const { sw, startSw, stopSw, startRest } = useTimers();
   const e = log.payload.exercises![ei];
@@ -40,7 +40,7 @@ function ExerciseCard({ log, ei, last, commit, onUndo }: {
   return (
     <div className="ex-card">
       <CoachNote note={note}>
-        <h3 className="ex-name">{e.title}</h3>
+        <h3 className="ex-name"><Title title={e.title} /></h3>
         <span className="ex-target">{targetLine(e)}</span>
         {prev && <span className="ex-last">{prev}</span>}
       </CoachNote>
@@ -67,7 +67,7 @@ function ExerciseCard({ log, ei, last, commit, onUndo }: {
         <button className="dashed" style={{ flex: 1 }} onClick={() => commit(addSet(log, ei, nowIso()))}>+ Add set</button>
         <button className="dashed" disabled={!e.sets.length} aria-label={`Remove the last set of ${e.title}`}
           onClick={() => commit(removeSet(log, ei, nowIso()))}>− Set</button>
-        <button className="dashed" aria-label={`Remove ${e.title}`} onClick={() => commit(removeExercise(log, ei, nowIso()))}>✕</button>
+        <button className="dashed" aria-label={`Remove ${e.title}`} onClick={onRemove}>✕</button>
       </div>
     </div>
   );
@@ -79,13 +79,13 @@ function Row({ e, onOpen }: { e: LogExercise; onOpen: () => void }) {
   if (done || started)
     return (
       <button className="wrow done" onClick={onOpen}>
-        <span><span className="nm">{e.title}</span> · {doneSummary(e)}</span>
+        <span><span className="nm"><Title title={e.title} /></span> · {doneSummary(e)}</span>
         {done && <Icon name="check" size={18} color="var(--text-3)" label="Done" />}
       </button>
     );
   return (
     <button className="wrow next" onClick={onOpen}>
-      <span className="nm">{e.title}</span><span className="meta">{plannedMeta(e)}</span>
+      <span className="nm"><Title title={e.title} /></span><span className="meta">{plannedMeta(e)}</span>
     </button>
   );
 }
@@ -98,6 +98,7 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
   useEffect(() => setPicked(null), [cur, count]);
   const open = picked ?? cur;
   const [undo, setUndo] = useState<{ ei: number; si: number } | null>(null);
+  const [remove, setRemove] = useState<number | null>(null);
 
   return (
     <>
@@ -108,7 +109,8 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
           <section className="sec" key={b.section} aria-label={b.label}>
             <SectionHead title={b.label} count={st.total ? `${st.done} / ${st.total}` : undefined} />
             {b.items.map(({ e, ei }) => ei === open
-              ? <ExerciseCard key={`${ei}-${e.title}`} log={log} ei={ei} last={last} commit={commit} onUndo={(si) => setUndo({ ei, si })} />
+              ? <ExerciseCard key={`${ei}-${e.title}`} log={log} ei={ei} last={last} commit={commit} onUndo={(si) => setUndo({ ei, si })}
+                onRemove={() => setRemove(ei)} />
               : <Row key={`${ei}-${e.title}`} e={e} onOpen={() => setPicked(ei)} />)}
             <AddForm text="+ Add exercise" label={`Exercise name (${b.section})`} list="exlist"
               onAdd={(t) => commit(addExercise(log, t, last, nowIso(), b.section))} />
@@ -118,6 +120,10 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
       <ConfirmSheet open={!!undo} title="Undo this set?" sub="It goes back to ▶ and its time is cleared. What you typed stays."
         no="KEEP" yes="UNDO SET" onNo={() => setUndo(null)}
         onYes={() => { if (undo) commit(undoSet(log, undo.ei, undo.si, nowIso())); setUndo(null); }} />
+      <ConfirmSheet open={remove != null} title="Remove this exercise?"
+        sub={`${remove != null ? log.payload.exercises?.[remove]?.title ?? "It" : "It"} and its sets are taken out of this session.`}
+        no="KEEP" yes="REMOVE" onNo={() => setRemove(null)}
+        onYes={() => { if (remove != null) commit(removeExercise(log, remove, nowIso())); setRemove(null); }} />
     </>
   );
 }

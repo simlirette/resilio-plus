@@ -84,7 +84,7 @@ function Shell() {
   const leave = () => { if (sw) stopSw(); setOpen(null); window.scrollTo(0, 0); };
   /** Down chevron: back to the tabs; the session keeps running (clock, set timer, rest) and the live bar shows it. */
   const minimise = () => { setOpen(null); window.scrollTo(0, 0); };
-  const noteOn = workout ? `Workout · ${workout.title}` : openLog ? `Log · ${openLog.title}` : TABS.find((t) => t.v === view)!.label;
+  const noteOn = workout ? `Workout · ${workout.title}` : "";
   /** Start: the log is created now and the workout clock runs from this tap. Opening from the plan
    *  or the Tomorrow list only previews it; the clock then starts at the first action. */
   const openRef = (s: SessionRef, start = false) => {
@@ -139,7 +139,6 @@ function Shell() {
       </main>
 
       {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}
-      <button className={`fab ${live ? "up" : ""}`} aria-label="Note about the app" onClick={() => setFbOpen(true)}>✎</button>
       <nav className="tabs2">
         {TABS.map((t) => (
           <button key={t.v} aria-current={!openLog && view === t.v ? "page" : undefined} onClick={() => go(t.v)}>
@@ -171,7 +170,6 @@ function Shell() {
         <div className="row"><button onClick={() => setExtraOpen(false)}>Cancel</button></div>
       </Sheet>
 
-      <AppNoteSheet open={fbOpen} on={noteOn} onClose={() => setFbOpen(false)} />
     </>
   );
 }
