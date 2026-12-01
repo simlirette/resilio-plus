@@ -37,6 +37,29 @@ def _load(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+APP_ID_PREFIXES = ("log_", "x_")
+
+
+def is_app_workout_id(workout_id: str) -> bool:
+    """HYROX app log ids (``log_<planned id>`` / ``x_<uuid>``); Hevy ids are bare UUIDs."""
+    return workout_id.startswith(APP_ID_PREFIXES)
+
+
+_APP_WORKOUT_FIELDS = ("source", "planned_session_id", "duration_seconds", "rpe", "flag_for_coach")
+
+
+def _workout_doc(workout: HevyWorkout) -> dict:
+    """Workout as stored: app-only fields are written only when set, so Hevy files keep their shape."""
+    doc = workout.model_dump(mode="json")
+    for key in _APP_WORKOUT_FIELDS:
+        if doc.get(key) is None:
+            doc.pop(key, None)
+    for ex in doc.get("exercises", []):
+        if ex.get("section") is None:
+            ex.pop("section", None)
+    return doc
+
+
 class LiftingStore:
     def __init__(self, base_dir: Optional[Path] = None) -> None:
         self.base = Path(base_dir) if base_dir is not None else default_lifting_dir()
@@ -60,8 +83,12 @@ class LiftingStore:
         for old in self._find(workout.id):
             if old != target:
                 old.unlink()
-        _dump(target, workout.model_dump(mode="json"))
+        _dump(target, _workout_doc(workout))
         return target
+
+    def load_workout(self, workout_id: str) -> Optional[HevyWorkout]:
+        found = self._find(workout_id)
+        return HevyWorkout.model_validate(_load(found[0])) if found else None
 
     def delete_workout(self, workout_id: str) -> bool:
         found = self._find(workout_id)

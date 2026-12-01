@@ -48,6 +48,8 @@ class HevyExercise(BaseModel):
     exercise_template_id: str
     notes: Optional[str] = None
     superset_id: Optional[int] = None
+    # HYROX app logs only: warmup | main | cooldown (Hevy files leave it out)
+    section: Optional[str] = None
     sets: list[HevySet] = Field(default_factory=list)
 
 
@@ -61,6 +63,12 @@ class HevyWorkout(BaseModel):
     updated_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
     exercises: list[HevyExercise] = Field(default_factory=list)
+    # HYROX app logs only (``resilio lift sync`` from the app); Hevy files leave them out.
+    source: Optional[str] = None  # "app"
+    planned_session_id: Optional[str] = None
+    duration_seconds: Optional[int] = None  # whole workout, Start -> Finish
+    rpe: Optional[float] = None
+    flag_for_coach: Optional[bool] = None
 
     @property
     def local_date(self) -> date:
