@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#FF6B1A}a:hover{color:#FF8A47}
+</style>
+</helmet>
+<div style="width: 390px; height: 1000px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden">
+  <div style="padding: 20px 18px 100px; display: flex; flex-direction: column; gap: 16px">
+
+    <!-- Header + view switch -->
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.08em; line-height: 1.1">PLAN</span>
+        <span style="font-size: 13px; color: #8D8D93">Base · week 1 of 20</span>
+      </div>
+      <div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 12px; background: #151517; border: 1px solid #2A2A2E">
+        <button onClick="{{ toWeek }}" aria-pressed="{{ isWeek }}" style="height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: {{ weekBg }}; color: {{ weekColor }}; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.1em">WEEK</button>
+        <button onClick="{{ toMonth }}" aria-pressed="{{ isMonth }}" style="height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: {{ monthBg }}; color: {{ monthColor }}; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.1em">MONTH</button>
+      </div>
+    </div>
+
+    <!-- WEEK VIEW -->
+    <sc-if value="{{ isWeek }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; gap: 3px; height: 28px; align-items: flex-end">
+            <sc-for list="{{ weeks }}" as="w" hint-placeholder-count="20">
+              <div aria-hidden="true" style="flex: 1; height: {{ w.h }}; border-radius: 3px; background: {{ w.bg }}"></div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 3px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.12em; color: #8D8D93">
+            <span style="flex: 5; color: #F5F5F2">BASE</span><span style="flex: 8">BUILD</span><span style="flex: 5">PEAK</span><span style="flex: 2">TAPER</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid #2A2A2E; padding-top: 12px">
+          <button aria-label="Previous week" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #6E6E74; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div style="display: flex; flex-direction: column; align-items: center">
+            <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.1em">WEEK 1 · BASE</span>
+            <span style="font-size: 13px; color: #8D8D93">30 Nov – 6 Dec · 1 / 9 done · 0 / 14 km</span>
+          </div>
+          <button aria-label="Next week" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{ weekDays }}" as="d" hint-placeholder-count="7">
+            <div style="display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid #1E1E21">
+              <div style="display: flex; flex-direction: column; align-items: center; padding-top: 6px">
+                <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.12em; color: {{ d.dayColor }}">{{ d.day }}</span>
+                <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; line-height: 1; color: {{ d.numColor }}">{{ d.num }}</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{ d.sessions }}" as="s" hint-placeholder-count="1">
+                  <button onClick="{{ s.open }}" style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 12px; border-radius: 12px; border: 1px solid {{ s.border }}; background: {{ s.bg }}; color: #F5F5F2; text-align: left">
+                    <sc-if value="{{ s.isRun }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ s.iconColor }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg></sc-if><sc-if value="{{ s.isGym }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ s.iconColor }}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></sc-if><sc-if value="{{ s.isHyrox }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 18px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 19px; line-height: 1; color: {{ s.iconColor }}">H</span></sc-if>
+                    <div style="flex: 1; display: flex; flex-direction: column; min-width: 0">
+                      <span style="font-size: 15px; font-weight: 500; color: {{ s.titleColor }}">{{ s.title }}</span>
+                      <span style="font-size: 13px; color: #8D8D93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ s.meta }}</span>
+                    </div>
+                    <sc-if value="{{ s.key }}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 12px; letter-spacing: 0.12em; color: #FF6B1A; border: 1px solid #FF6B1A; border-radius: 6px; padding: 2px 6px">KEY</span></sc-if>
+                    <sc-if value="{{ s.done }}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 16px; color: #8D8D93">{{ s.result }}</span></sc-if>
+                  </button>
+                </sc-for>
+                <sc-if value="{{ d.rest }}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #6E6E74; padding: 14px 0">Rest</span></sc-if>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- MONTH VIEW -->
+    <sc-if value="{{ isMonth }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <button aria-label="Previous month" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.1em">DECEMBER 2026</span>
+          <button aria-label="Next month" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+          <sc-for list="{{ dow }}" as="h" hint-placeholder-count="7"><span style="text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.12em; color: #8D8D93; padding-bottom: 2px">{{ h }}</span></sc-for>
+          <sc-for list="{{ cells }}" as="c" hint-placeholder-count="35">
+            <button onClick="{{ c.pick }}" aria-label="{{ c.label }}" style="height: 58px; padding: 6px 0 0; border-radius: 10px; border: {{ c.border }}; background: {{ c.bg }}; color: {{ c.color }}; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px">
+              <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums">{{ c.num }}</span>
+              <div aria-hidden="true" style="display: flex; gap: 3px; align-items: center; height: 13px"><sc-for list="{{ c.kinds }}" as="k" hint-placeholder-count="1"><sc-if value="{{ k.isRun }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{ c.markColor }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg></sc-if><sc-if value="{{ k.isGym }}" hint-placeholder-val="{{ true }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{ c.markColor }}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></sc-if><sc-if value="{{ k.isHyrox }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 13px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; line-height: 1; color: {{ c.markColor }}">H</span></sc-if></sc-for></div>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center; font-size: 12px; color: #8D8D93"><span style="display: flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg>Run</span><span style="display: flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Lifting</span><span style="display: flex; align-items: center; gap: 5px"><span aria-hidden="true" style="width: 14px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; line-height: 1; color: #8D8D93">H</span>HYROX</span><span style="margin-left: auto">Weeks 2+ arrive each Sunday</span></div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2A2A2E; padding-top: 12px">
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">{{ dayTitle }}</span>
+          <sc-for list="{{ daySessions }}" as="s" hint-placeholder-count="2">
+            <button onClick="{{ s.open }}" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px; border-radius: 12px; border: 1px solid {{ s.border }}; background: {{ s.bg }}; color: #F5F5F2; text-align: left">
+              <sc-if value="{{ s.isRun }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ s.iconColor }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg></sc-if><sc-if value="{{ s.isGym }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{ s.iconColor }}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></sc-if><sc-if value="{{ s.isHyrox }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 18px; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 19px; line-height: 1; color: {{ s.iconColor }}">H</span></sc-if>
+              <div style="flex: 1; display: flex; flex-direction: column; min-width: 0">
+                <span style="font-size: 15px; font-weight: 500; color: {{ s.titleColor }}">{{ s.title }}</span>
+                <span style="font-size: 13px; color: #8D8D93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ s.meta }}</span>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6E6E74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+          </sc-for>
+          <sc-if value="{{ dayEmpty }}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #6E6E74">{{ dayEmptyText }}</span></sc-if>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- SESSION DETAIL -->
+  <sc-if value="{{ hasDetail }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Session details" style="position: absolute; inset: 0; background: #0A0A0B; z-index: 5; display: flex; flex-direction: column">
+      <div style="padding: 14px 16px 12px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2A2A2E">
+        <button onClick="{{ closeDetail }}" aria-label="Back to plan" style="height: 44px; padding: 0 12px 0 6px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; display: flex; align-items: center; gap: 4px; font-size: 15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Plan</button>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0.12em; color: #8D8D93">{{ det.kindLabel }}</span>
+      </div>
+      <div style="flex: 1; overflow: auto; padding: 16px 18px 120px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 14px; color: #8D8D93">{{ det.when }}</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; letter-spacing: 0.04em; line-height: 1.05">{{ det.titleCaps }}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: #151517; border: 1px solid #2A2A2E; padding: 10px 0">
+          <sc-for list="{{ det.stats }}" as="t" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 1px">
+              <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums">{{ t.v }}</span>
+              <span style="font-size: 12px; color: #8D8D93">{{ t.k }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding: 12px 14px; border-radius: 12px; background: #151517; font-size: 14px; line-height: 1.5; color: #C9C9CD">{{ det.notes }}</div>
+
+        <div style="display: flex; align-items: center; gap: 10px; padding-top: 4px">
+          <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">{{ det.listTitle }}</span>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{ det.items }}" as="i" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid #1E1E21">
+              <div style="display: flex; justify-content: space-between; gap: 10px; align-items: baseline">
+                <span style="font-size: 15px; font-weight: 500">{{ i.name }}</span>
+                <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 17px; color: #F5F5F2; white-space: nowrap; font-variant-numeric: tabular-nums">{{ i.target }}</span>
+              </div>
+              <span style="font-size: 13px; color: #8D8D93">{{ i.sub }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 18px 28px; background: #0A0A0B; border-top: 1px solid #2A2A2E">
+        <sc-if value="{{ det.canStart }}" hint-placeholder-val="{{ true }}">
+          <button style="width: 100%; height: 58px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; display: flex; align-items: center; justify-content: center; gap: 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: 0.08em"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z" fill="#0A0A0B"/></svg>START SESSION</button>
+        </sc-if>
+        <sc-if value="{{ det.isRun }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 10px; min-height: 52px; font-size: 14px; color: #C9C9CD">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 3h6"/></svg>
+            <span style="flex: 1">Record it on your Forerunner. It turns done here when the run reaches Strava.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{ det.isDone }}" hint-placeholder-val="{{ false }}">
+          <button style="width: 100%; height: 58px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 0.08em">VIEW YOUR LOG · 82 MIN · RPE 7</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 80px; box-sizing: border-box; padding: 8px 8px 22px; background: #0A0A0B; border-top: 1px solid #2A2A2E; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Today.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="Plan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #FF6B1A; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</a>
+    <a href="Log.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Log</a>
+    <a href="Progress.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/></svg>Progress</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["week","month","session details"],"default":"week"},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const DATA = [{"id":"w_04679336","date":"2026-12-01","kind":"run","title":"Easy run · 3.5 km","time":null,"dur":23,"km":3.5,"pace":"6:50–7:20","hr":"123–142","rpe":3,"key":false,"notes":"First run back in 5 days. Treadmill at 1% or a flat loop (ice risk, sub-zero all week). Conversational the whole way.","warm":0.0,"cool":0.0,"iv":[]},{"id":"w_ff2cb33e","date":"2026-12-03","kind":"run","title":"Easy run · 3.5 km","time":null,"dur":23,"km":3.5,"pace":"6:50–7:20","hr":"123–142","rpe":3,"key":false,"notes":"Easy, then 4 x 20 s relaxed strides with full walk-back recovery in the last km. Rehearses turnover for Saturday.","warm":0.0,"cool":0.0,"iv":[]},{"id":"w_eef2745d","date":"2026-12-05","kind":"run","title":"5 km test · 7 km","time":null,"dur":35,"km":7.0,"pace":"5:05–5:25","hr":"161–171","rpe":9,"key":true,"notes":"5 km TEST on the treadmill at 1% (foggy and below zero outside, and flat protects the knee). Warm-up 10-12 min easy + 3 strides (mandatory for the knee). Start the first km at 5:20, hold through 3 km, then speed up if you can. Log the exact time: it resets all your paces.","warm":1.5,"cool":0.5,"iv":[[5.0,"5:05–5:25"]]},{"id":"s_5c200b3f","date":"2026-11-30","kind":"gym","title":"Legs + abs","time":"17:00","dur":60,"notes":"Prague Legs + abs with the proposed change: Romanian Deadlift replaces Glute Bridge, Nordics added at the end (hamstring cramp history, sled pull and carries). 2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Air Bike",1,0,null,240,null,120,"Warm-up, easy"],["Goblet Squat",2,1,[6,8],null,25.0,120,null],["Bulgarian Split Squat (Dumbbell)",2,1,[8,10],null,23.0,120,"Knee: stop if pain >3/10 (tightness is fine)"],["Romanian Deadlift (Dumbbell)",2,1,[8,10],null,50.0,150,"NEW (replaces Glute Bridge). 50 kg = your last RDL (Nov 3), 4 weeks off the lift"],["Kettlebell Swing",2,0,[12,16],null,null,120,"Crisp hips, never to failure"],["Single Leg Standing Calf Raise (Dumbbell)",2,0,[8,12],null,14.0,120,null],["Nordic Hamstrings Curls",2,0,[5,6],null,null,120,"NEW. Slow lowering, push back up with hands"],["Hanging Leg Raise",2,0,[10,12],null,null,120,null],["Cable Crunch",2,0,[10,15],null,null,120,null]]},{"id":"s_b65253c9","date":"2026-12-01","kind":"gym","title":"Push","time":"18:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted). Run first, gym after.","ex":[["Chest Dip",2,0,[10,15],null,null,120,null],["Incline Bench Press (Dumbbell)",2,1,[6,10],null,32.5,120,null],["Low Cable Fly Crossovers",2,0,[10,12],null,41.0,120,null],["Rear Delt Reverse Fly (Cable)",2,0,[10,12],null,31.5,120,null],["Seated Lateral Raise (Dumbbell)",2,0,[10,12],null,9.0,120,null],["Triceps Pushdown",2,0,[8,12],null,59.0,120,null],["Overhead Triceps Extension (Cable)",2,0,[8,10],null,45.5,120,null]]},{"id":"s_1d62584a","date":"2026-12-03","kind":"gym","title":"Pull","time":"18:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted). Run first, gym after.","ex":[["Pull Up",2,0,[10,14],null,null,120,null],["Bent Over Row (Smith Machine)",2,0,[6,8],null,60.0,120,null],["Lat Pulldown (Cable)",2,0,[6,8],null,82.5,120,null],["Back Extension (Weighted Hyperextension)",2,0,[6,8],null,42.5,120,null],["Seated Incline Curl (Dumbbell)",2,0,[6,8],null,17.5,120,null],["Hammer Curl (Cable)",2,0,[6,8],null,52.5,120,null],["Sulek's Curls (Cable)",2,0,[10,12],null,75.0,120,null]]},{"id":"s_3f801bd3","date":"2026-12-04","kind":"gym","title":"Arms","time":"17:00","dur":55,"notes":"Optional. Skip it if your legs feel heavy before Saturday's 5K test. 2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Pull Up",2,0,[8,10],null,null,120,null],["Triceps Dip",2,0,[8,10],null,null,120,null],["Shoulder Press (Dumbbell)",2,1,[8,12],null,22.5,120,null],["Overhead Triceps Extension (Cable)",2,0,[8,10],null,45.5,120,null],["Seated Incline Curl (Dumbbell)",2,0,[8,10],null,17.5,120,null],["Triceps Pushdown",2,0,[8,10],null,59.0,120,null],["Hammer Curl (Cable)",2,0,[8,10],null,50.0,120,null],["Seated Lateral Raise (Dumbbell)",2,0,[10,12],null,9.0,120,null],["Sulek's Curls (Cable)",2,0,[10,12],null,75.0,120,null]]},{"id":"s_bb400bba","date":"2026-12-06","kind":"gym","title":"Chest + back","time":"15:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Pull Up",2,0,[10,14],null,null,120,null],["Chest Dip",2,0,[10,14],null,null,120,null],["Bent Over Row (Barbell)",2,1,[8,10],null,50.0,120,null],["Incline Bench Press (Dumbbell)",2,1,[8,12],null,32.5,120,null],["Lat Pulldown (Cable)",2,0,[8,10],null,80.0,120,null],["Low Cable Fly Crossovers",2,0,[10,12],null,41.0,120,null],["Rear Delt Reverse Fly (Cable)",2,0,[10,12],null,31.5,120,null]]},{"id":"h_c1798125","date":"2026-12-02","kind":"hyrox","title":"HYROX technique #1","time":"17:00","dur":45,"notes":"Technique only, RPE 5: nothing should feel like racing. Start with 10 min easy air bike + mobility. Finish with 12 min air bike at easy, nose-breathing effort (Z2). No legs before Saturday after this.","rounds":2,"rbr":120,"rpe":5,"seg":[["farmers_carry",50,null,24.0,60,"2 x 24 kg DB/KB. Tall, short quick steps, no set-down"],["sandbag_lunges",20,null,15.0,90,"Weight bag ~15 kg on the shoulders. Back knee kisses the floor, upright torso"],["burpee_broad_jump",null,5,null,90,"Step-back burpee, two-foot jump, land soft. Rhythm, not speed"],["wall_balls",null,10,6.0,90,"6 kg ball (or DB thruster if no ball): full squat, throw to a mark ~3 m high. Practise breathing, no failure"]]}];
+    const TODAY = '2026-11-30', DONE = { s_5c200b3f: '82 min' };
+    const st = this.state || {};
+    const show = this.props.show ?? 'week';
+    const view = st.view || (show === 'month' ? 'month' : 'week');
+    const openId = st.openId !== undefined ? st.openId : (show === 'session details' ? 's_5c200b3f' : '');
+    const selDay = st.selDay || TODAY;
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const DOWN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const fmtS = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const glyph = { run: '●', gym: '■', hyrox: '▲' };
+    const exCount = (x) => x.kind === 'gym' ? x.ex.length + ' exercises' : x.kind === 'hyrox' ? x.rounds + ' rounds · ' + x.seg.length + ' stations' : x.pace + ' /km · RPE ' + x.rpe;
+    const card = (x) => {
+      const done = !!DONE[x.id];
+      return { isRun: x.kind === 'run', isGym: x.kind === 'gym', isHyrox: x.kind === 'hyrox', title: x.title, meta: (x.time ? x.time + ' · ' : '') + exCount(x), glyph: glyph[x.kind], key: !!x.key, done, result: DONE[x.id] || '',
+        border: x.key ? '#3A3A3F' : '#2A2A2E', bg: done ? '#151517' : 'transparent', iconColor: done ? '#6E6E74' : '#C9C9CD', titleColor: done ? '#8D8D93' : '#F5F5F2',
+        open: () => this.setState({ openId: x.id }) };
+    };
+    const on = (date) => DATA.filter((x) => x.date === date).sort((a, b) => (a.kind === 'run' ? '0' : (a.time || '9')).localeCompare(b.kind === 'run' ? '0' : (b.time || '9')));
+
+    const weeks = Array.from({ length: 20 }, (_, i) => ({ h: i === 0 ? '28px' : (i < 5 ? '14px' : i < 13 ? '18px' : i < 18 ? '22px' : '12px'), bg: i === 0 ? '#FF6B1A' : (i < 5 ? '#3A3A3F' : '#2A2A2E') }));
+    const weekDays = Array.from({ length: 7 }, (_, i) => {
+      const dt = pd('2026-11-30'); dt.setDate(dt.getDate() + i); const ds = iso(dt), today = ds === TODAY;
+      const sessions = on(ds).map(card);
+      return { day: DOWN[dt.getDay()], num: String(dt.getDate()), sessions, rest: !sessions.length, dayColor: today ? '#FF6B1A' : '#8D8D93', numColor: today ? '#FF6B1A' : '#F5F5F2' };
+    });
+
+    const start = pd('2026-11-30');
+    const cells = Array.from({ length: 35 }, (_, i) => {
+      const dt = new Date(start); dt.setDate(start.getDate() + i); const ds = iso(dt);
+      const inMonth = dt.getMonth() === 11, today = ds === TODAY, sel = ds === selDay;
+      const list = on(ds), allDone = list.length && list.every((x) => DONE[x.id]);
+      return { num: String(dt.getDate()), label: dt.getDate() + ' ' + MON[dt.getMonth()] + ', ' + list.length + ' sessions',
+        kinds: list.map((x) => ({ isRun: x.kind === 'run', isGym: x.kind === 'gym', isHyrox: x.kind === 'hyrox' })), markColor: allDone ? '#6E6E74' : '#C9C9CD',
+        color: inMonth || today ? '#F5F5F2' : '#5A5A60', bg: sel ? '#1E1E21' : 'transparent',
+        border: today ? '1.5px solid #FF6B1A' : (sel ? '1px solid #3A3A3F' : '1px solid transparent'),
+        pick: () => this.setState({ selDay: ds }) };
+    });
+    const sd = pd(selDay), daySessions = on(selDay).map(card);
+    const inPlan = selDay <= '2026-12-06';
+
+    let d = { kindLabel: '', when: '', titleCaps: '', stats: [], notes: '', listTitle: '', items: [], canStart: false, isRun: false, isDone: false };
+    const x = DATA.find((s) => s.id === openId);
+    if (x) {
+      const dt = pd(x.date), when = DOWN[dt.getDay()].charAt(0) + DOWN[dt.getDay()].slice(1).toLowerCase() + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()] + (x.time ? ' · ' + x.time : '');
+      d = { kindLabel: x.kind === 'gym' ? 'LIFTING' : x.kind === 'run' ? 'RUN' : 'HYROX', when, titleCaps: x.title.toUpperCase(), notes: x.notes,
+        isRun: x.kind === 'run', isDone: !!DONE[x.id], canStart: x.kind !== 'run' && !DONE[x.id], stats: [], items: [], listTitle: '' };
+      if (x.kind === 'gym') {
+        const sets = x.ex.reduce((a, e) => a + e[1], 0);
+        d.stats = [{ v: '~' + x.dur + ' min', k: 'Duration' }, { v: String(x.ex.length), k: 'Exercises' }, { v: String(sets), k: 'Working sets' }];
+        d.listTitle = 'EXERCISES';
+        d.items = x.ex.map((e) => {
+          const reps = e[4] ? fmtS(e[4]) : (e[3] ? e[3][0] + '–' + e[3][1] : '');
+          return { name: e[0], target: e[1] + ' × ' + reps + (e[5] ? ' @ ' + e[5] + ' kg' : (e[4] ? '' : ' · BW')),
+            sub: (e[2] ? '+' + e[2] + ' warm-up · ' : '') + 'rest ' + fmtS(e[6]) + (e[7] ? ' · ' + e[7] : '') };
+        });
+      } else if (x.kind === 'run') {
+        d.stats = [{ v: x.km + ' km', k: 'Distance' }, { v: x.pace, k: 'Pace /km' }, { v: x.hr, k: 'Heart rate' }];
+        d.listTitle = 'STRUCTURE';
+        d.items = x.iv.length
+          ? [{ name: 'Warm-up', target: x.warm + ' km', sub: 'Easy, 10–12 min + 3 strides' }].concat(x.iv.map((v) => ({ name: v[0] + ' km test', target: v[1] + ' /km', sub: 'Start at 5:20, hold to 3 km, then speed up if you can' })), [{ name: 'Cool-down', target: x.cool + ' km', sub: 'Easy' }])
+          : [{ name: 'Easy run', target: x.km + ' km', sub: '~' + x.dur + ' min · RPE ' + x.rpe + ' · conversational' }];
+      } else {
+        d.stats = [{ v: '~' + x.dur + ' min', k: 'Duration' }, { v: String(x.rounds), k: 'Rounds' }, { v: 'RPE ' + x.rpe, k: 'Effort' }];
+        d.listTitle = x.rounds + ' ROUNDS · ' + fmtS(x.rbr) + ' BETWEEN';
+        d.items = x.seg.map((g) => ({ name: (g[0] || 'run').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+          target: [g[1] ? g[1] + ' m' : '', g[2] ? g[2] + ' reps' : '', g[3] ? '@ ' + g[3] + ' kg' : ''].filter(Boolean).join(' '),
+          sub: 'rest ' + fmtS(g[4]) + (g[5] ? ' · ' + g[5] : '') }));
+      }
+    }
+
+    const isWeek = view === 'week';
+    return {
+      isWeek, isMonth: !isWeek,
+      toWeek: () => this.setState({ view: 'week' }), toMonth: () => this.setState({ view: 'month' }),
+      weekBg: isWeek ? '#F5F5F2' : 'transparent', weekColor: isWeek ? '#0A0A0B' : '#C9C9CD',
+      monthBg: isWeek ? 'transparent' : '#F5F5F2', monthColor: isWeek ? '#C9C9CD' : '#0A0A0B',
+      weeks, weekDays, dow: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], cells,
+      dayTitle: DOWN[sd.getDay()] + ' ' + sd.getDate() + ' ' + MON[sd.getMonth()].toUpperCase(),
+      daySessions, dayEmpty: !daySessions.length, dayEmptyText: inPlan ? 'Rest day' : 'Not planned yet. The coach adds this week on the Sunday before.',
+      hasDetail: !!x, det: d, closeDetail: () => this.setState({ openId: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

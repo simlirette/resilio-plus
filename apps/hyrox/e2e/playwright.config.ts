@@ -6,6 +6,7 @@ export default defineConfig({
   testDir: ".",
   timeout: 90_000,
   retries: 0,
+  workers: 1, // the specs share one local database
   use: {
     baseURL: "http://127.0.0.1:5191",
     viewport: { width: 390, height: 844 },

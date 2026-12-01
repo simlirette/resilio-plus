@@ -163,10 +163,18 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
   both ways. **weekly-plan-generate emits `section: warmup|main|cooldown` on every exercise and
   plans a cool-down** in each strength session (the app's inference then becomes the fallback).
   `lift sync` keeps `section` and `payload.duration_seconds` when writing workouts.
+  **Warm-up and cool-down as structured items (decided 2026-11-30, UI review):** the coach writes
+  them as items, not inside the session note, for lifting (exercises with `section`) and HYROX
+  (`warmup` / `cooldown` segment lists next to the rounds), so the app shows the WARM-UP and
+  COOL-DOWN sections of design 07. Until then the app shows rounds only and never invents them.
 - **V3 Strava + flags**: Edge Function `strava-sync` (refresh token as a Supabase secret) called
   on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
   log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the
   coach prompt.
+  **App wording until then (decided 2026-12-01, UI review):** runs say "Record it on your Forerunner." with
+  a LOG RUN button (manual log, V1), and the extra-session sheet says extra runs are recorded on the watch.
+  When Strava sync ships: add "It turns done here when the run reaches Strava.", drop LOG RUN, and use the
+  design's sheet line "Extra runs need nothing here: they arrive from Strava on their own."
 - **V4 progress**: Progress tab + whole-block calendar.
 - **V5 Doubles**: blocked on athlete answers (event/date, division, who logs).
 

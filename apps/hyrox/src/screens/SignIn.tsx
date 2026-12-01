@@ -1,6 +1,5 @@
-// Email + password. The password is set once on the coach's PC (`pnpm --filter @resilio/hyrox set-password`),
-// so sign-in needs no email: Supabase only allows editing the email template with a custom mail server,
-// and a link in Mail would log in Safari, not the installed app.
+// 10 Sign in: email + password. The password is set once on the coach's PC
+// (`pnpm --filter @resilio/hyrox set-password`); sign-ups are off in Supabase.
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -26,22 +25,22 @@ export default function SignIn() {
   }
 
   return (
-    <main>
-      <div className="mute">HYROX Training</div>
-      <h1>Sign in</h1>
-      <div className="card">
-        <form onSubmit={(ev) => { ev.preventDefault(); void signIn(); }}>
-          <label className="mute" htmlFor="email">Email</label>
-          <input id="email" type="email" inputMode="email" autoComplete="username" value={email}
-            onChange={(ev) => setEmail(ev.target.value)} style={{ textAlign: "left", marginTop: 6 }} />
-          <label className="mute" htmlFor="password" style={{ display: "block", marginTop: 12 }}>Password</label>
-          <input id="password" type="password" autoComplete="current-password" value={password}
-            onChange={(ev) => setPassword(ev.target.value)} style={{ textAlign: "left", marginTop: 6 }} />
-          <div className="row"><button className="btn" type="submit" disabled={busy || !email.trim() || !password}>{busy ? "Signing in…" : "Sign in"}</button></div>
-        </form>
-        {msg && <p className="mute" role="status">{msg}</p>}
+    <main className="signin">
+      <div className="si-top">
+        <div className="brand"><h1>HYROX<br />TRAINING</h1></div>
+        <span className="lead">Your plan, your logs, one place. Sign in once on this phone.</span>
       </div>
-      <p className="mute">You stay signed in on this phone. Sign-in needs a connection once; after that the app works offline.</p>
+      <form onSubmit={(ev) => { ev.preventDefault(); void signIn(); }}>
+        <label><span>EMAIL</span>
+          <input type="email" inputMode="email" autoComplete="username" aria-label="Email" value={email} onChange={(ev) => setEmail(ev.target.value)} />
+        </label>
+        <label><span>PASSWORD</span>
+          <input type="password" autoComplete="current-password" aria-label="Password" placeholder="Your password" value={password}
+            onChange={(ev) => setPassword(ev.target.value)} />
+        </label>
+        <button className="go" type="submit" disabled={busy || !email.trim() || !password}>{busy ? "SIGNING IN…" : "SIGN IN"}</button>
+        {msg && <p className="msg" role="status">{msg}</p>}
+      </form>
     </main>
   );
 }
