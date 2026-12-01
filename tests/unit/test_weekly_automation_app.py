@@ -65,7 +65,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "APPROVALS_PATH", approvals)
     monkeypatch.setattr(gate, "AUTO_RUNS", tmp_path / "auto_runs")
     monkeypatch.setattr(gate, "google_auth_check", lambda: {"ok": True, "message": "Google Calendar authorized"})
-    state = {"signals": _signals(), "calls": []}
+    state = {"signals": _signals(), "calls": [], "memories": [], "activities": []}
 
     def fake_cli(args, timeout=900, env=None):
         state["calls"].append((list(args), env))
@@ -85,9 +85,9 @@ def env(tmp_path, monkeypatch):
         if args[0] == "status":
             return ok({"acwr": {"value": 1.1}, "date": "2026-12-05"})
         if key == ("memory", "list"):
-            return ok({"memories": []})
+            return ok({"memories": state["memories"]})
         if key == ("activity", "list"):
-            return ok({"activities": []})
+            return ok({"activities": state["activities"]})
         return ok({})
 
     monkeypatch.setattr(gate, "run_cli", fake_cli)
@@ -112,7 +112,7 @@ def test_precheck_puts_app_signals_in_context_and_window(env):
     calls = [a for a, _ in env["calls"] if a[:2] == ["app", "signals"]]
     assert calls == [["app", "signals", "--start", "2026-11-30", "--end", "2026-12-05"]]
     assert ctx["app"]["ok"] and ctx["app"]["missed"][0]["notes"] == "Gym closed"
-    assert ctx["app"]["notes"][0]["health_words"] == ["pain"]
+    assert ctx["app"]["notes"][0]["health_words"] == []  # "No pain" is a negation
 
 
 def test_unflagged_no_pain_note_does_not_block(env):
@@ -203,5 +203,65 @@ def test_report_lines_list_missed_flagged_and_notes():
     assert "1 missed, 1 flagged, 3 with notes" in text
     assert "missed 2026-12-02 HYROX technique: Gym closed" in text
     assert "flagged 2026-12-01 Easy run: Calf pain" in text
-    assert "note 2026-11-30 Legs + abs [health words: pain]: Right knee OK. No pain." in text
+    assert "note 2026-11-30 Legs + abs: Right knee OK. No pain." in text
     assert gate.app_report_lines({"ok": False, "message": "down"}) == ["- HYROX app logs: FAILED - down"]
+
+
+# --- health gate: only a reported pain blocks; negations and injury history do not ------------
+
+
+@pytest.mark.parametrize("text", [
+    "Right knee feeling OK. No pain.",
+    "Could go heavier as long as i feel no pain",
+    "Ran without pain today",
+    "Pain-free all week",
+    "pain free after the warm-up",
+    "No real pain, just tired",
+    "Aucune douleur",
+])
+def test_negated_pain_is_not_a_health_hit(text):
+    assert gate.health_hits(text) == []
+
+
+@pytest.mark.parametrize("text, word", [
+    ("Knee pain on the stairs", "pain"),
+    ("No pain at rest but sharp pain on the descent", "pain"),
+    ("Pain returned after the long run", "pain"),
+    ("Not great: calf sore", "sore"),
+])
+def test_reported_pain_is_a_health_hit(text, word):
+    assert word in gate.health_hits(text)
+
+
+def _memory(mtype, content, stamp="2026-12-01"):
+    return {"id": "m1", "type": mtype, "content": content, "updated_at": stamp}
+
+
+def test_injury_history_memory_alone_does_not_block(env):
+    env["memories"] = [_memory("INJURY_HISTORY", "Right knee. Pain returned on a hilly post-half run.")]
+    ctx = _precheck(env)
+    assert not any("Health" in b for b in ctx["blockers"])
+    assert ctx["health_flags"] == []
+
+
+def test_recent_memory_note_reporting_pain_blocks(env):
+    env["memories"] = [_memory("injury", "Calf pain since Sunday's long run")]
+    ctx = _precheck(env)
+    assert any("Health note (memory" in b and "pain" in b for b in ctx["blockers"])
+
+
+def test_recent_memory_note_with_negated_pain_does_not_block(env):
+    env["memories"] = [_memory("health", "Knee fine, no pain this week")]
+    assert not any("Health" in b for b in _precheck(env)["blockers"])
+
+
+def test_old_pain_note_does_not_block(env):
+    env["memories"] = [_memory("health", "Calf pain", stamp="2026-11-20")]
+    assert not any("Health" in b for b in _precheck(env)["blockers"])
+
+
+def test_activity_note_reporting_pain_blocks_and_no_pain_does_not(env):
+    env["activities"] = [{"id": "a1", "date": "2026-12-03", "description": "", "private_note": "Sharp knee pain at 5 km"}]
+    assert any("Health note (activity" in b for b in _precheck(env)["blockers"])
+    env["activities"] = [{"id": "a2", "date": "2026-12-03", "description": "", "private_note": "Felt good, no pain"}]
+    assert not any("Health" in b for b in _precheck(env)["blockers"])

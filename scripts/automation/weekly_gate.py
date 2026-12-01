@@ -72,7 +72,8 @@ HEALTH_PATTERN = re.compile(
     r"tendinite|entorse|courbatur\w*)\b",
     re.IGNORECASE,
 )
-INJURY_MEMORY_TYPES = {"injury_history", "injury", "illness", "health"}
+INJURY_MEMORY_TYPES = {"injury", "illness", "health"}
+HISTORY_MEMORY_TYPES = {"injury_history"}
 
 
 # ---------------------------------------------------------------------------
@@ -170,8 +171,22 @@ def target_monday(run_date: date) -> date:
     return run_date + timedelta(days=(7 - run_date.weekday()) % 7)
 
 
+NEGATORS = r"(?:no|not|never|without|zero|none|nothing|aucune?|sans|pas\s+de|n't)"
+_NEGATED_BEFORE = re.compile(NEGATORS + r"(?:\s+(?:any|real|more|much|major|[a-z]+ly))?\s*$", re.IGNORECASE)
+_FREE_AFTER = re.compile(r"[\s-]+(?:free|libre)\b", re.IGNORECASE)
+
+
 def health_hits(text: str) -> list[str]:
-    return sorted({m.group(0).lower() for m in HEALTH_PATTERN.finditer(text or "")})
+    """Health words in a note that are *reported*: "no pain", "without pain", "pain-free" do not count."""
+    text = text or ""
+    hits: set[str] = set()
+    for m in HEALTH_PATTERN.finditer(text):
+        if _NEGATED_BEFORE.search(text[max(0, m.start() - 24):m.start()]):
+            continue
+        if _FREE_AFTER.match(text, m.end()):
+            continue
+        hits.add(m.group(0).lower())
+    return sorted(hits)
 
 
 def strip_hevy_log(description: str) -> str:
@@ -425,7 +440,13 @@ def cmd_precheck(args: argparse.Namespace) -> int:
             if not stamp or stamp < since.isoformat():
                 continue
             hits = health_hits(mem.get("content", ""))
-            if str(mem.get("type", "")).lower() in INJURY_MEMORY_TYPES or hits:
+            mtype = str(mem.get("type", "")).lower()
+            if mtype in HISTORY_MEMORY_TYPES:
+                # Injury history is background, not a report: it never blocks on its own.
+                if hits:
+                    notes.append(f"Injury history in memory {stamp} (not a blocker): {', '.join(hits)}")
+                continue
+            if hits:
                 flags.append({"source": "memory", "id": mem.get("id"), "date": stamp, "hits": hits, "text": mem.get("content", "")[:200]})
     else:
         blockers.append(f"Could not read memories: {memories['message']}")
