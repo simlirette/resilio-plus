@@ -1,6 +1,6 @@
 // What Today (02) and Plan (03) show: race header, block strip, week and month summaries, list rows and
 // the session detail page. Pure; built from the plan and the logs only (missing data → null / "—").
-import { addDays, cap, dayLabel, daysBetween, fmtS, parseIso, shortDate, toIso } from "./dates";
+import { addDays, cap, dayLabel, daysBetween, fmtS, monShort, parseIso, shortDate, toIso } from "./dates";
 import { inferSection } from "./logs";
 import { currentPhase, sessionsOn, weekProgress } from "./plan";
 import type {
@@ -74,7 +74,8 @@ export function raceHeader(plan: Plan, today: string): RaceHeader {
   const g = plan.goal;
   const ph = currentPhase(plan, today);
   const n = blockWeek(plan, today), total = totalWeeks(plan);
-  const date = parseIso(g.target_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase();
+  const td = parseIso(g.target_date);
+  const date = `${td.getDate()} ${monShort(td)} ${td.getFullYear()}`.toUpperCase();
   const pace = typeof g.race_run_pace === "string" && g.race_run_pace ? g.race_run_pace : null;
   return {
     name: (typeof g.name === "string" && g.name ? g.name : "HYROX").toUpperCase(),

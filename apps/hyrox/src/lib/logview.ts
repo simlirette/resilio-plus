@@ -1,6 +1,6 @@
 // What Log (04), a logged session (08), a logged run (12), Progress (05) and one lift's history (11) show.
 // Pure; Hevy imports and app logs are read the same way. Missing data → "—" or null, never a made-up number.
-import { addDays, dayLabel, daysBetween, fmtHMS, fmtS, parseIso, shortDate } from "./dates";
+import { addDays, dayLabel, daysBetween, fmtHMS, fmtS, monShort, parseIso, shortDate } from "./dates";
 import { workoutSeconds } from "./logs";
 import { plannedTarget } from "./planview";
 import type { Kind, LogMap, LogSet, Plan, SessionLog, StrengthSession } from "./types";
@@ -86,7 +86,7 @@ function weekTitle(start: string, today: string): string {
   const end = addDays(start, 6);
   if (start === monday(today)) return "THIS WEEK";
   const a = parseIso(start), b = parseIso(end);
-  const mon = (d: Date) => d.toLocaleDateString("en-GB", { month: "short" }).toUpperCase();
+  const mon = (d: Date) => monShort(d).toUpperCase();
   const range = a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${mon(b)}` : `${a.getDate()} ${mon(a)}–${b.getDate()} ${mon(b)}`;
   return start === addDays(monday(today), -7) ? `LAST WEEK · ${range}` : range;
 }
@@ -166,8 +166,9 @@ export interface Chart { pts: { x: number; y: number; last: boolean }[]; gaps: {
 export function chartModel(h: LiftPoint[]): Chart {
   const X0 = 40, X1 = 342, top = 14, bot = 166;
   const ks = h.map((p) => p.kg);
-  const lo = Math.floor(Math.min(...ks, Infinity) / 10) * 10 || 0;
-  let hi = Math.ceil(Math.max(...ks, -Infinity) / 10) * 10 || 10;
+  // Round 10s with some room, so a flat line never sits on the axis.
+  const lo = h.length ? Math.max(0, Math.floor((Math.min(...ks) - 2.5) / 10) * 10) : 0;
+  let hi = h.length ? Math.ceil((Math.max(...ks) + 2.5) / 10) * 10 : 10;
   if (hi <= lo) hi = lo + 10;
   const Y = (v: number) => Math.round(bot - ((v - lo) / (hi - lo)) * (bot - top));
   const X = (i: number) => (h.length > 1 ? Math.round(X0 + (i * (X1 - X0)) / (h.length - 1)) : (X0 + X1) / 2);
@@ -179,7 +180,7 @@ export function chartModel(h: LiftPoint[]): Chart {
   }
   const grid = [];
   for (let v = lo; v <= hi; v += 10) grid.push({ y: Y(v), v });
-  const mon = (d: string) => parseIso(d).toLocaleDateString("en-GB", { month: "short" });
+  const mon = (d: string) => monShort(parseIso(d));
   return { pts, gaps, lo, hi, grid, first: h.length ? mon(h[0].date) : "", lastLabel: h.length ? mon(h.at(-1)!.date) : "" };
 }
 

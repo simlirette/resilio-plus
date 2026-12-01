@@ -108,7 +108,7 @@ describe("progress", () => {
     expect(c.pts).toHaveLength(3);
     expect(c.pts[2].last).toBe(true);
     expect(c.gaps).toEqual([{ x: (c.pts[0].x + c.pts[1].x) / 2, label: "34 weeks off" }]);
-    expect([c.lo, c.hi]).toEqual([30, 40]);
+    expect([c.lo, c.hi]).toEqual([20, 40]);
   });
 
   it("run km per week: logged runs only, null when nothing was logged", () => {

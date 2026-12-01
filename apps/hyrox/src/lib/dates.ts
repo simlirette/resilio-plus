@@ -21,8 +21,12 @@ export const addDays = (s: string, n: number): string => {
 export const daysBetween = (a: string, b: string): number =>
   Math.round((parseIso(b).getTime() - parseIso(a).getTime()) / 864e5);
 
-export const shortDate = (s: string): string =>
-  parseIso(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Three-letter month, fixed ("Sep", never the browser's "Sept"). */
+export const monShort = (d: Date): string => MON[d.getMonth()];
+
+export const shortDate = (s: string): string => `${parseIso(s).getDate()} ${monShort(parseIso(s))}`;
 
 export const dayLabel = (s: string): string => `${DOW[(parseIso(s).getDay() + 6) % 7]} ${shortDate(s)}`;
 
