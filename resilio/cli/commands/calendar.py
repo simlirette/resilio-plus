@@ -3,6 +3,7 @@ resilio calendar - Google Calendar sync commands.
 
 resilio calendar auth    — one-time browser OAuth flow
 resilio calendar sync    — push plan to "Resilio Training" calendar
+resilio calendar alert   — one-off reminder event (e.g. automation blocked)
 """
 
 from pathlib import Path
@@ -194,6 +195,14 @@ def sync_command(
     force: bool = typer.Option(
         False, "--force", help="Ignore local state cache, re-evaluate all events"
     ),
+    week: Optional[list[int]] = typer.Option(
+        None, "--week", help="Sync only this plan week number (repeatable)"
+    ),
+    no_browser: bool = typer.Option(
+        False,
+        "--no-browser",
+        help="Never open the OAuth browser flow; fail with an auth error instead",
+    ),
 ) -> None:
     """Push training plan (runs + gym) to Google Calendar."""
     cli_ctx = ctx.obj
@@ -201,9 +210,136 @@ def sync_command(
     envelope = sync_current_plan(
         repo_root,
         weeks,
+        week_numbers=week or None,
         dry_run=dry_run,
         force=force,
-        interactive_auth=True,
+        interactive_auth=not no_browser,
+    )
+    output_json(envelope)
+    raise typer.Exit(code=get_exit_code_from_envelope(envelope))
+
+
+ALERT_PROPERTY = "resilio_alert"
+
+
+def create_alert_event(
+    repo_root: Path,
+    *,
+    on_date: str,
+    at_time: str,
+    title: str,
+    description: str,
+    duration_min: int = 30,
+    dry_run: bool = False,
+    interactive_auth: bool = False,
+) -> OutputEnvelope:
+    """Create one reminder event in the Resilio calendar, at most once per date+title.
+
+    Alerts carry ``resilio_alert`` instead of ``resilio_managed``, so a plan sync
+    never patches or deletes them. Re-running with the same date and title
+    returns the existing event instead of creating a duplicate.
+    """
+    import hashlib
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from resilio.core.google_calendar import (
+        GoogleCalendarAuthError,
+        GoogleCalendarClient,
+        GoogleCalendarError,
+    )
+
+    try:
+        day = date.fromisoformat(on_date)
+        hour, minute = (int(part) for part in at_time.split(":"))
+    except ValueError:
+        return create_error_envelope(
+            error_type="invalid_input",
+            message="Use --date YYYY-MM-DD and --time HH:MM",
+        )
+
+    config_result = load_config(repo_root)
+    if isinstance(config_result, ConfigError):
+        return create_error_envelope(
+            error_type="config",
+            message="Failed to load config",
+            data={"next_steps": "Run: resilio init"},
+        )
+    settings = config_result.settings.google_calendar
+    tz = settings.timezone
+    start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo(tz))
+    end = start + timedelta(minutes=duration_min)
+    key = hashlib.sha1(f"{on_date}|{title}".encode("utf-8")).hexdigest()[:16]
+    event = {
+        "summary": title,
+        "description": description,
+        "start": {"dateTime": start.isoformat(), "timeZone": tz},
+        "end": {"dateTime": end.isoformat(), "timeZone": tz},
+        "reminders": {"useDefault": True},
+        "extendedProperties": {"private": {ALERT_PROPERTY: key}},
+    }
+    if dry_run:
+        return create_success_envelope(
+            message="Alert (dry-run): no event created",
+            data={"dry_run": True, "event": event},
+        )
+
+    client = GoogleCalendarClient(
+        repo_root / settings.credentials_path, repo_root / settings.token_path
+    )
+    try:
+        client.authenticate(interactive=interactive_auth)
+        calendar_id = client.ensure_calendar(settings.calendar_name)
+        day_start = datetime(day.year, day.month, day.day, tzinfo=ZoneInfo(tz))
+        existing = client.find_events_by_property(
+            calendar_id,
+            ALERT_PROPERTY,
+            key,
+            day_start.isoformat(),
+            (day_start + timedelta(days=1)).isoformat(),
+        )
+        if existing:
+            return create_success_envelope(
+                message="Alert already exists",
+                data={"dry_run": False, "created": False, "event_id": existing[0].get("id")},
+            )
+        created = client.create_event(calendar_id, event)
+    except GoogleCalendarAuthError as exc:
+        return create_error_envelope(
+            error_type="auth",
+            message=str(exc),
+            data={"next_steps": "Run: resilio calendar auth"},
+        )
+    except GoogleCalendarError as exc:
+        return create_error_envelope(error_type="api", message=str(exc))
+
+    return create_success_envelope(
+        message=f"Alert created: {title}",
+        data={"dry_run": False, "created": True, "event_id": created.get("id")},
+    )
+
+
+@app.command(name="alert")
+def alert_command(
+    ctx: typer.Context,
+    on_date: str = typer.Option(..., "--date", help="Event date (YYYY-MM-DD)"),
+    at_time: str = typer.Option(..., "--time", help="Local start time (HH:MM)"),
+    title: str = typer.Option(..., "--title", help="Event title"),
+    description: str = typer.Option("", "--description", help="Event description"),
+    duration_min: int = typer.Option(30, "--duration-min", help="Duration in minutes"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Build the event, do not create it"),
+) -> None:
+    """Create a one-off reminder in the Resilio calendar (never opens a browser)."""
+    cli_ctx = ctx.obj
+    repo_root = cli_ctx.repo_root or Path.cwd()
+    envelope = create_alert_event(
+        repo_root,
+        on_date=on_date,
+        at_time=at_time,
+        title=title,
+        description=description,
+        duration_min=duration_min,
+        dry_run=dry_run,
     )
     output_json(envelope)
     raise typer.Exit(code=get_exit_code_from_envelope(envelope))
