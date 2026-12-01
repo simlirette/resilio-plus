@@ -1,7 +1,7 @@
 // What the workout screen shows: one-line texts, the current exercise / station, progress, the
 // "next" label of the rest bar and the "where" of the live bar. Pure; reads logs, never edits them.
 import { fmtS, roundKg, shortDate } from "./dates";
-import { exerciseBlocks } from "./logs";
+import { exerciseBlocks, isBand } from "./logs";
 import type { HyroxItem, LastEntry, LogExercise, LogSet, SessionLog } from "./types";
 
 const kg = (v: number | null | undefined) => String(roundKg(v));
@@ -22,7 +22,7 @@ export function setLabel(e: LogExercise, si: number): string {
   return String(e.sets.slice(0, si + 1).filter((s) => !isWarm(s)).length);
 }
 
-/** Planned work, one line: "2 × 8–10 @ 23 kg", "2 × 5–6 · BW", "4:00". */
+/** Planned work, one line: "2 × 8–10 @ 23 kg", "2 × 5–6 · BW", "4:00", "1 × 15" (band). */
 export function plannedMeta(e: LogExercise): string {
   const work = e.sets.filter((s) => !isWarm(s));
   const first = work[0] ?? e.sets[0];
@@ -32,6 +32,7 @@ export function plannedMeta(e: LogExercise): string {
   const rr = e.target?.rep_range;
   const reps = rr ? (rr[0] === rr[1] ? `${rr[0]}` : `${rr[0]}–${rr[1]}`) : first?.ph?.reps != null ? `${first.ph.reps}` : null;
   const head = reps ? `${n} × ${reps}` : `${n} set${n === 1 ? "" : "s"}`;
+  if (isBand(e)) return head;
   const w = first?.ph?.weight_kg;
   return w != null ? `${head} @ ${kg(w)} kg` : `${head} · BW`;
 }
@@ -44,15 +45,18 @@ export function targetLine(e: LogExercise): string {
   return p.join(" · ");
 }
 
-/** "Last 24 Nov: 18 × 10, 18 × 10". Null when the exercise has no history. */
-export function lastLine(last: LastEntry | undefined): string | null {
+/** "Last 24 Nov: 18 × 10, 18 × 10"; band work: reps only, "Last 4 Nov: 15". Null without history. */
+export function lastLine(last: LastEntry | undefined, band = false): string | null {
   if (!last) return null;
   const one = (s: LogSet) =>
-    timedOnly(s) ? fmtS(s.duration_seconds) : `${s.weight_kg != null ? kg(s.weight_kg) : "BW"} × ${s.reps ?? "—"}`;
+    timedOnly(s) ? fmtS(s.duration_seconds)
+      : band ? `${s.reps ?? "—"}`
+      : `${s.weight_kg != null ? kg(s.weight_kg) : "BW"} × ${s.reps ?? "—"}`;
   return `Last ${shortDate(last.date)}: ${last.sets.map(one).join(", ")}`;
 }
 
-/** Folded exercise: what was done. "25 kg × 8, 8", "4:00", "BW × 12, 12", "20 kg × 8, 22.5 kg × 6". */
+/** Folded exercise: what was done. "25 kg × 8, 8", "4:00", "BW × 12, 12", "20 kg × 8, 22.5 kg × 6",
+ *  band work "15 reps". */
 export function doneSummary(e: LogExercise): string {
   const done = e.sets.filter((s) => s.done);
   const work = done.some((s) => !isWarm(s)) ? done.filter((s) => !isWarm(s)) : done;
@@ -60,6 +64,7 @@ export function doneSummary(e: LogExercise): string {
   if (work.every(timedOnly)) return work.map((s) => fmtS(s.duration_seconds)).join(", ");
   const ws = new Set(work.map((s) => roundKg(s.weight_kg)));
   const reps = work.map((s) => s.reps ?? "—").join(", ");
+  if (isBand(e)) return `${reps} reps`;
   const w = (v: number | null) => (v != null ? `${kg(v)} kg` : "BW");
   if (ws.size === 1) return `${w(work[0].weight_kg)} × ${reps}`;
   return work.map((s) => `${w(s.weight_kg)} × ${s.reps ?? "—"}`).join(", ");

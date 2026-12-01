@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { PLAN, log } from "./fixtures";
 import { sessionsOn } from "./plan";
 import {
-  addExercise, addItem, addSet, discardLog, exerciseBlocks, finishLog, inferSection, kgPlaceholder, markMissed,
-  newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer, stopSetTimer, toggleItem, undoSet,
-  updateItem, updateSet,
+  addExercise, addItem, addSet, completeSet, discardLog, dropSetDurations, exerciseBlocks, finishLog, inferSection, isBand,
+  isTimed, kgPlaceholder, markMissed, newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer,
+  toggleItem, undoSet, updateItem, updateSet,
 } from "./logs";
-import type { LastIndex } from "./types";
+import type { LastIndex, SessionLog } from "./types";
 
 const T0 = "2026-11-30T17:00:00.000Z";
 const T1 = "2026-11-30T17:05:00.000Z";
@@ -80,28 +80,41 @@ describe("sections", () => {
 });
 
 describe("one control per set", () => {
-  it("stopping the set timer saves the time, marks it done, fills empty kg and reps with the plan", () => {
-    const { log: l, rest } = stopSetTimer(newPlannedLog(strengthRef(), LAST, T0), 1, 1, 58, T1);
-    expect(l.payload.exercises![1].sets[1]).toMatchObject({ duration_seconds: 58, done: true, weight_kg: 25, reps: 8 });
+  it("✓ marks a lifting set done, fills empty kg and reps with the plan, saves no time", () => {
+    const { log: l, rest } = completeSet(newPlannedLog(strengthRef(), LAST, T0), 1, 1, T1);
+    expect(l.payload.exercises![1].sets[1]).toMatchObject({ duration_seconds: null, done: true, weight_kg: 25, reps: 8 });
     expect(rest).toBe(120);
     expect(l.updated_at).toBe(T1);
   });
 
+  it("a lifting set never saves a time, even when one is passed", () => {
+    const { log: l } = completeSet(newPlannedLog(strengthRef(), LAST, T0), 1, 1, T1, 58);
+    expect(l.payload.exercises![1].sets[1].duration_seconds).toBeNull();
+  });
+
   it("typed values win over the plan", () => {
     let l = updateSet(newPlannedLog(strengthRef(), LAST, T0), 1, 1, { weight_kg: 27.5 }, T1);
-    l = stopSetTimer(l, 1, 1, 40, T1).log;
+    l = completeSet(l, 1, 1, T1).log;
     expect(l.payload.exercises![1].sets[1]).toMatchObject({ weight_kg: 27.5, reps: 8 });
   });
 
-  it("a timed exercise keeps reps empty", () => {
-    const { log: l } = stopSetTimer(newPlannedLog(strengthRef(), LAST, T0), 0, 0, 236, T1);
+  it("an exercise planned by duration saves the set time and keeps reps empty", () => {
+    const { log: l } = completeSet(newPlannedLog(strengthRef(), LAST, T0), 0, 0, T1, 236);
     expect(l.payload.exercises![0].sets[0]).toMatchObject({ duration_seconds: 236, done: true, reps: null, weight_kg: null });
   });
 
-  it("undo resets the set to not started and keeps what was typed", () => {
-    const done = stopSetTimer(updateSet(newPlannedLog(strengthRef(), LAST, T0), 1, 1, { reps: 7 }, T1), 1, 1, 1, T1).log;
+  it("undo resets the set to not done and keeps what was typed", () => {
+    const done = completeSet(updateSet(newPlannedLog(strengthRef(), LAST, T0), 1, 1, { reps: 7 }, T1), 1, 1, T1).log;
     const l = undoSet(done, 1, 1, T1);
     expect(l.payload.exercises![1].sets[1]).toMatchObject({ done: false, duration_seconds: null, reps: 7 });
+  });
+
+  it("a band set is done without a weight", () => {
+    const l0 = addExercise(newPlannedLog(strengthRef(), LAST, T0), "Overhead Band", BAND_LAST, T1, "warmup");
+    const ei = l0.payload.exercises!.length - 1;
+    expect(l0.payload.exercises![ei].sets[0].ph).toMatchObject({ weight_kg: 0, reps: 15 });
+    const x = completeSet(l0, ei, 0, T1).log.payload.exercises![ei].sets[0];
+    expect(x).toMatchObject({ done: true, weight_kg: null, reps: 15, duration_seconds: null });
   });
 
   it("shows BW for bodyweight work, a dash for timed work", () => {
@@ -175,5 +188,69 @@ describe("whole log", () => {
     expect(finishLog({ ...f, ended_at: T0 }, T1).ended_at).toBe(T0); // "Save changes" keeps the end time
     expect(finishLog(newPlannedLog(runRef(), {}, T0), T1).payload.duration_seconds).toBeNull(); // run time is typed, not timed
     expect(discardLog(f, T1)).toMatchObject({ deleted: true, updated_at: T1 });
+  });
+});
+
+const BAND_LAST: LastIndex = {
+  OHB: { date: "2026-11-04", title: "Overhead Band", sets: [
+    { type: "normal", weight_kg: 0, reps: 15, duration_seconds: null, distance_meters: null, done: true }] },
+};
+
+describe("timed and band exercises", () => {
+  const ex = (over: object) => ({ template_id: null, title: "X", target: null, sets: [], ...over });
+  const set = (ph: object) => ({ type: "normal", weight_kg: null, reps: null, duration_seconds: null, distance_meters: null, done: false, ph: { weight_kg: null, reps: null, duration_seconds: null, ...ph } });
+
+  it("timed = planned by duration (plan or set placeholder)", () => {
+    const l = newPlannedLog(strengthRef(), LAST, T0);
+    expect(isTimed(l.payload.exercises![0])).toBe(true); // air bike 4:00
+    expect(isTimed(l.payload.exercises![1])).toBe(false);
+    expect(isTimed(ex({ sets: [set({ duration_seconds: 60 })] }))).toBe(true);
+    expect(isTimed(ex({ sets: [set({ weight_kg: 20 })] }))).toBe(false);
+  });
+
+  it("band = 'band' in the name or a planned load of 0; bodyweight lifts are not band work", () => {
+    for (const t of ["Overhead Band", "Band pull aparts", "Band rotator cuff", "Banded Rotator Cuff", "Band Pullaparts"])
+      expect(isBand(ex({ title: t }))).toBe(true);
+    expect(isBand(ex({ title: "Face pull", target: { title: "Face pull", load_kg: 0 } }))).toBe(true);
+    for (const t of ["Chest Dip", "Pull Up", "Nordic Hamstrings Curls", "Bent Over Row (Barbell)", "Hanging Leg Raise"])
+      expect(isBand(ex({ title: t, target: { title: t, load_kg: null } }))).toBe(false);
+  });
+});
+
+describe("save rule: no per-set time on lifting sets", () => {
+  /** A log saved by the old set timer: every done set has a time. */
+  const oldLog = (): SessionLog => {
+    let l = newPlannedLog(strengthRef(), LAST, T0);
+    l.payload.exercises!.forEach((e, ei) => e.sets.forEach((_, si) => { l = completeSet(l, ei, si, T1, 50).log; }));
+    l.payload.exercises!.forEach((e) => e.sets.forEach((x) => { x.duration_seconds = 42; }));
+    return { ...l, status: "done", ended_at: T1, payload: { ...l.payload, duration_seconds: 2782 } };
+  };
+
+  it("drops set times on exercises not planned by duration, keeps timed ones and the session duration", () => {
+    const { log: l, dropped } = dropSetDurations(oldLog());
+    const [bike, goblet, swing] = l.payload.exercises!;
+    expect(bike.sets.map((x) => x.duration_seconds)).toEqual([42]);
+    expect([...goblet.sets, ...swing.sets].every((x) => x.duration_seconds === null)).toBe(true);
+    expect(l.payload.duration_seconds).toBe(2782);
+    expect(dropped).toEqual([
+      { exercise: "Goblet Squat", set: 1, seconds: 42 }, { exercise: "Goblet Squat", set: 2, seconds: 42 },
+      { exercise: "Goblet Squat", set: 3, seconds: 42 }, { exercise: "Kettlebell Swing", set: 1, seconds: 42 },
+      { exercise: "Kettlebell Swing", set: 2, seconds: 42 },
+    ]);
+  });
+
+  it("leaves a clean log, a HYROX log and a run log untouched", () => {
+    const clean = dropSetDurations(oldLog()).log;
+    expect(dropSetDurations(clean)).toEqual({ log: clean, dropped: [] });
+    const h = stopItemTimer(newPlannedLog(hyroxRef(), {}, T0), 0, 75, T1).log;
+    expect(dropSetDurations(h)).toEqual({ log: h, dropped: [] });
+    const r = newPlannedLog(runRef(), {}, T0);
+    expect(dropSetDurations(r).dropped).toEqual([]);
+  });
+
+  it("finishing a strength log saves no set time on lifting sets", () => {
+    const l = finishLog({ ...oldLog(), status: "in_progress", ended_at: null }, T1);
+    expect(l.payload.exercises![1].sets.every((x) => x.duration_seconds === null)).toBe(true);
+    expect(l.payload.exercises![0].sets[0].duration_seconds).toBe(42);
   });
 });
