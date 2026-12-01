@@ -161,3 +161,17 @@ test("HYROX: rounds fold into a strip, station timer + undo, rest names the next
   await expect(page.getByRole("button", { name: "Start Farmers carry" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Round 1, done in/ })).toHaveCount(0);
 });
+
+test("a session without a planned warm-up still shows WARM-UP, empty, to log one", async ({ page }) => {
+  await page.clock.setSystemTime(new Date("2026-12-01T17:00:00"));
+  await signIn(page);
+  await page.locator(".card", { hasText: "Push" }).getByRole("button", { name: "Start" }).click();
+  const warm = page.getByRole("region", { name: "Warm-up" });
+  await expect(warm.getByRole("heading", { name: "WARM-UP", exact: true })).toBeVisible();
+  await expect(warm.getByRole("button")).toHaveCount(1);
+  await warm.getByRole("button", { name: "+ Add exercise" }).click();
+  await page.getByLabel("Exercise name (warmup)").fill("Rower");
+  await page.getByRole("button", { name: "ADD", exact: true }).click();
+  await expect(warm.getByRole("heading", { name: "Rower" })).toBeVisible();
+  await shot(page, "01-workout-lifting-push-warmup");
+});
