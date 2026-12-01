@@ -9,24 +9,29 @@ import type { LogMap, SessionLog, SessionRef } from "./lib/types";
 import AppNoteSheet from "./components/AppNoteSheet";
 import { Icon, type IconName } from "./components/Icon";
 import LiveBar from "./components/LiveBar";
-import { Sheet } from "./components/ui";
+import ExtraSheet from "./components/ExtraSheet";
+import { Sheet2 } from "./components/workout/parts";
 import WorkoutScreen from "./components/workout/WorkoutScreen";
-import History from "./screens/History";
+import ExerciseHistory from "./screens/ExerciseHistory";
+import { LoggedRun, LoggedSession } from "./screens/LoggedSession";
+import LogList from "./screens/LogList";
 import LogScreen from "./screens/LogScreen";
 import Plan, { type PlanUi } from "./screens/Plan";
+import Progress from "./screens/Progress";
 import SessionDetail from "./screens/SessionDetail";
 import SignIn from "./screens/SignIn";
 import Today from "./screens/Today";
 import { AppProvider, useApp } from "./state/AppState";
 import { TimersProvider, useTimers } from "./state/Timers";
 
-type View = "today" | "plan" | "history";
+type View = "today" | "plan" | "history" | "progress";
 type Open = { id: string; draft: SessionLog | null } | null;
 
 const TABS: { v: View; label: string; icon: IconName }[] = [
   { v: "today", label: "Today", icon: "house" },
   { v: "plan", label: "Plan", icon: "calendar" },
   { v: "history", label: "Log", icon: "lines" },
+  { v: "progress", label: "Progress", icon: "bars" },
 ];
 
 /** Lifting and HYROX sessions open in the full-screen workout (01, 07); runs and missed ones don't. */
@@ -76,6 +81,9 @@ function Shell() {
   const setPlanUi = (p: Partial<PlanUi>) => setPlanUiState((u) => ({ ...u, ...p }));
   /** Session details page (03), opened from Plan or from Today's Tomorrow row. */
   const [detail, setDetail] = useState<{ s: SessionRef; from: string } | null>(null);
+  /** A logged session (08) or run (12), and one lift's history (11): full pages over the tabs. */
+  const [logPage, setLogPage] = useState<{ id: string; from: string } | null>(null);
+  const [liftPage, setLiftPage] = useState<string | null>(null);
   const [missRef, setMissRef] = useState<SessionRef | null>(null);
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
@@ -114,17 +122,32 @@ function Shell() {
     window.scrollTo(0, 0);
   };
 
+  /** Done → its log page (08 / 12); missed or still running → the log itself. */
+  const viewLog = (id: string, from: string) => {
+    const l = existing(id);
+    if (l?.status === "done") setLogPage({ id, from });
+    else { setOpen({ id, draft: null }); window.scrollTo(0, 0); }
+  };
   const go = (v: View) => {
     leave();
     setDetail(null);
+    setLogPage(null);
+    setLiftPage(null);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     setView(v);
   };
   const act = {
     onStart: (s: SessionRef) => { setDetail(null); openRef(s, true); },
-    onOpen: (s: SessionRef) => { setDetail(null); openRef(s); },
+    onOpen: (s: SessionRef) => {
+      setDetail(null);
+      if (existing(s.logId)?.status === "done") setLogPage({ id: s.logId, from: view === "plan" ? "Plan" : "Today" });
+      else openRef(s);
+    },
   };
   const onMissed = (s: SessionRef) => { setMissRef(s); setMissText(""); };
+
+  const logPageLog = logPage ? existing(logPage.id) : null;
+  const editLogPage = () => { if (logPage) { setOpen({ id: logPage.id, draft: null }); setLogPage(null); window.scrollTo(0, 0); } };
 
   if (workout)
     return (
@@ -144,12 +167,18 @@ function Shell() {
           onDetail={(s) => setDetail({ s, from: "Today" })} />
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
+      ) : view === "progress" ? (
+        <Progress today={today} onLift={setLiftPage} />
       ) : (
-        <main><History onOpenLog={(id) => { setOpen({ id, draft: null }); window.scrollTo(0, 0); }} /></main>
+        <LogList today={today} onOpen={(id) => viewLog(id, "Log")} />
       )}
       {detail && !openLog && (
         <SessionDetail s={detail.s} from={detail.from} today={today} {...act} onBack={() => setDetail(null)} />
       )}
+      {logPageLog && !openLog && (logPageLog.kind === "run"
+        ? <LoggedRun l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />
+        : <LoggedSession l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />)}
+      {liftPage && !openLog && <ExerciseHistory templateId={liftPage} today={today} onBack={() => setLiftPage(null)} />}
 
       {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}
       <nav className="tabs2">
@@ -160,28 +189,19 @@ function Shell() {
         ))}
       </nav>
 
-      <Sheet open={!!missRef} onClose={() => setMissRef(null)}>
-        <b>Mark as missed</b>
-        <p className="mute">The coach sees it on Sunday. Why? (optional)</p>
-        <textarea aria-label="Reason" value={missText} onChange={(e) => setMissText(e.target.value)} />
-        <div className="row">
-          <button onClick={() => setMissRef(null)}>Cancel</button>
-          <button className="btn" onClick={() => {
+      <Sheet2 open={!!missRef} onClose={() => setMissRef(null)} label="Mark as missed">
+        <div className="sh-head"><h2 className="sh-title">Mark as missed</h2><span className="sh-sub">The coach sees it on Sunday. Why? (optional)</span></div>
+        <textarea className="ta" aria-label="Reason" value={missText} onChange={(e) => setMissText(e.target.value)} />
+        <div className="sh-btns">
+          <button className="btn-2" onClick={() => setMissRef(null)}>CANCEL</button>
+          <button className="btn-1" onClick={() => {
             if (missRef) save(markMissed(missRef, existing(missRef.logId), missText.trim(), nowIso()));
             setMissRef(null);
-          }}>Mark missed</button>
+          }}>MARK MISSED</button>
         </div>
-      </Sheet>
+      </Sheet2>
 
-      <Sheet open={extraOpen} onClose={() => setExtraOpen(false)}>
-        <b>Log an extra session</b>
-        <p className="mute">Not in the plan. What kind?</p>
-        <div className="row">
-          <button className="btn" onClick={() => startExtra("strength")}>Lifting</button>
-          <button className="btn" onClick={() => startExtra("hyrox")}>HYROX</button>
-        </div>
-        <div className="row"><button onClick={() => setExtraOpen(false)}>Cancel</button></div>
-      </Sheet>
+      <ExtraSheet open={extraOpen} onClose={() => setExtraOpen(false)} onStart={startExtra} />
 
     </>
   );

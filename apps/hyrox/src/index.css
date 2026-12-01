@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./styles/workout.css";
 @import "./styles/screens.css";
+@import "./styles/history.css";
 @import "@fontsource/inter/latin-400.css";
 @import "@fontsource/inter/latin-500.css";
 @import "@fontsource/inter/latin-600.css";
