@@ -58,9 +58,17 @@ export const isKey = (s: SessionRef): boolean => !!(s.planned?.key_session || s.
 
 // ---- Today ----
 
-export interface RaceHeader { name: string; date: string; days: number; block: string; until: string; pct: number; racePace: string | null }
+export interface RaceHeader {
+  name: string; date: string; days: number | null; block: string; until: string; pct: number; racePace: string | null;
+  /** False when the plan has no race goal: no countdown, no race run pace. */
+  hasRace: boolean;
+}
 
-const totalWeeks = (plan: Plan) => plan.phases.reduce((a, p) => a + (p.weeks || 0), 0) || plan.weeks.length;
+/** Weeks that exist in the plan (rows the coach pushed); the phase totals only when there are no rows. */
+const totalWeeks = (plan: Plan) => plan.weeks.length || plan.phases.reduce((a, p) => a + (p.weeks || 0), 0);
+
+/** A race goal has a date and is not general fitness. */
+export const hasRaceGoal = (plan: Plan): boolean => !!plan.goal?.target_date && plan.goal.type !== "general_fitness";
 const planStart = (plan: Plan) => plan.phases[0]?.start_date ?? plan.weeks[0]?.start_date;
 
 /** Week number of a date in the whole block (1-based, clamped). */
@@ -74,6 +82,13 @@ export function raceHeader(plan: Plan, today: string): RaceHeader {
   const g = plan.goal;
   const ph = currentPhase(plan, today);
   const n = blockWeek(plan, today), total = totalWeeks(plan);
+  if (!hasRaceGoal(plan)) {
+    return {
+      name: `${ph.phase.toUpperCase()} BLOCK`, date: `ENDS ${shortDate(ph.end_date).toUpperCase()}`, days: null,
+      block: `WEEK ${n} OF ${total}`, until: `${Math.max(0, total - n)} week${total - n === 1 ? "" : "s"} left`, pct: Math.round((n / total) * 100),
+      racePace: null, hasRace: false,
+    };
+  }
   const td = parseIso(g.target_date);
   const date = `${td.getDate()} ${monShort(td)} ${td.getFullYear()}`.toUpperCase();
   const pace = typeof g.race_run_pace === "string" && g.race_run_pace ? g.race_run_pace : null;
@@ -85,6 +100,7 @@ export function raceHeader(plan: Plan, today: string): RaceHeader {
     until: `until ${shortDate(ph.end_date)}`,
     pct: Math.round((n / total) * 100),
     racePace: pace,
+    hasRace: true,
   };
 }
 
@@ -159,12 +175,15 @@ export function blockStrip(plan: Plan, date: string) {
   const curPhase = currentPhase(plan, date);
   const bars: { h: number; state: "current" | "phase" | "other" }[] = [];
   let n = 0;
-  for (const p of plan.phases)
-    for (let i = 0; i < p.weeks; i++) {
+  const phases = plan.phases
+    .map((p) => ({ p, weeks: Math.min(p.weeks, plan.weeks.filter((w) => w.phase === p.phase).length) }))
+    .filter((x) => x.weeks > 0);
+  for (const { p, weeks } of phases)
+    for (let i = 0; i < weeks; i++) {
       n++;
       bars.push({ h: n === cur ? 28 : PHASE_H[p.phase] ?? 16, state: n === cur ? "current" : p === curPhase ? "phase" : "other" });
     }
-  return { bars, labels: plan.phases.map((p) => ({ label: p.phase.toUpperCase(), weeks: p.weeks, current: p === curPhase })) };
+  return { bars, labels: phases.map(({ p, weeks }) => ({ label: p.phase.toUpperCase(), weeks, current: p === curPhase })) };
 }
 
 // ---- month ----
