@@ -14,7 +14,19 @@ export interface RunWorkout {
   hr_range_high?: number | null;
   duration_minutes?: number | null;
   notes?: string | null;
+  warmup_km?: number | null;
+  cooldown_km?: number | null;
+  intervals?: RunInterval[] | null;
+  key_workout?: boolean | null;
   [k: string]: unknown;
+}
+
+export interface RunInterval {
+  distance_km?: number | null;
+  duration_minutes?: number | null;
+  pace?: string | null;
+  type?: string | null;
+  recovery?: string | null;
 }
 
 /** Block of a strength session. The coach will emit it in V2; until then it is inferred. */
@@ -43,6 +55,7 @@ export interface StrengthSession {
   time_of_day?: string | null;
   duration_minutes?: number | null;
   notes?: string | null;
+  key_session?: boolean | null;
   exercises: PlannedExercise[];
   [k: string]: unknown;
 }
@@ -69,6 +82,9 @@ export interface HyroxSession {
   time_of_day?: string | null;
   duration_minutes?: number | null;
   rounds?: number | null;
+  rest_between_rounds_seconds?: number | null;
+  target_rpe?: number | null;
+  key_session?: boolean | null;
   segments: HyroxSegment[];
   notes?: string | null;
   [k: string]: unknown;
@@ -98,7 +114,8 @@ export interface PlanWeek {
 
 export interface Plan {
   plan_id: string;
-  goal: { type: string; target_date: string; target_time?: string | null };
+  /** `name` and `race_run_pace` come from the coach later (V2); until then the app shows "HYROX" and "—". */
+  goal: { type: string; target_date: string; target_time?: string | null; name?: string | null; race_run_pace?: string | null };
   phases: Phase[];
   weeks: PlanWeek[];
 }
