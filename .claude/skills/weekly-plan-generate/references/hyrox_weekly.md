@@ -11,13 +11,27 @@ not count in `target_volume_km`. Methodology: `docs/coaching/hyrox_methodology.m
   "date": "2030-01-08", "day_of_week": 1, "kind": "brick", "title": "Sled brick",
   "time_of_day": "07:00", "duration_minutes": 50, "target_rpe": 6,
   "rounds": 3, "rest_between_rounds_seconds": 120,
+  "warmup": [
+    {"title": "Air bike + mobility", "duration_seconds": 600, "intensity": "easy",
+     "notes": "Hips, ankles, thoracic; 2 x 10 m sled at 50 % to finish"}
+  ],
   "segments": [
     {"segment_type": "run", "distance_m": 1000, "pace_source": "goal_bracket"},
     {"segment_type": "station", "station": "sled_push", "distance_m": 50, "load_pct_of_race": 100}
   ],
+  "cooldown": [
+    {"title": "Air bike, nose breathing", "duration_seconds": 600, "intensity": "Z2"},
+    {"title": "Stretching", "duration_seconds": 300, "notes": "Quads, calves, hip flexors"}
+  ],
   "notes": "Push low, keep moving; settle the first 200 m of each run, then hold pace."
 }
 ```
+
+**Warm-up and cool-down are items, not notes.** Every HYROX session has `warmup` (before the
+rounds) and `cooldown` (after) lists, shown as the WARM-UP and COOL-DOWN sections of the app's
+HYROX workout screen. Item fields: `title` (required), `duration_seconds`, `distance_m`, `reps`,
+`intensity` (short cue: `easy`, `Z2`, `RPE 3`), `notes`. No stations, loads or paces in them;
+they are not counted in station sets or `target_volume_km`.
 
 Kinds: `technique`, `erg_threshold`, `sled_intervals`, `station_capacity`, `brick`, `half_sim`, `full_sim`.
 Stations: `ski_erg`, `sled_push`, `sled_pull`, `burpee_broad_jump`, `row_erg`, `farmers_carry`,

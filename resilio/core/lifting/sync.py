@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from resilio.core.lifting.store import LiftingStore
+from resilio.core.lifting.store import LiftingStore, is_app_workout_id
 from resilio.schemas.lifting import ExerciseTemplate, HevyWorkout, LiftingSyncSummary
 
 # Re-read a little before the last sync so edits made during the previous run are not missed.
@@ -41,7 +41,8 @@ def sync_workouts(
             else:
                 summary.added += 1
             store.save_workout(w)
-        for stale in store.workout_ids() - seen:
+        # Only Hevy files: app workouts (log_… / x_…) come from the HYROX app, not from Hevy.
+        for stale in {i for i in store.workout_ids() if not is_app_workout_id(i)} - seen:
             store.delete_workout(stale)
             summary.deleted += 1
     else:

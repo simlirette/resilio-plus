@@ -75,6 +75,16 @@ export interface HyroxSegment {
   [k: string]: unknown;
 }
 
+/** Warm-up / cool-down item of a HYROX session (coach V2): timed in the app, no station or load. */
+export interface HyroxPrep {
+  title: string;
+  duration_seconds?: number | null;
+  distance_m?: number | null;
+  reps?: number | null;
+  intensity?: string | null;
+  notes?: string | null;
+}
+
 export interface HyroxSession {
   id: string;
   date: string;
@@ -83,6 +93,8 @@ export interface HyroxSession {
   duration_minutes?: number | null;
   rounds?: number | null;
   rest_between_rounds_seconds?: number | null;
+  warmup?: HyroxPrep[] | null;
+  cooldown?: HyroxPrep[] | null;
   target_rpe?: number | null;
   key_session?: boolean | null;
   segments: HyroxSegment[];
@@ -148,9 +160,11 @@ export interface LogExercise {
 }
 
 export interface HyroxItem {
+  /** Warm-up / cool-down item (round 0); absent for a round's run or station. */
+  section?: "warmup" | "cooldown";
   round: number;
   segment_index: number;
-  segment_type: "run" | "station";
+  segment_type: "run" | "station" | "prep";
   station: string | null;
   label: string;
   target_text: string;

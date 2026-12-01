@@ -112,7 +112,7 @@ def test_sync_maps_missing_key_to_config_error(store, monkeypatch):
         raise HevyConfigError("HEVY_API_KEY is not set")
 
     monkeypatch.setattr(api, "_client", boom)
-    err = api.sync_lifting()
+    err = api.sync_hevy()
     assert isinstance(err, api.LiftError) and err.error_type == "config"
 
 
@@ -122,7 +122,7 @@ def test_sync_maps_auth_error(store, monkeypatch):
             raise HevyAuthError("401")
 
     monkeypatch.setattr(api, "_client", lambda: C())
-    err = api.sync_lifting(full=True)
+    err = api.sync_hevy(full=True)
     assert isinstance(err, api.LiftError) and err.error_type == "auth"
 
 

@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Optional, Union
 
+from pydantic import BaseModel
+
 from resilio.core.lifting.analysis import exercise_history, progression, weekly_volume
 from resilio.core.lifting.catalog import build_catalog
 from resilio.core.lifting.hevy_client import (
@@ -57,6 +59,29 @@ def _store() -> LiftingStore:
 
 def _client() -> HevyClient:
     return HevyClient.from_env()
+
+
+HEVY_OFF = LiftError(
+    "config",
+    "Hevy is off: the HYROX app is the lifting logger (settings lifting.hevy_enabled: false).",
+    "Set lifting.hevy_enabled: true in config/settings.yaml (or RESILIO_HEVY_ENABLED=1) to use Hevy again.",
+)
+
+
+def _hevy_enabled() -> bool:
+    """Hevy reads/writes are behind a flag, off by default since the app replaced Hevy."""
+    import os
+
+    env = os.environ.get("RESILIO_HEVY_ENABLED")
+    if env is not None:
+        return env.strip().lower() in ("1", "true", "yes", "on")
+    try:
+        from resilio.core.config import load_config
+
+        cfg = load_config()
+        return bool(getattr(getattr(cfg, "settings", None), "lifting", None) and cfg.settings.lifting.hevy_enabled)
+    except Exception:
+        return False
 
 
 def _lifting_profile() -> LiftingProfile:
@@ -158,7 +183,37 @@ def search_templates(
 # ---------------------------------------------------------------------- sync
 
 
-def sync_lifting(full: bool = False) -> Union[LiftingSyncSummary, LiftError]:
+class LiftSyncReport(BaseModel):
+    """``lift sync``: the HYROX app always; Hevy too when ``lifting.hevy_enabled`` is on."""
+
+    sources: list[str]
+    app: Optional[dict] = None  # AppLogSyncSummary
+    hevy: Optional[LiftingSyncSummary] = None
+
+
+def sync_lifting(full: bool = False) -> Union[LiftSyncReport, LiftError]:
+    """Pull logged lifting into data/lifting/workouts.
+
+    The HYROX app is the logger (spec V2): its done strength logs are written in the Hevy
+    format. Hevy is read only when the flag is on (old history, or switching back).
+    """
+    from resilio.api import app as app_api
+
+    report = LiftSyncReport(sources=["app"])
+    if _hevy_enabled():
+        hevy = sync_hevy(full=full)
+        if isinstance(hevy, LiftError):
+            return hevy
+        report.sources.append("hevy")
+        report.hevy = hevy
+    res = app_api.sync_app_lifting()
+    if app_api.is_app_error(res):
+        return LiftError(res.error_type, f"HYROX app sync failed: {res.message}", res.next_steps)
+    report.app = res.model_dump(mode="json")
+    return report
+
+
+def sync_hevy(full: bool = False) -> Union[LiftingSyncSummary, LiftError]:
     store = _store()
     try:
         client = _client()
@@ -171,6 +226,8 @@ def sync_lifting(full: bool = False) -> Union[LiftingSyncSummary, LiftError]:
 
 
 def sync_exercise_templates() -> Union[dict, LiftError]:
+    if not _hevy_enabled():
+        return HEVY_OFF
     try:
         n = sync_templates(_client(), _store())
         return {"templates": n}
@@ -520,6 +577,8 @@ def push_lifting_week(week_number: int, dry_run: bool = False):
             f"Week {week_number} has no prescribed exercises to push.",
             "Generate the week with exercises (weekly-plan-generate), validate and populate it first.",
         )
+    if not dry_run and not _hevy_enabled():
+        return HEVY_OFF
     try:
         try:
             client = _client()

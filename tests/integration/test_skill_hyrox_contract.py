@@ -34,7 +34,9 @@ def _read(rel: str) -> str:
 @pytest.mark.parametrize("tree", TREES)
 @pytest.mark.parametrize("skill", sorted(SKILL_REFS))
 def test_skill_has_one_conditional_hyrox_line(tree, skill):
-    lines = [ln for ln in _read(f"{tree}/{skill}/SKILL.md").splitlines() if "hyrox" in ln.lower()]
+    # The HYROX app push step (V2, every plan) is not the conditional HYROX-session line.
+    lines = [ln for ln in _read(f"{tree}/{skill}/SKILL.md").splitlines()
+             if "hyrox" in ln.lower() and "hyrox app" not in ln.lower()]
     assert len(lines) == 1, f"{tree}/{skill}/SKILL.md: HYROX must stay in one conditional line, found {lines}"
     assert lines[0].startswith("> If ") and SKILL_REFS[skill] in lines[0]
     assert (ROOT / tree / skill / SKILL_REFS[skill]).exists()
@@ -76,7 +78,8 @@ def test_root_docs_have_hyrox_section(doc):
     text = _read(doc)
     assert "## HYROX (add-on)" in text
     assert "docs/coaching/hyrox_methodology.md" in text
-    assert text.index("## Lifting (Hevy)") < text.index("## HYROX (add-on)")
+    # CLAUDE.md: "## Lifting (HYROX app; Hevy off)" since V2; AGENTS.md keeps "## Lifting (Hevy)".
+    assert text.index("## Lifting (") < text.index("## HYROX (add-on)")
 
 
 def test_weekly_reference_examples_are_valid_sessions():

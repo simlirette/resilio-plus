@@ -20,8 +20,25 @@ describe("text", () => {
   it("race header from the goal: no invented race name or pace", () => {
     expect(raceHeader(PLAN, "2026-11-30")).toEqual({
       name: "HYROX", date: "17 APR 2027 · TARGET 1:00:00", days: 138,
-      block: "BASE · WEEK 1 OF 3", until: "until 13 Dec", pct: 33, racePace: null,
+      block: "BASE · WEEK 1 OF 2", until: "until 13 Dec", pct: 50, racePace: null, hasRace: true,
     });
+  });
+
+  it("no race goal: the block replaces the countdown and the race pace", () => {
+    const noRace = { ...PLAN, goal: { ...PLAN.goal, type: "general_fitness" } };
+    const h = raceHeader(noRace, "2026-12-08");
+    expect(h).toMatchObject({ name: "BASE BLOCK", date: "ENDS 13 DEC", days: null, block: "WEEK 2 OF 2", until: "0 weeks left", racePace: null, hasRace: false });
+    const noDate = { ...PLAN, goal: { ...PLAN.goal, target_date: "" } };
+    expect(raceHeader(noDate, "2026-12-08").hasRace).toBe(false);
+    expect(raceHeader(PLAN, "2026-12-08").hasRace).toBe(true);
+  });
+
+  it("block strip and totals count only the weeks that exist", () => {
+    const short = { ...PLAN, weeks: PLAN.weeks.slice(0, 1) }; // week 2 and the build phase have no rows yet
+    const s = blockStrip(short, "2026-12-08");
+    expect(s.bars).toHaveLength(1);
+    expect(s.labels).toEqual([{ label: "BASE", weeks: 1, current: true }]);
+    expect(raceHeader(short, "2026-12-08").block).toBe("BASE · WEEK 1 OF 1");
   });
 
   it("today preview: first 3 workout exercises, the rest counted, warm-ups named", () => {
@@ -73,8 +90,8 @@ describe("weeks and months", () => {
 
   it("block strip: one bar per week, current week tall and orange, its phase lighter", () => {
     const s = blockStrip(PLAN, "2026-12-08");
-    expect(s.bars.map((b) => b.state)).toEqual(["phase", "current", "other"]);
-    expect(s.labels).toEqual([{ label: "BASE", weeks: 2, current: true }, { label: "BUILD", weeks: 1, current: false }]);
+    expect(s.bars.map((b) => b.state)).toEqual(["phase", "current"]); // the fixture has two week rows
+    expect(s.labels).toEqual([{ label: "BASE", weeks: 2, current: true }]);
     expect(generatedThrough(PLAN)).toBe(1);
   });
 

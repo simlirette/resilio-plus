@@ -129,6 +129,9 @@ const SHORT: Record<string, string> = {
 export const shortStation = (x: HyroxItem): string =>
   x.segment_type === "run" ? "Run" : SHORT[x.station ?? ""] ?? x.label;
 
+/** A round's run or station (not a warm-up / cool-down item). */
+export const inRound = (x: HyroxItem): boolean => !x.section;
+
 /** "50 m @ 24 kg", "10 reps @ 6 kg", "5 reps": typed values, else the plan's. */
 export function itemSummary(x: HyroxItem): string {
   const d = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps, w = x.weight_kg ?? x.ph.weight_kg;
@@ -141,12 +144,13 @@ export const currentItem = (l: SessionLog): number => (l.payload.items ?? []).fi
 /** Same station in the previous round, when it has a time. */
 export function prevRoundTime(items: HyroxItem[], i: number): { round: number; seconds: number } | null {
   const x = items[i];
-  const p = items.find((y) => y.round === x.round - 1 && y.segment_index === x.segment_index);
+  if (!inRound(x)) return null;
+  const p = items.find((y) => inRound(y) && y.round === x.round - 1 && y.segment_index === x.segment_index);
   return p?.done && p.duration_seconds ? { round: p.round, seconds: p.duration_seconds } : null;
 }
 
 export function roundStats(items: HyroxItem[], round: number): Count & { seconds: number } {
-  const r = items.filter((x) => x.round === round);
+  const r = items.filter((x) => inRound(x) && x.round === round);
   return {
     done: r.filter((x) => x.done).length, total: r.length,
     seconds: r.reduce((a, x) => a + (x.duration_seconds ?? 0), 0),
@@ -174,8 +178,10 @@ export function whereText(l: SessionLog): string {
     const items = l.payload.items ?? [];
     const i = currentItem(l);
     if (i < 0) return `${l.title} · ${items.length ? "all done" : "no station yet"}`;
-    const rounds = new Set(items.map((x) => x.round)).size;
-    return `${l.title} · ${rounds > 1 ? `round ${items[i].round}, ` : ""}${items[i].label.toLowerCase()}`;
+    const rounds = new Set(items.filter(inRound).map((x) => x.round)).size;
+    const x = items[i];
+    const where = x.section === "warmup" ? "warm-up, " : x.section === "cooldown" ? "cool-down, " : rounds > 1 ? `round ${x.round}, ` : "";
+    return `${l.title} · ${where}${x.label.toLowerCase()}`;
   }
   const ci = currentExercise(l);
   if (ci < 0) return `${l.title} · ${(l.payload.exercises ?? []).length ? "all done" : "no exercise yet"}`;

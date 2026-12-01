@@ -17,12 +17,15 @@ def test_lift_sync_success_message(monkeypatch):
     monkeypatch.setattr(
         api,
         "sync_lifting",
-        lambda full=False: LiftingSyncSummary(mode="full", added=31, total_stored=31),
+        lambda full=False: api.LiftSyncReport(
+            sources=["app", "hevy"], app={"added": 2, "total_app_workouts": 2},
+            hevy=LiftingSyncSummary(mode="full", added=31, total_stored=31),
+        ),
     )
     res = runner.invoke(app, ["lift", "sync"])
     assert res.exit_code == 0, res.output
     body = json.loads(res.output)
-    assert body["ok"] is True and "+31 new" in body["message"]
+    assert body["ok"] is True and "App sync: +2 new" in body["message"] and "+31 new" in body["message"]
 
 
 def test_lift_sync_missing_key_is_config_exit(monkeypatch):

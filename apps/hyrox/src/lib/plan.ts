@@ -1,7 +1,7 @@
 // Plan → sessions, statuses and target text. Pure; ported from apps/hyrox-v0.
 import { cap, fmtS } from "./dates";
 import type {
-  HyroxSegment, HyroxSession, Kind, LogMap, Phase, Plan, PlannedExercise, PlannedSession, PlanWeek,
+  HyroxPrep, HyroxSegment, HyroxSession, Kind, LogMap, Phase, Plan, PlannedExercise, PlannedSession, PlanWeek,
   RunWorkout, SessionRef, StrengthSession,
 } from "./types";
 
@@ -79,6 +79,12 @@ export function exerciseTarget(t: PlannedExercise | null | undefined): string {
   if (t.target_rir != null) parts.push(`RIR ${t.target_rir}`);
   if (t.rest_seconds) parts.push(`rest ${fmtS(t.rest_seconds)}`);
   return parts.join(" · ");
+}
+
+/** "10:00 · easy", "500 m", "10 reps · RPE 3". */
+export function prepTarget(p: HyroxPrep): string {
+  return [p.distance_m ? `${p.distance_m} m` : "", p.reps ? `${p.reps} reps` : "",
+    p.duration_seconds ? fmtS(p.duration_seconds) : "", p.intensity ?? ""].filter(Boolean).join(" · ");
 }
 
 export function segmentTarget(g: HyroxSegment): string {

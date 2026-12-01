@@ -165,6 +165,19 @@ def validate_lifting_week(
                     res.warnings.append(f"{label}: {name} at RIR {e.target_rir} is closer to failure than the "
                                         f"profile allows ({profile.rir_target[0]}-{profile.rir_target[1]})")
 
+    # HYROX app blocks (spec V2): every exercise in a section, every session with a cool-down.
+    # Silent for plans that do not use sections at all (they behave as "main", as before V2).
+    uses_sections = any(getattr(e, "section", None) is not None for s in sessions for e in s.exercises)
+    for s in sessions:
+        if not uses_sections or not s.exercises:
+            continue
+        label = f"{s.date} {s.title or getattr(s.session_type, 'value', s.session_type)}"
+        unsectioned = [e.title for e in s.exercises if getattr(e, "section", None) is None]
+        if unsectioned:
+            res.warnings.append(f"{label}: no section (warmup | main | cooldown) on {', '.join(unsectioned)}")
+        if not any(getattr(e, "section", None) == "cooldown" for e in s.exercises):
+            res.warnings.append(f"{label}: no cool-down planned (add section: cooldown items, e.g. Stretching 527DA061)")
+
     missing = [p for p in profile.protected_exercises if p.lower() not in seen_titles]
     if sessions and missing:
         res.warnings.append("Protected exercises missing this week: " + ", ".join(missing))

@@ -167,6 +167,25 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
   them as items, not inside the session note, for lifting (exercises with `section`) and HYROX
   (`warmup` / `cooldown` segment lists next to the rounds), so the app shows the WARM-UP and
   COOL-DOWN sections of design 07. Until then the app shows rounds only and never invents them.
+  **Built 2026-12-01 (branch feat/hyrox-app-v2):**
+  - `resilio app push --week N | --all [--from-json F] [--dry-run]` (`resilio/core/applink/`): plan_meta
+    (goal + `race_run_pace` "m:ss", only for a Singles goal: the pace table has no Doubles data),
+    every plan_weeks row, the week's sessions; sessions no longer planned in a pushed week are deleted,
+    rows of an older plan_id too; logs never touched. Called by weekly-plan-apply (step 3.4) and by
+    `weekly_gate.py finalize` next to the calendar sync (also after a roll back).
+  - `resilio lift sync` = app logs (source=app, kind=strength, status=done) → `data/lifting/workouts`
+    as `log_<id>.yaml` / `x_<uuid>.yaml` with `source: app`, `section`, `duration_seconds`; only done
+    sets; a discarded/reopened log removes its file. Hevy behind `lifting.hevy_enabled` (false):
+    `lift push` and `lift templates sync` refuse; a Hevy full sync never deletes app files.
+  - Moved up from V3: `resilio app signals` + the gate. Missed / flagged / noted app sessions of last
+    week go to `context.json` → `app` and the coach prompt; app done/missed marks win in the
+    missed-sessions count. Only a *flagged* session whose note has a health word blocks the run
+    (an unflagged "No pain" note must not stop it; the coach reads every note).
+  - HYROX `warmup` / `cooldown` are lists of items `{title, duration_seconds?, distance_m?, reps?,
+    intensity?, notes?}` (not station segments: design 07 shows "Air bike + mobility · easy · 10:00").
+    The app logs them as items with `section` (round 0), timed, no KG/REPS, no rest bar.
+  - Dry runs push the generated week as a preview, or for real to a staging login when
+    `RESILIO_APP_STAGING_EMAIL` is set.
 - **V3 Strava + flags**: Edge Function `strava-sync` (refresh token as a Supabase secret) called
   on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
   log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the

@@ -210,6 +210,20 @@ class HyroxSegment(BaseModel):
         return self
 
 
+class HyroxPrepItem(BaseModel):
+    """One warm-up or cool-down item of a HYROX session (spec V2, design 07), e.g.
+    "Air bike + mobility", 600 s, "easy". Shown and timed in the app; no station, no load."""
+
+    title: str = Field(..., min_length=1)
+    duration_seconds: Optional[int] = Field(default=None, gt=0)
+    distance_m: Optional[int] = Field(default=None, gt=0)
+    reps: Optional[int] = Field(default=None, gt=0)
+    intensity: Optional[str] = Field(default=None, description='Short cue: "easy", "Z2", "RPE 3"')
+    notes: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class HyroxSession(BaseModel):
     """A planned HYROX session in a week plan, next to ``workouts`` and ``strength_sessions``."""
 
@@ -222,7 +236,9 @@ class HyroxSession(BaseModel):
     duration_minutes: int = Field(..., gt=0)
     target_rpe: int = Field(..., ge=1, le=10, description="Session RPE; drives the load estimate")
     rounds: int = Field(default=1, ge=1)
+    warmup: list[HyroxPrepItem] = Field(default_factory=list, description="Before the rounds (app WARM-UP)")
     segments: list[HyroxSegment] = Field(default_factory=list)
+    cooldown: list[HyroxPrepItem] = Field(default_factory=list, description="After the rounds (app COOL-DOWN)")
     rest_between_rounds_seconds: Optional[int] = Field(default=None, ge=0)
     key_session: bool = False
     notes: Optional[str] = None

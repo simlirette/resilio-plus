@@ -66,9 +66,11 @@ export default function Today({ today, onExtra, onDetail, ...act }: {
         <div className="head-col"><h1 className="race-name">{h.name}</h1><span className="race-date">{h.date}</span></div>
         <SyncMini />
       </div>
-      <div className="countdown">
-        <span className="n">{h.days}</span><div className="div" /><span className="k">DAYS<br />TO RACE</span>
-      </div>
+      {h.hasRace && (
+        <div className="countdown">
+          <span className="n">{h.days}</span><div className="div" /><span className="k">DAYS<br />TO RACE</span>
+        </div>
+      )}
       <div className="blockp">
         <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>
         <div className="bar"><div className="fill" style={{ width: `${h.pct}%` }} /></div>
@@ -90,10 +92,10 @@ export default function Today({ today, onExtra, onDetail, ...act }: {
       <button className="dashed lg" onClick={onExtra}>+ Log an extra session</button>
 
       {week && km && prog && (
-        <div className="stats3">
+        <div className={`stats3${h.hasRace ? "" : " two"}`}>
           <div><span className={`v ${km.actual == null ? "none" : ""}`}>{km.actual ?? "—"}{km.planned != null && <small> / {km.planned} km</small>}</span><span className="k">Run this week</span></div>
           <div><span className="v">{prog.done}<small> / {prog.planned}</small></span><span className="k">Sessions done</span></div>
-          <div><span className={`v ${h.racePace ? "" : "none"}`}>{h.racePace ?? "—"}<small> /km</small></span><span className="k">Race run pace</span></div>
+          {h.hasRace && <div><span className={`v ${h.racePace ? "" : "none"}`}>{h.racePace ?? "—"}<small> /km</small></span><span className="k">Race run pace</span></div>}
         </div>
       )}
     </div>

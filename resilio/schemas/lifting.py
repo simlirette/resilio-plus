@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 # ============================================================
 # HEVY DATA (stored under data/lifting/)
@@ -48,6 +48,8 @@ class HevyExercise(BaseModel):
     exercise_template_id: str
     notes: Optional[str] = None
     superset_id: Optional[int] = None
+    # HYROX app logs only: warmup | main | cooldown (Hevy files leave it out)
+    section: Optional[str] = None
     sets: list[HevySet] = Field(default_factory=list)
 
 
@@ -61,6 +63,12 @@ class HevyWorkout(BaseModel):
     updated_at: Optional[datetime] = None
     created_at: Optional[datetime] = None
     exercises: list[HevyExercise] = Field(default_factory=list)
+    # HYROX app logs only (``resilio lift sync`` from the app); Hevy files leave them out.
+    source: Optional[str] = None  # "app"
+    planned_session_id: Optional[str] = None
+    duration_seconds: Optional[int] = None  # whole workout, Start -> Finish
+    rpe: Optional[float] = None
+    flag_for_coach: Optional[bool] = None
 
     @property
     def local_date(self) -> date:
@@ -263,8 +271,18 @@ class ExercisePrescription(BaseModel):
     rest_seconds: int = Field(default=90, ge=0, le=600)
     superset_group: Optional[int] = None
     notes: Optional[str] = None
+    # Block in the HYROX app (spec V2): warm-up, workout, cool-down. The app infers it when absent.
+    section: Optional[Literal["warmup", "main", "cooldown"]] = None
 
     model_config = ConfigDict(use_enum_values=True)
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_section(self, handler):
+        # Plans that do not use sections serialize exactly as before V2 (no "section": null).
+        data = handler(self)
+        if data.get("section") is None:
+            data.pop("section", None)
+        return data
 
     @model_validator(mode="after")
     def _reps_or_duration(self) -> "ExercisePrescription":

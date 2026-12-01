@@ -59,6 +59,8 @@
 
   .stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); padding-top: 14px; }
   .stats3 > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .stats3.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats3.two > div:nth-child(2) { border-right: 0; }
   .stats3 > div:nth-child(2) { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
   .stats3 .v { font-family: var(--font-display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
   .stats3 .v.none { color: var(--text-3); }

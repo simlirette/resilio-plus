@@ -1,9 +1,9 @@
 // Session log model: create a log from a planned session and apply edits.
 // Every function is pure and returns a new log with `updated_at = now` (last-write-wins key).
 import { cap, roundKg } from "./dates";
-import { segmentTarget } from "./plan";
+import { prepTarget, segmentTarget } from "./plan";
 import type {
-  HyroxItem, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
+  HyroxItem, HyroxPrep, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
 } from "./types";
 
 // ---- sections (Warm-up / Workout / Cool-down) ----
@@ -73,8 +73,18 @@ function strengthExercises(s: StrengthSession, last: LastIndex): LogExercise[] {
   });
 }
 
+function prepItems(list: HyroxPrep[] | null | undefined, section: "warmup" | "cooldown"): HyroxItem[] {
+  return (list ?? []).map((p, j) => ({
+    section, round: 0, segment_index: j, segment_type: "prep", station: null, label: p.title,
+    target_text: prepTarget(p), notes: p.notes ?? "", rest_seconds: 0,
+    ph: { weight_kg: null, reps: p.reps ?? null, distance_meters: p.distance_m ?? null },
+    weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false,
+  }));
+}
+
+/** Warm-up items, the rounds, then cool-down items: one list, so "current" walks them in order. */
 function hyroxItems(h: HyroxSession): HyroxItem[] {
-  const items: HyroxItem[] = [];
+  const items: HyroxItem[] = prepItems(h.warmup, "warmup");
   for (let r = 1; r <= (h.rounds || 1); r++)
     h.segments.forEach((g, j) => items.push({
       round: r, segment_index: j, segment_type: g.segment_type, station: g.station ?? null,
@@ -83,7 +93,7 @@ function hyroxItems(h: HyroxSession): HyroxItem[] {
       ph: { weight_kg: g.load_kg ?? null, reps: g.reps ?? null, distance_meters: g.distance_m ?? null },
       weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false,
     }));
-  return items;
+  return [...items, ...prepItems(h.cooldown, "cooldown")];
 }
 
 export function newPlannedLog(ref: SessionRef, last: LastIndex, now: string): SessionLog {

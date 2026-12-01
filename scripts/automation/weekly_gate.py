@@ -4,16 +4,19 @@ The headless coach (claude -p) designs next week. Everything that decides
 whether a plan may be applied lives here, in code, so a model mistake can
 never widen the standing approval:
 
-    precheck  sync Strava + Hevy, check Google auth, snapshot the plan, and
-              evaluate every stop condition -> <run_dir>/context.json
+    precheck  sync Strava + lifting (HYROX app; Hevy only when enabled), check
+              Google auth, snapshot the plan, read the app's missed / flagged
+              sessions and notes, evaluate every stop condition
+              -> <run_dir>/context.json
     check     verify a generated week JSON against the standing-approval
               limits (macro unchanged, volume +-10 %, intensity not raised,
               loads from the tools, validate-week clean) -> check.json
     approve   re-run check, then record the approval with the standing note
               (live runs only; the coach has no direct approve permission)
     finalize  audit the plan against the snapshot (roll back on any drift),
-              sync the calendar for the week, create the "review" event when
-              blocked, and write data/plans/auto_runs/<date>[.dry-run].md
+              sync the calendar and push the week to the HYROX app, create the
+              "review" event when blocked, and write
+              data/plans/auto_runs/<date>[.dry-run].md
 
 Run with the coach CLI's interpreter: poetry run python scripts/automation/weekly_gate.py ...
 Secrets are never read or printed here; the CLI reads HEVY_API_KEY etc. itself.
@@ -69,7 +72,8 @@ HEALTH_PATTERN = re.compile(
     r"tendinite|entorse|courbatur\w*)\b",
     re.IGNORECASE,
 )
-INJURY_MEMORY_TYPES = {"injury_history", "injury", "illness", "health"}
+INJURY_MEMORY_TYPES = {"injury", "illness", "health"}
+HISTORY_MEMORY_TYPES = {"injury_history"}
 
 
 # ---------------------------------------------------------------------------
@@ -82,12 +86,15 @@ def _resilio_exe() -> list[str]:
     return [sys.executable, "-c", "import sys; from resilio.cli import app; sys.exit(app())"]
 
 
-def run_cli(args: list[str], timeout: int = 900) -> dict[str, Any]:
-    """Run a resilio CLI command and return {rc, ok, message, data, error_type}."""
+def run_cli(args: list[str], timeout: int = 900, env: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    """Run a resilio CLI command and return {rc, ok, message, data, error_type}.
+
+    ``env``: extra environment variables for this one command (e.g. a staging app login)."""
     try:
         proc = subprocess.run(
             _resilio_exe() + args,
             cwd=REPO,
+            env={**os.environ, **env} if env else None,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -164,8 +171,22 @@ def target_monday(run_date: date) -> date:
     return run_date + timedelta(days=(7 - run_date.weekday()) % 7)
 
 
+NEGATORS = r"(?:no|not|never|without|zero|none|nothing|aucune?|sans|pas\s+de|n't)"
+_NEGATED_BEFORE = re.compile(NEGATORS + r"(?:\s+(?:any|real|more|much|major|[a-z]+ly))?\s*$", re.IGNORECASE)
+_FREE_AFTER = re.compile(r"[\s-]+(?:free|libre)\b", re.IGNORECASE)
+
+
 def health_hits(text: str) -> list[str]:
-    return sorted({m.group(0).lower() for m in HEALTH_PATTERN.finditer(text or "")})
+    """Health words in a note that are *reported*: "no pain", "without pain", "pain-free" do not count."""
+    text = text or ""
+    hits: set[str] = set()
+    for m in HEALTH_PATTERN.finditer(text):
+        if _NEGATED_BEFORE.search(text[max(0, m.start() - 24):m.start()]):
+            continue
+        if _FREE_AFTER.match(text, m.end()):
+            continue
+        hits.add(m.group(0).lower())
+    return sorted(hits)
 
 
 def strip_hevy_log(description: str) -> str:
@@ -207,8 +228,49 @@ def google_auth_check() -> dict[str, Any]:
         return {"ok": False, "message": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
 
-def missed_sessions(last_week: dict, run_date: date) -> dict[str, Any]:
-    """Count last week's sessions due before the run date and how many were missed."""
+def app_signals(start: date, run_date: date) -> dict[str, Any]:
+    """Missed / flagged / noted sessions logged in the app from ``start`` to the day before the run.
+
+    Notes go to the coach prompt as they are. Only a session the athlete flagged for the coach
+    AND whose note has a health word blocks the run: an unflagged "no pain" must not stop it;
+    the coach reads every note and blocks on a real problem (prompt)."""
+    end = run_date - timedelta(days=1)
+    res = run_cli(["app", "signals", "--start", start.isoformat(), "--end", end.isoformat()])
+    if not res["ok"]:
+        return {"ok": False, "message": res["message"], "start": start.isoformat(), "end": end.isoformat()}
+    data = res["data"] or {}
+    for key in ("notes", "flagged", "missed"):
+        for sig in data.get(key) or []:
+            sig["health_words"] = health_hits(sig.get("notes", ""))
+    return {"ok": True, "message": res["message"], **data}
+
+
+def apply_app_status(due: list[dict], last_week: dict, app: Optional[dict]) -> None:
+    """The app is where the athlete says what happened: a planned session logged done there is
+    not missed, one marked missed there is missed (whatever Strava/Hevy matching found)."""
+    if not app:
+        return
+    keys: dict[str, tuple[str, str]] = {}
+    for kind, field in (("run", "workouts"), ("lift", "strength_sessions"), ("hyrox", "hyrox_sessions")):
+        for s in last_week.get(field) or []:
+            if s.get("id"):
+                keys[s["id"]] = (kind, str(s["date"]))
+    for ids, missed in ((app.get("done_planned_ids") or [], False), (app.get("missed_planned_ids") or [], True)):
+        for pid in ids:
+            if pid not in keys:
+                continue
+            kind, day = keys[pid]
+            for item in due:
+                if item["kind"] == kind and str(item["date"]) == day and item.get("app") is None:
+                    item["missed"] = missed
+                    item["app"] = "missed" if missed else "done"
+                    break
+
+
+def missed_sessions(last_week: dict, run_date: date, app: Optional[dict] = None) -> dict[str, Any]:
+    """Count last week's sessions due before the run date and how many were missed.
+
+    ``app``: the app signals (see :func:`app_signals`); its done / missed marks win."""
     week_no = last_week["week_number"]
     due: list[dict] = []
 
@@ -237,6 +299,7 @@ def missed_sessions(last_week: dict, run_date: date) -> dict[str, Any]:
             if date.fromisoformat(str(item["date"])) < run_date:
                 due.append({"kind": "hyrox", "date": item["date"], "type": item.get("title") or item.get("session_type"), "missed": item.get("status") == "missed"})
 
+    apply_app_status(due, last_week, app)
     missed = sum(1 for item in due if item["missed"])
     ratio = (missed / len(due)) if due else 0.0
     return {"ok": True, "week_number": week_no, "due": len(due), "missed": missed, "ratio": round(ratio, 2), "sessions": due}
@@ -282,14 +345,11 @@ def cmd_precheck(args: argparse.Namespace) -> int:
         auth = run_cli(["auth", "status"])
         sync["strava_auth"] = {"ok": auth["ok"], "message": auth["message"]}
 
-    if not os.environ.get("HEVY_API_KEY"):
-        sync["hevy"] = {"ok": False, "message": "HEVY_API_KEY is not set in the environment"}
-        blockers.append("Hevy sync failed: HEVY_API_KEY is not set")
-    else:
-        hevy = run_cli(["lift", "sync"], timeout=900)
-        sync["hevy"] = {"ok": hevy["ok"], "message": hevy["message"]}
-        if not hevy["ok"]:
-            blockers.append(f"Hevy sync failed: {hevy['message']}")
+    # Lifting: HYROX app logs (+ Hevy only when lifting.hevy_enabled is on; lift sync decides).
+    lifting = run_cli(["lift", "sync"], timeout=900)
+    sync["lifting"] = {"ok": lifting["ok"], "message": lifting["message"]}
+    if not lifting["ok"]:
+        blockers.append(f"Lifting sync failed: {lifting['message']}")
 
     google = google_auth_check()
     sync["google_calendar"] = google
@@ -343,14 +403,25 @@ def cmd_precheck(args: argparse.Namespace) -> int:
     elif acwr > ACWR_LIMIT:
         blockers.append(f"ACWR {acwr:.2f} is above {ACWR_LIMIT}")
 
-    # 4. last week's adherence
+    # 4. what the athlete logged in the app last week: missed / flagged sessions and notes
+    app = app_signals(monday - timedelta(days=7), run_date)
+    ctx["app"] = app
+    if not app.get("ok"):
+        blockers.append(f"Could not read the HYROX app logs: {app.get('message')}")
+    for sig in app.get("flagged") or []:
+        if sig.get("health_words"):
+            blockers.append(
+                f"Flagged for the coach with a health note (app {sig['date']} {sig['title']}): {', '.join(sig['health_words'])}"
+            )
+
+    # 5. last week's adherence
     last = find_week(plan, monday - timedelta(days=7)) if plan else None
     if last is None:
         notes.append("No plan week precedes the target week; adherence not checked.")
     elif not (last.get("workouts") or last.get("strength_sessions") or last.get("hyrox_sessions")):
         notes.append(f"Week {last['week_number']} had no planned sessions; adherence not checked.")
     else:
-        adherence = missed_sessions(last, run_date)
+        adherence = missed_sessions(last, run_date, app if app.get("ok") else None)
         ctx["last_week_adherence"] = adherence
         if not adherence["ok"]:
             blockers.append(f"Could not check last week's sessions: {adherence['message']}")
@@ -359,7 +430,7 @@ def cmd_precheck(args: argparse.Namespace) -> int:
                 f"{adherence['missed']} of {adherence['due']} sessions due in week {adherence['week_number']} were missed"
             )
 
-    # 5. injury / illness / pain notes in the last 7 days
+    # 6. injury / illness / pain notes in the last 7 days
     since = run_date - timedelta(days=7)
     flags: list[dict[str, Any]] = []
     memories = run_cli(["memory", "list"])
@@ -369,7 +440,13 @@ def cmd_precheck(args: argparse.Namespace) -> int:
             if not stamp or stamp < since.isoformat():
                 continue
             hits = health_hits(mem.get("content", ""))
-            if str(mem.get("type", "")).lower() in INJURY_MEMORY_TYPES or hits:
+            mtype = str(mem.get("type", "")).lower()
+            if mtype in HISTORY_MEMORY_TYPES:
+                # Injury history is background, not a report: it never blocks on its own.
+                if hits:
+                    notes.append(f"Injury history in memory {stamp} (not a blocker): {', '.join(hits)}")
+                continue
+            if hits:
                 flags.append({"source": "memory", "id": mem.get("id"), "date": stamp, "hits": hits, "text": mem.get("content", "")[:200]})
     else:
         blockers.append(f"Could not read memories: {memories['message']}")
@@ -631,8 +708,55 @@ def alert_slot(run_date: date) -> tuple[str, str]:
     return slot.date().isoformat(), slot.strftime("%H:%M")
 
 
+def app_report_lines(app: Optional[dict]) -> list[str]:
+    if not app:
+        return []
+    if not app.get("ok"):
+        return [f"- HYROX app logs: FAILED - {app.get('message')}"]
+    out = [f"- HYROX app ({app.get('start')} to {app.get('end')}): {len(app.get('missed') or [])} missed, "
+           f"{len(app.get('flagged') or [])} flagged, {len(app.get('notes') or [])} with notes"]
+    for sig in app.get("missed") or []:
+        out.append(f"  - missed {sig['date']} {sig['title']}" + (f": {sig['notes']}" if sig.get("notes") else ""))
+    for sig in app.get("flagged") or []:
+        out.append(f"  - flagged {sig['date']} {sig['title']}: {sig.get('notes') or '(no note)'}")
+    for sig in app.get("notes") or []:
+        if sig.get("status") != "missed" and not sig.get("flag_for_coach"):
+            words = f" [health words: {', '.join(sig['health_words'])}]" if sig.get("health_words") else ""
+            out.append(f"  - note {sig['date']} {sig['title']}{words}: {sig['notes'][:300]}")
+    return out
+
+
 def _bullets(items: list[str], empty: str = "none") -> str:
     return "\n".join(f"- {item}" for item in items) if items else f"- {empty}"
+
+
+def push_week_to_app(
+    mode: str, status: str, week_no: Optional[int], rolled_back: bool, run_dir: Path, decision: dict
+) -> Optional[dict]:
+    """Week N to the HYROX app, next to the calendar sync.
+
+    live: after an apply (or a roll back, so the app matches the restored plan).
+    dry: the generated week is not in the plan, so it is pushed from its JSON: as a preview
+    (no writes), or for real to a staging login when RESILIO_APP_STAGING_EMAIL is set."""
+    if not week_no:
+        return None
+    if mode == "live":
+        if status != "applied" and not rolled_back:
+            return None
+        res = run_cli(["app", "push", "--week", str(week_no)])
+        return {"ok": res["ok"], "message": res["message"], "target": "athlete"}
+    weekly = Path(str(decision.get("file") or run_dir / f"weekly_plan_w{week_no}.json"))
+    if not weekly.is_absolute():
+        weekly = REPO / weekly
+    if not weekly.exists():
+        return None
+    staging = os.environ.get("RESILIO_APP_STAGING_EMAIL")
+    args = ["app", "push", "--from-json", str(weekly)]
+    if staging:
+        res = run_cli(args, env={"HYROX_ATHLETE_EMAIL": staging})
+        return {"ok": res["ok"], "message": res["message"], "target": "staging"}
+    res = run_cli(args + ["--dry-run"])
+    return {"ok": res["ok"], "message": res["message"], "target": "preview"}
 
 
 def cmd_finalize(args: argparse.Namespace) -> int:
@@ -695,6 +819,10 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         if status == "applied" and not env.ok:
             reasons.append(f"Calendar sync failed after apply: {env.message}")
 
+    app_push = push_week_to_app(mode, status, week_no, rolled_back, run_dir, decision)
+    if status == "applied" and app_push and not app_push["ok"]:
+        reasons.append(f"App push failed after apply: {app_push['message']}")
+
     alert: Optional[dict] = None
     if status in ("blocked", "would_block"):
         title = f"Resilio: review week {week_no if week_no else '?'}"
@@ -752,6 +880,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     for flag in flags:
         lines.append(f"  - {flag['source']} {flag['date']}: {flag['text']}")
     lines.append(f"- Macro plan approved: {ctx.get('macro_approved')}")
+    lines.extend(app_report_lines(ctx.get("app")))
     for note in ctx.get("notes") or []:
         lines.append(f"- Note: {note}")
     lines.append("")
@@ -782,7 +911,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     lines.append("")
     lines.append("## Outcome")
     if mode == "dry":
-        lines.append("- Dry run: no approval recorded, nothing applied, no calendar writes, no Hevy push.")
+        lines.append("- Dry run: no approval recorded, nothing applied, no calendar writes, no Hevy push, no app write for the athlete.")
     elif status == "applied":
         lines.append(f"- Approved ({STANDING_NOTE}) and applied week {week_no}. Hevy program unchanged (no push).")
     else:
@@ -790,6 +919,9 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     lines.append(f"- Plan audit vs snapshot: {'ok' if result['ok'] else 'FAILED'}" + (" - rolled back to snapshot" if rolled_back else ""))
     if calendar:
         lines.append(f"- Calendar sync (week {week_no}): {'ok' if calendar['ok'] else 'FAILED'} - {calendar['message']}")
+    if app_push:
+        where = {"athlete": "", "staging": " to the STAGING login", "preview": " (preview, nothing written)"}[app_push["target"]]
+        lines.append(f"- App push (week {week_no}){where}: {'ok' if app_push['ok'] else 'FAILED'} - {app_push['message']}")
     if alert:
         verb = "would create" if mode == "dry" else ("created" if alert["ok"] else "FAILED to create")
         lines.append(f"- Calendar alert: {verb} \"{alert['title']}\" on {alert['date']} {alert['time']} - {alert['message']}")

@@ -48,20 +48,32 @@ Weekly variation = sets, RIR and which day a session lands on.
     "title": "Legs", "time_of_day": "15:00", "duration_minutes": 60,
     "notes": "Power first while fresh. Knee: stop step-downs if pain (not tightness).",
     "exercises": [
-      {"exercise_template_id": "56092DD1", "title": "Box Jump", "kind": "power",
+      {"exercise_template_id": "43573BB8", "title": "Air Bike", "kind": "mobility", "section": "warmup",
+       "sets": 1, "duration_seconds": 300, "rest_seconds": 60, "notes": "Easy, nose breathing"},
+      {"exercise_template_id": "56092DD1", "title": "Box Jump", "kind": "power", "section": "main",
        "sets": 3, "rep_range": [3, 5], "rest_seconds": 120},
       {"exercise_template_id": "72CFFAD5", "title": "Romanian Deadlift (Dumbbell)", "kind": "hypertrophy",
-       "sets": 3, "rep_range": [8, 10], "target_rir": 2, "rest_seconds": 150},
+       "section": "main", "sets": 3, "rep_range": [8, 10], "target_rir": 2, "rest_seconds": 150},
       {"exercise_template_id": "108D7A14", "title": "Nordic Hamstrings Curls", "kind": "prehab",
-       "sets": 2, "rep_range": [4, 8], "target_rir": 2, "rest_seconds": 120}
+       "section": "main", "sets": 2, "rep_range": [4, 8], "target_rir": 2, "rest_seconds": 120},
+      {"exercise_template_id": "527DA061", "title": "Stretching", "kind": "mobility", "section": "cooldown",
+       "sets": 1, "duration_seconds": 300, "rest_seconds": 0, "notes": "Hamstrings, hip flexors, calves"}
     ]
   }
 ]
 ```
 
 Exercise fields: `exercise_template_id`, `title`, `kind` (hypertrophy | power | prehab | core | mobility),
-`sets`, `warmup_sets`, `rep_range` [low, high] **or** `duration_seconds`, `target_rir`, `load_kg`,
-`rest_seconds`, `superset_group`, `notes`.
+`section` (warmup | main | cooldown), `sets`, `warmup_sets`, `rep_range` [low, high] **or**
+`duration_seconds`, `target_rir`, `load_kg`, `rest_seconds`, `superset_group`, `notes`.
+
+**Warm-up and cool-down are exercises, not notes** (HYROX app blocks: Warm-up / Workout /
+Cool-down). Every exercise carries `section`. Every session starts with its warm-up items
+(`section: warmup`, usually `kind: mobility`, timed with `duration_seconds`) and ends with a
+cool-down (`section: cooldown`): Stretching `527DA061` (duration), or easy cardio (Air Bike
+`43573BB8`, Cycling `D8F7F851`, Walking `33EDD7DB`, Rowing Machine `0222DB42`). Warm-up and
+cool-down items do not count as hard sets. `validate-week` warns on an exercise without
+`section` and on a session without a cool-down; fix both before presenting the week.
 
 ## Loads, then validation
 
