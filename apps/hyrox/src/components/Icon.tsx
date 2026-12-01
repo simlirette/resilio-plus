@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 
 export type IconName =
   | "dumbbell" | "shoe" | "chevron-down" | "chevron-up" | "chevron-right" | "chevron-left"
-  | "info" | "play" | "stop" | "check" | "house" | "calendar" | "lines" | "bars";
+  | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch";
 
 const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean; circle?: boolean }>> = {
   dumbbell: { d: ["M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"], w: 2 },
@@ -17,6 +17,7 @@ const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean;
   house: { d: ["M4 11l8-7 8 7v9h-5v-6H9v6H4z"], w: 2, join: true },
   lines: { d: ["M5 6h14M5 12h14M5 18h9"], w: 2 },
   bars: { d: ["M5 20v-6M10 20V9M15 20v-9M20 20V5"], w: 2 },
+  watch: { d: ["M12 10v3l2 2M9 3h6"], w: 2, circle: true },
 };
 
 export function Icon({ name, size = 20, color = "currentColor", strokeWidth, style, label }: {
@@ -25,6 +26,8 @@ export function Icon({ name, size = 20, color = "currentColor", strokeWidth, sty
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   if (name === "play")
     return <svg width={size} height={size} viewBox="0 0 24 24" style={style} {...a11y}><path d="M7 4.5v15l12.5-7.5z" fill={color} /></svg>;
+  if (name === "start")
+    return <svg width={size} height={size} viewBox="0 0 24 24" style={style} {...a11y}><path d="M6 4v16l14-8z" fill={color} /></svg>;
   if (name === "stop")
     return <svg width={size} height={size} viewBox="0 0 24 24" style={style} {...a11y}><rect x="4" y="4" width="16" height="16" rx="2.5" fill={color} /></svg>;
   if (name === "calendar")
@@ -38,7 +41,7 @@ export function Icon({ name, size = 20, color = "currentColor", strokeWidth, sty
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth ?? s.w}
       strokeLinecap="round" strokeLinejoin={s.join ? "round" : undefined} style={style} {...a11y}>
-      {s.circle && <circle cx="12" cy="12" r="9" />}
+      {s.circle && (name === "watch" ? <circle cx="12" cy="13" r="7" /> : <circle cx="12" cy="12" r="9" />)}
       {s.d.map((d) => <path key={d} d={d} />)}
     </svg>
   );

@@ -13,7 +13,8 @@ import { Sheet } from "./components/ui";
 import WorkoutScreen from "./components/workout/WorkoutScreen";
 import History from "./screens/History";
 import LogScreen from "./screens/LogScreen";
-import PlanWeek from "./screens/PlanWeek";
+import Plan, { type PlanUi } from "./screens/Plan";
+import SessionDetail from "./screens/SessionDetail";
 import SignIn from "./screens/SignIn";
 import Today from "./screens/Today";
 import { AppProvider, useApp } from "./state/AppState";
@@ -69,7 +70,10 @@ function Shell() {
   const today = useToday();
   const [view, setView] = useState<View>("today");
   const [open, setOpen] = useState<Open>(null);
-  const [week, setWeek] = useState(0);
+  const [planUi, setPlanUiState] = useState<PlanUi>(() => ({ view: "week", week: 0, month: today.slice(0, 7), day: today }));
+  const setPlanUi = (p: Partial<PlanUi>) => setPlanUiState((u) => ({ ...u, ...p }));
+  /** Session details page (03), opened from Plan or from Today's Tomorrow row. */
+  const [detail, setDetail] = useState<{ s: SessionRef; from: string } | null>(null);
   const [missRef, setMissRef] = useState<SessionRef | null>(null);
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
@@ -110,9 +114,15 @@ function Shell() {
 
   const go = (v: View) => {
     leave();
-    if (v === "plan" && plan) setWeek(Math.max(0, weekIndexOf(plan, today)));
+    setDetail(null);
+    if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: today.slice(0, 7), day: today });
     setView(v);
   };
+  const act = {
+    onStart: (s: SessionRef) => { setDetail(null); openRef(s, true); },
+    onOpen: (s: SessionRef) => { setDetail(null); openRef(s); },
+  };
+  const onMissed = (s: SessionRef) => { setMissRef(s); setMissText(""); };
 
   if (workout)
     return (
@@ -125,18 +135,19 @@ function Shell() {
 
   return (
     <>
-      <main>
-        {openLog ? (
-          <LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} />
-        ) : view === "today" ? (
-          <Today today={today} onOpen={openRef} onMissed={(s) => { setMissRef(s); setMissText(""); }}
-            onExtra={() => setExtraOpen(true)} />
-        ) : view === "plan" ? (
-          <PlanWeek today={today} week={week} setWeek={setWeek} onOpen={openRef} />
-        ) : (
-          <History onOpenLog={(id) => { setOpen({ id, draft: null }); window.scrollTo(0, 0); }} />
-        )}
-      </main>
+      {openLog ? (
+        <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
+      ) : view === "today" ? (
+        <Today today={today} {...act} onMissed={onMissed} onExtra={() => setExtraOpen(true)}
+          onDetail={(s) => setDetail({ s, from: "Today" })} />
+      ) : view === "plan" ? (
+        <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
+      ) : (
+        <main><History onOpenLog={(id) => { setOpen({ id, draft: null }); window.scrollTo(0, 0); }} /></main>
+      )}
+      {detail && !openLog && (
+        <SessionDetail s={detail.s} from={detail.from} today={today} {...act} onBack={() => setDetail(null)} />
+      )}
 
       {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}
       <nav className="tabs2">

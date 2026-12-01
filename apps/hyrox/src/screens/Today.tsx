@@ -1,65 +1,101 @@
-import { addDays, cap, dayLabel, daysBetween } from "../lib/dates";
-import { currentPhase, sessionsOn, weekIndexOf } from "../lib/plan";
-import type { Plan, SessionRef } from "../lib/types";
-import { Header } from "../components/ui";
-import { SessionCard } from "../components/SessionCard";
+// 02 Today: race, days to race, block progress, today's session card(s) + START, Tomorrow, week stats.
+import { addDays, dayLabel } from "../lib/dates";
+import { sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
+import {
+  cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
+} from "../lib/planview";
+import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
+import { Icon } from "../components/Icon";
+import SessionAction, { type ActionHandlers } from "../components/SessionAction";
+import { Title } from "../components/workout/parts";
 import { useApp } from "../state/AppState";
+import type { SyncStatus } from "../lib/sync";
 
-function GoalBox({ plan, today }: { plan: Plan; today: string }) {
-  const days = daysBetween(today, plan.goal.target_date);
-  const ph = currentPhase(plan, today);
-  const wi = weekIndexOf(plan, today);
-  return (
-    <>
-      <div className="goal">
-        <span className="big">{Math.max(0, days)}</span>
-        <b>days to HYROX{plan.goal.target_time ? ` · target ${plan.goal.target_time}` : ""}</b>
-        <small>{cap(ph.phase)} block until {dayLabel(ph.end_date)}{wi >= 0 ? ` · week ${plan.weeks[wi].week_number} of ${plan.weeks.length}` : ""}</small>
-      </div>
-      <div className="phase" aria-hidden="true">
-        {plan.phases.map((p) => <div key={p.phase + p.start_date} style={{ flex: p.weeks }} className={p === ph ? "on" : ""} />)}
-      </div>
-      <div className="mute" style={{ display: "flex", justifyContent: "space-between" }}>
-        {plan.phases.map((p) => <span key={p.phase + p.start_date}>{cap(p.phase)}</span>)}
-      </div>
-    </>
-  );
+const SYNC: Record<SyncStatus, string> = { ok: "Saved", saving: "Saving…", offline: "Offline · saved on this phone", error: "Not saved · retrying" };
+
+export function SyncMini() {
+  const { sync } = useApp();
+  return <span className={`sync-mini ${sync === "error" ? "err" : ""}`} role="status">{SYNC[sync]}</span>;
 }
 
 export function NoPlan() {
   const { loaded, refresh } = useApp();
   return (
-    <div className="card empty">
-      {loaded ? <>No plan on this phone yet. It loads once you're online.<div className="row"><button onClick={() => void refresh()}>Try again</button></div></> : "Loading your plan…"}
+    <div className="rest-card">
+      {loaded ? <>No plan on this phone yet. It loads once you're online.
+        <div style={{ marginTop: 12 }}><button className="btn-2" style={{ width: "100%" }} onClick={() => void refresh()}>TRY AGAIN</button></div></>
+        : "Loading your plan…"}
     </div>
   );
 }
 
-export default function Today({ today, onOpen, onMissed, onExtra }: {
-  today: string; onOpen: (s: SessionRef, start?: boolean) => void; onMissed: (s: SessionRef) => void; onExtra: () => void;
-}) {
-  const { plan, logs } = useApp();
-  if (!plan) return <><Header title={dayLabel(today)} sub="Today" /><NoPlan /></>;
-  const list = sessionsOn(plan, logs, today);
-  const tomorrow = sessionsOn(plan, logs, addDays(today, 1));
+function Card({ s, today }: { s: SessionRef; today: string }) {
+  let rows: PreviewRow[] = [];
+  let more = "";
+  if (s.planned && s.kind === "strength") ({ rows, more } = todayPreview(s.planned as StrengthSession));
+  else if (s.planned && s.kind === "hyrox") ({ rows, more } = hyroxPreview(s.planned as HyroxSession));
+  else if (s.planned) rows = runPreview(s.planned as RunWorkout);
   return (
-    <>
-      <Header title={dayLabel(today)} sub="Today" />
-      <GoalBox plan={plan} today={today} />
-      {list.length
-        ? list.map((s) => <SessionCard key={s.id} s={s} today={today} big onOpen={onOpen} onMissed={onMissed} />)
-        : <div className="card empty">Rest day. Nothing planned today.</div>}
-      <div className="row"><button onClick={onExtra}>+ Log an extra session</button></div>
+    <section className="tcard" aria-label={s.title}>
+      <div className="tcard-head"><span className="d">{dayTitle(today)}</span><span className="m">{cardMeta(s)}</span></div>
+      <h2 className="tcard-title">{s.title}</h2>
+      <div className="tcard-rows">
+        {rows.map((r, i) => <div className="r" key={i}><span><Title title={r.name} /></span><span>{r.target}</span></div>)}
+        {more ? <span className="more">{more}</span> : <span className="pad" />}
+      </div>
+    </section>
+  );
+}
+
+export default function Today({ today, onExtra, onDetail, ...act }: {
+  today: string; onExtra: () => void; onDetail: (s: SessionRef) => void;
+} & ActionHandlers) {
+  const { plan, logs } = useApp();
+  if (!plan) return <div className="scr"><div className="head-row"><h1 className="race-name">{dayLabel(today).toUpperCase()}</h1><SyncMini /></div><NoPlan /></div>;
+  const h = raceHeader(plan, today);
+  const list = sortDay(sessionsOn(plan, logs, today));
+  const tomorrow = sortDay(sessionsOn(plan, logs, addDays(today, 1)));
+  const wi = weekIndexOf(plan, today);
+  const week = wi >= 0 ? plan.weeks[wi] : null;
+  const km = week ? runKm(week, logs) : null;
+  const prog = week ? weekProgress(week, logs) : null;
+
+  return (
+    <div className="scr">
+      <div className="head-row">
+        <div className="head-col"><h1 className="race-name">{h.name}</h1><span className="race-date">{h.date}</span></div>
+        <SyncMini />
+      </div>
+      <div className="countdown">
+        <span className="n">{h.days}</span><div className="div" /><span className="k">DAYS<br />TO RACE</span>
+      </div>
+      <div className="blockp">
+        <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>
+        <div className="bar"><div className="fill" style={{ width: `${h.pct}%` }} /></div>
+      </div>
+
+      {list.length ? list.map((s) => (
+        <div key={s.id} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <Card s={s} today={today} />
+          <SessionAction s={s} today={today} {...act} />
+        </div>
+      )) : <div className="rest-card">Rest day. Nothing planned today.</div>}
+
       {tomorrow.length > 0 && (
-        <>
-          <h2>Tomorrow</h2>
-          {tomorrow.map((s) => (
-            <button key={s.id} className="item" onClick={() => onOpen(s)}>
-              <span>{s.title}</span><span className="mute">{s.time ?? ""}</span>
-            </button>
-          ))}
-        </>
+        <button className="tomorrow" onClick={() => onDetail(tomorrow[0])}>
+          <span className="k">TOMORROW</span><span className="t">{tomorrowText(tomorrow)}</span>
+          <Icon name="chevron-right" size={16} color="var(--text-3)" />
+        </button>
       )}
-    </>
+      <button className="dashed lg" onClick={onExtra}>+ Log an extra session</button>
+
+      {week && km && prog && (
+        <div className="stats3">
+          <div><span className={`v ${km.actual == null ? "none" : ""}`}>{km.actual ?? "—"}{km.planned != null && <small> / {km.planned} km</small>}</span><span className="k">Run this week</span></div>
+          <div><span className="v">{prog.done}<small> / {prog.planned}</small></span><span className="k">Sessions done</span></div>
+          <div><span className={`v ${h.racePace ? "" : "none"}`}>{h.racePace ?? "—"}<small> /km</small></span><span className="k">Race run pace</span></div>
+        </div>
+      )}
+    </div>
   );
 }
