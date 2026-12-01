@@ -92,8 +92,11 @@ def api_result_to_envelope(
                 if key not in ["error_type", "message"]:
                     error_data[key] = value
 
-        # Add next_steps guidance for common errors
-        if error_type == "auth":
+        # Add next_steps guidance for common errors (an error that brings its own wins:
+        # Hevy and HYROX app auth/config errors are not Strava/init problems)
+        if error_data.get("next_steps"):
+            pass
+        elif error_type == "auth":
             error_data["next_steps"] = (
                 "Run: resilio auth url to get authorization link, "
                 "then resilio auth exchange --code YOUR_CODE"

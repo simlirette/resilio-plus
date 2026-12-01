@@ -118,7 +118,7 @@ def overlay_weekly_json(plan: dict, file_path: str) -> Union[list[int], AppError
             done.append(n)
         return done
     except Exception as exc:  # invalid JSON or week: report, never raise
-        return AppError("validation", f"{file_path}: {str(exc)[:300]}")
+        return AppError("validation", f"{path.name}: {str(exc)[:600]}")
 
 
 def push_to_app(

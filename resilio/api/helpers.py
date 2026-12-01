@@ -41,6 +41,7 @@ def is_error(result) -> bool:
     from resilio.api.weather import WeatherError
     from resilio.api.lifting import LiftError
     from resilio.api.hyrox import HyroxError
+    from resilio.api.app import AppError
 
     return isinstance(
         result,
@@ -57,6 +58,7 @@ def is_error(result) -> bool:
             WeatherError,
             LiftError,
             HyroxError,
+            AppError,
         ),
     )
 
