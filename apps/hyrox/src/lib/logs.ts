@@ -24,14 +24,14 @@ export function inferSection(e: Pick<PlannedExercise, "kind" | "notes" | "sectio
 
 export interface Block { section: Section; label: string; items: { e: LogExercise; ei: number }[] }
 
-/** Exercises grouped by block. Empty blocks are hidden, except Cool-down (always, to log stretching)
- *  and Workout in an extra session (somewhere to add the first exercise). */
+/** Exercises grouped by block. All three blocks are always shown (design 01), even empty, so a warm-up or a
+ *  cool-down can be logged when the plan has none. */
 export function exerciseBlocks(log: SessionLog): Block[] {
   const ex = log.payload.exercises ?? [];
   return SECTIONS.map((section) => ({
     section, label: SECTION_LABEL[section],
     items: ex.map((e, ei) => ({ e, ei })).filter(({ e }) => (e.section ?? "main") === section),
-  })).filter((b) => b.items.length || b.section === "cooldown" || (b.section === "main" && !log.planned_session_id));
+  }));
 }
 
 /** kg placeholder: the planned / last weight, "BW" for bodyweight work, "—" for timed work. */
@@ -214,6 +214,15 @@ export function stopItemTimer(log: SessionLog, i: number, seconds: number, now: 
     rest = x.rest_seconds;
   });
   return { log: out, rest };
+}
+
+/** "Undo this?" on a station: back to not started. Typed values are kept. */
+export function undoItem(log: SessionLog, i: number, now: string): SessionLog {
+  return edit(log, now, (l) => {
+    const x = itemsOf(l)[i];
+    x.done = false;
+    x.duration_seconds = null;
+  });
 }
 
 /** Extra HYROX session: add a station (or "Run") to log. */

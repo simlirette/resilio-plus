@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+input::placeholder{color:#6E6E74}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; padding: 96px 24px 40px; display: flex; flex-direction: column; justify-content: space-between">
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <div style="width: 5px; height: 64px; background: #FF6B1A; border-radius: 3px"></div>
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 48px; letter-spacing: 0.06em; line-height: 0.95">HYROX<br>TRAINING</span>
+    </div>
+    <span style="font-size: 15px; color: #8D8D93; line-height: 1.45">Your plan, your logs, one place. Sign in once on this phone.</span>
+  </div>
+
+  <sc-if value="{{ isEmail }}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <label style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.14em; color: #8D8D93">EMAIL</span>
+        <input type="email" value="solirette@gmail.com" style="height: 56px; box-sizing: border-box; border-radius: 12px; border: 1px solid #3A3A3F; background: #151517; color: #F5F5F2; padding: 0 16px; font-family: Inter, sans-serif; font-size: 17px">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.14em; color: #8D8D93">PASSWORD</span>
+        <input type="password" placeholder="Your password" autocomplete="current-password" style="height: 56px; box-sizing: border-box; border-radius: 12px; border: 1px solid #3A3A3F; background: #151517; color: #F5F5F2; padding: 0 16px; font-family: Inter, sans-serif; font-size: 17px">
+      </label>
+      <button style="height: 58px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: 0.08em">SIGN IN</button>
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { isEmail: true }; }
+}
+</script>
+</body>
+</html>

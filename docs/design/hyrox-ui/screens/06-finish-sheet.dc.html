@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Finish session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#FF6B1A}a:hover{color:#FF8A47}
+textarea::placeholder{color:#6E6E74}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #050506; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end">
+  <div style="position: absolute; inset: 0; padding: 24px 18px; display: flex; flex-direction: column; gap: 10px; opacity: 0.25">
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">LEGS + ABS</span>
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 38px; text-align: center">82:10</span>
+    <div style="height: 52px; border-radius: 12px; background: #151517"></div>
+    <div style="height: 52px; border-radius: 12px; background: #151517"></div>
+    <div style="height: 52px; border-radius: 12px; background: #151517"></div>
+  </div>
+
+  <div role="dialog" aria-label="Finish session" style="position: relative; background: #151517; border-top: 1px solid #2A2A2E; border-radius: 22px 22px 0 0; padding: 10px 18px 30px; display: flex; flex-direction: column; gap: 18px">
+    <div style="width: 40px; height: 5px; border-radius: 3px; background: #3A3A3F; align-self: center"></div>
+
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; letter-spacing: 0.06em; line-height: 1.1">FINISH LEGS + ABS</span>
+      <span style="font-size: 14px; color: #8D8D93">Air bike not done · it stays in your log as skipped</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: #0A0A0B; border: 1px solid #2A2A2E; padding: 12px 0">
+      <div style="display: flex; flex-direction: column; align-items: center">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums">82:10</span>
+        <span style="font-size: 12px; color: #8D8D93">Duration</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; border-left: 1px solid #2A2A2E; border-right: 1px solid #2A2A2E">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums">16</span>
+        <span style="font-size: 12px; color: #8D8D93">Working sets</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums">8 / 9</span>
+        <span style="font-size: 12px; color: #8D8D93">Exercises</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.12em">HOW HARD? (RPE)</span>
+        <span style="font-size: 13px; color: #8D8D93">1 easy · 10 max</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{ rpe }}" as="r" hint-placeholder-count="10">
+          <button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="height: 48px; padding: 0; border-radius: 10px; border: 1px solid {{ r.border }}; background: {{ r.bg }}; color: {{ r.color }}; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px">{{ r.n }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.12em">NOTES FOR THE COACH</span>
+      <textarea placeholder="Pain, swaps, how it felt" style="height: 96px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #F5F5F2; padding: 10px 12px; font-family: Inter, sans-serif; font-size: 16px; line-height: 1.4; resize: none">Right knee feeling OK. Could go heavier on every leg exercise. Nordics really hard, helped from rep 1. Air bike wasn't available.</textarea>
+    </label>
+
+    <button onClick="{{ toggleFlag }}" aria-pressed="{{ flag }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #F5F5F2; text-align: left; font-family: Inter, sans-serif; font-size: 15px">
+      <span style="width: 44px; height: 26px; border-radius: 13px; background: {{ flagTrack }}; display: flex; align-items: center; padding: 0 3px; box-sizing: border-box; justify-content: {{ flagJustify }}"><span style="width: 20px; height: 20px; border-radius: 10px; background: #F5F5F2"></span></span>
+      <span style="flex: 1">Flag for the Sunday coach run</span>
+    </button>
+
+    <div style="display: flex; gap: 10px">
+      <button style="flex: 1; height: 56px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.08em">KEEP GOING</button>
+      <button style="flex: 2; height: 56px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em">SAVE SESSION</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const sel = st.rpe ?? 7;
+    const flag = !!st.flag;
+    const rpe = Array.from({ length: 10 }, (_, i) => {
+      const n = i + 1, on = n === sel;
+      return { n, on, pick: () => this.setState({ rpe: n }), bg: on ? '#FF6B1A' : 'transparent', color: on ? '#0A0A0B' : '#C9C9CD', border: on ? '#FF6B1A' : '#2A2A2E' };
+    });
+    return { rpe, flag, toggleFlag: () => this.setState({ flag: !flag }), flagTrack: flag ? '#FF6B1A' : '#3A3A3F', flagJustify: flag ? 'flex-end' : 'flex-start' };
+  }
+}
+</script>
+</body>
+</html>

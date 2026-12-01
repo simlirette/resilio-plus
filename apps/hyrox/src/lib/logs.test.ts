@@ -61,14 +61,15 @@ describe("sections", () => {
     expect(inferSection({})).toBe("main");
   });
 
-  it("groups exercises in blocks; empty blocks hidden except Cool-down (and Workout for extras)", () => {
+  it("groups exercises in blocks; Warm-up, Workout and Cool-down always shown, even empty", () => {
     const l = newPlannedLog(strengthRef(), LAST, T0);
     const blocks = exerciseBlocks(l);
     expect(blocks.map((b) => [b.section, b.items.map((x) => x.ei)])).toEqual([["warmup", [0]], ["main", [1, 2]], ["cooldown", []]]);
     const x = newExtraLog("2026-11-30", "x_1", T0, "strength");
-    expect(exerciseBlocks(x).map((b) => b.section)).toEqual(["main", "cooldown"]);
+    expect(exerciseBlocks(x).map((b) => b.section)).toEqual(["warmup", "main", "cooldown"]);
     const hevy = log({ source: "hevy", planned_session_id: null, payload: { exercises: [{ template_id: "A", title: "A", sets: [] }] } });
-    expect(exerciseBlocks(hevy)[0]).toMatchObject({ section: "main", items: [{ ei: 0 }] }); // no section → Workout
+    expect(exerciseBlocks(hevy)[1]).toMatchObject({ section: "main", items: [{ ei: 0 }] }); // no section → Workout
+    expect(exerciseBlocks(hevy)[0]).toMatchObject({ section: "warmup", items: [] });
   });
 
   it("adds an exercise to the block it sits in", () => {

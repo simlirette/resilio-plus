@@ -1,50 +1,39 @@
-// V1 gate, automated on the local stack: sign in with email + password, start today's gym session,
+// V1 gate, automated on the local stack: sign in with email + password, start today's lifting session,
 // see "last time" from Hevy, go offline, log + finish, reload offline, come back online → row in DB.
-// Needs: `supabase start`, seed + set-password with HYROX_ATHLETE_EMAIL=athlete@hyrox.test and
-// HYROX_ATHLETE_PASSWORD=local-e2e-password against the local stack (see the V1 plan).
 import { expect, test } from "@playwright/test";
-import { execSync } from "node:child_process";
+import { EMAIL, rest, signIn } from "./stack";
 
-const API = "http://127.0.0.1:54321";
-const EMAIL = "athlete@hyrox.test";
-const PASSWORD = "local-e2e-password"; // local test stack only (set by the local seed)
-// The local stack's secret key, read from the running stack. Never a hosted key, never in git.
-const SECRET: string = process.env.HYROX_LOCAL_SECRET ??
-  JSON.parse(execSync("pnpm dlx supabase status -o json", { encoding: "utf8" }).replace(/^[^{]*/, "")).SECRET_KEY;
-
-const rest = (path: string, init: RequestInit = {}) =>
-  fetch(`${API}/rest/v1/${path}`, { ...init, headers: { apikey: SECRET, "Content-Type": "application/json", ...(init.headers ?? {}) } });
-
-async function signIn(page: import("@playwright/test").Page) {
-  await page.goto("/");
-  await page.getByLabel("Email").fill(EMAIL);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
-}
-
-test("real clock: the workout clock runs; an extra session can be Gym or HYROX", async ({ page }) => {
+test("real clock: the workout clock runs; an extra session can be Lifting or HYROX; ✎ note saved", async ({ page }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
+  await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await signIn(page);
   await page.getByRole("button", { name: "+ Log an extra session" }).click();
-  await page.getByRole("button", { name: "HYROX", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Extra HYROX session" })).toBeVisible();
+  await page.getByRole("radio", { name: /^HYROX/ }).click();
+  await page.getByRole("button", { name: "START", exact: true }).click();
+  await expect(page.locator(".wk-name")).toHaveText("Extra HYROX session");
   const clock = page.getByRole("timer", { name: "Workout time" });
   await expect(clock).toHaveText("0:00");
   await expect(clock).toHaveText(/^0:0[2-9]$/, { timeout: 8_000 });
-  await page.getByLabel("Station name").fill("Wall balls");
   await page.getByRole("button", { name: "+ Add station" }).click();
+  await page.getByLabel("Station name").fill("Wall balls");
+  await page.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Wall balls" })).toBeVisible();
-  await page.getByRole("button", { name: "Finish session" }).click();
+  // ✎ note reaches app_feedback with the screen it was written on.
+  await page.getByRole("button", { name: "Note about the app" }).click();
+  await page.getByLabel("Note", { exact: true }).fill("e2e note");
+  await page.getByRole("button", { name: "SAVE NOTE" }).click();
+  await expect.poll(async () => (await (await rest("app_feedback?text=eq.e2e%20note&select=screen")).json())[0]?.screen)
+    .toBe("Workout · Extra HYROX session");
+  await page.getByRole("button", { name: "FINISH" }).click();
+  await page.getByRole("button", { name: "SAVE SESSION" }).click();
   await expect.poll(async () => {
     const rows = await (await rest("session_logs?source=eq.app&select=kind,status,payload")).json();
     return rows[0] ? [rows[0].kind, rows[0].status, rows[0].payload.items?.[0]?.station, rows[0].payload.duration_seconds >= 2] : null;
   }, { timeout: 15_000 }).toEqual(["hyrox", "done", "wall_balls", true]);
 });
 
-test("log a gym session offline and sync it when back online", async ({ page, context }) => {
+test("log a lifting session offline and sync it when back online", async ({ page, context }) => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
-  await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await page.clock.setSystemTime(new Date("2026-11-30T12:00:00"));
   // Wrong password first: clear message, no sign-in.
   await page.goto("/");
@@ -55,48 +44,50 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   await signIn(page);
 
   // Today: plan loaded from Supabase.
-  await expect(page.getByText(/days to HYROX/)).toBeVisible();
-  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".countdown")).toContainText("TO RACE");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 
-  await page.screenshot({ path: "test-results/screens/1-today.png", fullPage: true });
-  // Start the gym session; "last time" comes from the Hevy import.
-  const card = page.locator(".card", { hasText: "Legs + abs" });
-  await card.getByRole("button", { name: "Start" }).click();
-  await expect(page.locator(".last").filter({ hasText: "Last (" }).first()).toBeVisible();
-  // Blocks, sticky workout clock, bodyweight placeholder.
-  for (const h of ["Warm-up", "Workout", "Cool-down"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
+  // Start the lifting session: sections, workout clock, the current exercise open.
+  await page.getByRole("button", { name: "START SESSION" }).click();
+  for (const h of ["WARM-UP", "WORKOUT", "COOL-DOWN"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
   await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Air Bike" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start Air Bike set 1" })).toBeVisible();
+  // Bodyweight placeholder; "last time" comes from the Hevy import.
+  await page.getByRole("button", { name: /^Nordic Hamstrings Curls/ }).click();
   await expect(page.getByLabel("Nordic Hamstrings Curls set 1 kg")).toHaveAttribute("placeholder", "BW");
-  await expect(page.getByRole("button", { name: /^Air Bike set 1 timer/ })).toHaveText("▶ 4:00");
+  await page.getByRole("button", { name: /^Goblet Squat/ }).click();
+  await expect(page.locator(".ex-last")).toContainText("Last ");
 
-  await page.screenshot({ path: "test-results/screens/2-log.png", fullPage: true });
-  // Offline: one control per set (start → stop = done, empty fields take the plan), undo prompt, RPE, notes, finish.
+  // Offline: one control per set (start → stop = done, empty fields take the plan), undo prompt.
   await context.setOffline(true);
-  const goblet1 = page.getByRole("button", { name: /^Goblet Squat set 1 timer/ });
-  await goblet1.click();
-  await expect(goblet1).toHaveText(/^■ /);
-  await goblet1.click();
-  await expect(page.locator(".rest")).toBeVisible();
-  await expect(goblet1).toHaveAccessibleName(/done/);
+  await page.getByRole("button", { name: "Start Goblet Squat set 1" }).click();
+  await page.getByRole("button", { name: "Stop Goblet Squat set 1" }).click();
+  await expect(page.getByRole("timer", { name: "Rest" })).toBeVisible();
+  const goblet1 = page.getByRole("button", { name: /^Goblet Squat set 1 done/ });
+  await expect(goblet1).toBeVisible();
   await expect(page.getByLabel("Goblet Squat set 1 kg")).toHaveValue("25");
   await goblet1.click();
   await expect(page.getByText("Undo this set?")).toBeVisible();
-  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByRole("button", { name: "KEEP" }).click();
+  await page.getByRole("region", { name: "Cool-down" }).getByRole("button", { name: "+ Add exercise" }).click();
   await page.getByLabel("Exercise name (cooldown)").fill("Couch stretch");
-  await page.getByRole("button", { name: "+ Add exercise" }).last().click();
-  await expect(page.getByRole("heading", { name: "Couch stretch" })).toBeVisible();
-  await page.screenshot({ path: "test-results/screens/2b-log-done-set.png", fullPage: false });
-  await page.getByRole("button", { name: "7", exact: true }).click();
-  await page.getByLabel("Notes for the coach").fill("e2e offline");
-  await page.getByRole("button", { name: "Finish session" }).click();
+  await page.getByRole("button", { name: "ADD", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Couch stretch/ })).toBeVisible();
+
+  // Finish sheet: RPE, notes, save.
+  await page.getByRole("button", { name: "FINISH" }).click();
+  const sheet = page.getByRole("dialog", { name: "Finish session" });
+  await sheet.getByRole("button", { name: "7", exact: true }).click();
+  await sheet.getByLabel(/notes for the coach/i).fill("e2e offline");
+  await sheet.getByRole("button", { name: "SAVE SESSION" }).click();
   await expect(page.getByText("Offline · saved on this phone")).toBeVisible();
-  await expect(card.getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^VIEW YOUR LOG/ })).toBeVisible();
   expect(await (await rest("session_logs?source=eq.app&select=id")).json()).toEqual([]);
 
   // Reload while offline: the service worker serves the app, IndexedDB the data.
   await page.reload();
-  await expect(page.locator(".card", { hasText: "Legs + abs" }).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^VIEW YOUR LOG/ })).toBeVisible();
 
   // Back online: the outbox flushes.
   await context.setOffline(false);
@@ -118,15 +109,11 @@ test("log a gym session offline and sync it when back online", async ({ page, co
   });
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
-  // History shows it next to the Hevy imports.
-  await page.getByRole("button", { name: "History" }).click();
-  await expect(page.getByRole("button", { name: /^Mon 30 Nov Legs \+ abs/ })).toBeVisible();
-  await expect(page.getByText(/· Hevy/).first()).toBeVisible();
+  // The Log tab shows it next to the Hevy imports.
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^MON 30 Legs \+ abs/ })).toBeVisible();
+  await expect(page.getByText("Hevy", { exact: true }).first()).toBeVisible();
 
-  await page.screenshot({ path: "test-results/screens/3-history.png", fullPage: true });
-  // ✎ note reaches app_feedback.
-  await page.getByRole("button", { name: "Note about the app" }).click();
-  await page.getByLabel("Note about the app").last().fill("e2e note");
-  await page.getByRole("button", { name: "Save note" }).click();
-  await expect.poll(async () => (await (await rest("app_feedback?text=eq.e2e%20note&select=screen")).json()).length).toBe(1);
+  // ✎ lives only in the workout.
+  await expect(page.getByRole("button", { name: "Note about the app" })).toHaveCount(0);
 });

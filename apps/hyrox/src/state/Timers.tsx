@@ -2,13 +2,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { beep, useNow } from "../lib/timers";
 
-interface Rest { end: number; beeped: boolean }
+/** `next` = what comes after the rest ("Set 2", "Burpee broad jump"), shown on the rest bar. */
+interface Rest { end: number; beeped: boolean; next: string }
 interface Stopwatch { key: string; t0: number }
 
 interface TimersCtx {
   rest: Rest | null;
   sw: Stopwatch | null;
-  startRest: (seconds: number | null) => void;
+  startRest: (seconds: number | null, next?: string) => void;
   adjustRest: (deltaSeconds: number) => void;
   clearRest: () => void;
   startSw: (key: string) => void;
@@ -34,9 +35,9 @@ export function TimersProvider({ children }: { children: ReactNode }) {
     }
   }, [now, rest]);
 
-  const startRest = useCallback((s: number | null) => { if (s) setRest({ end: Date.now() + s * 1000, beeped: false }); }, []);
+  const startRest = useCallback((s: number | null, next = "") => { if (s) setRest({ end: Date.now() + s * 1000, beeped: false, next }); }, []);
   const adjustRest = useCallback((d: number) =>
-    setRest((r) => (r ? { end: r.end + d * 1000, beeped: d > 0 ? false : r.beeped } : r)), []);
+    setRest((r) => (r ? { ...r, end: r.end + d * 1000, beeped: d > 0 ? false : r.beeped } : r)), []);
   const clearRest = useCallback(() => setRest(null), []);
   const startSw = useCallback((key: string) => { setSw({ key, t0: Date.now() }); setRest(null); }, []);
   const stopSw = useCallback(() => {

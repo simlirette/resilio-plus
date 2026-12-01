@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#FF6B1A}a:hover{color:#FF8A47}
+</style>
+</helmet>
+<div style="width: 390px; height: 1120px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden">
+  <div style="padding: 20px 18px 100px; display: flex; flex-direction: column; gap: 22px">
+
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 30px; letter-spacing: 0.08em; line-height: 1.1">PROGRESS</span>
+      <span style="font-size: 14px; color: #8D8D93">Base block · week 1 of 20</span>
+    </div>
+
+    <!-- This week -->
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <div style="border-radius: 14px; background: #151517; border: 1px solid #2A2A2E; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93">SESSIONS THIS WEEK</span>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums">1<span style="font-size: 20px; color: #8D8D93"> / 9</span></span>
+        <div style="display: flex; gap: 3px">
+          <sc-for list="{{ sessionDots }}" as="s" hint-placeholder-count="9"><div style="flex: 1; height: 6px; border-radius: 2px; background: {{ s.bg }}"></div></sc-for>
+        </div>
+      </div>
+      <div style="border-radius: 14px; background: #151517; border: 1px solid #2A2A2E; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93">RUN THIS WEEK</span>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums">0<span style="font-size: 20px; color: #8D8D93"> / 14 km</span></span>
+        <div style="height: 6px; border-radius: 2px; background: #2A2A2E"></div>
+      </div>
+    </section>
+
+    <!-- Weekly run km -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">RUN KM PER WEEK</span>
+      </div>
+      <span style="font-size: 14px; color: #C9C9CD">Under 6 km a week for the last 5 weeks. This week's plan restarts at 14 km.</span>
+      <div style="display: flex; align-items: flex-end; gap: 5px; height: 130px; border-bottom: 1px solid #2A2A2E">
+        <sc-for list="{{ runWeeks }}" as="w" hint-placeholder-count="12">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 130px">
+            <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; color: {{ w.labelColor }}; font-variant-numeric: tabular-nums">{{ w.km }}</span>
+            <div style="width: 100%; height: {{ w.h }}; border-radius: 3px 3px 0 0; background: {{ w.bg }}; border: {{ w.border }}; box-sizing: border-box"></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #8D8D93"><span>14 Sep · half marathon</span><span style="color: #FF6B1A">This week · plan</span></div>
+    </section>
+
+    <!-- Key lifts -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">KEY LIFTS · BEST WORKING SET</span>
+      </div>
+      <sc-for list="{{ lifts }}" as="l" hint-placeholder-count="4">
+        <button style="display: grid; grid-template-columns: minmax(0, 1fr) auto 56px; gap: 12px; align-items: center; min-height: 56px; padding: 6px 12px; border-radius: 12px; border: 1px solid #2A2A2E; background: #151517; color: #F5F5F2; text-align: left">
+          <div style="display: flex; flex-direction: column; min-width: 0">
+            <span style="font-size: 15px; font-weight: 500">{{ l.name }}</span>
+            <span style="font-size: 12px; color: #8D8D93">{{ l.when }}</span>
+          </div>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums">{{ l.best }}</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 15px; text-align: right; color: {{ l.deltaColor }}; font-variant-numeric: tabular-nums">{{ l.delta }}</span>
+        </button>
+      </sc-for>
+      <span style="font-size: 12px; color: #8D8D93">Change vs the session before. Tap a lift for its full history.</span>
+    </section>
+
+    <!-- Stations -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">HYROX STATION TESTS</span>
+      </div>
+      <div style="border-radius: 12px; border: 1px dashed #3A3A3F; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 15px; font-weight: 500">No station test yet</span>
+        <span style="font-size: 13px; color: #8D8D93; line-height: 1.45">Times appear here once you log a test the coach plans, like SkiErg 1000 m or row 1000 m, with your best and the trend.</span>
+      </div>
+    </section>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 80px; box-sizing: border-box; padding: 8px 8px 22px; background: #0A0A0B; border-top: 1px solid #2A2A2E; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="Today.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="Plan.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Plan</a>
+    <a href="Log.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #8D8D93; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Log</a>
+    <a href="Progress.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #FF6B1A; text-decoration: none; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/></svg>Progress</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sessionDots = Array.from({ length: 9 }, (_, i) => ({ bg: i < 1 ? '#F5F5F2' : '#2A2A2E' }));
+    const km = [30.9, 3.9, 0, 4.8, 4.5, 25.0, 0, 3.0, 0, 5.3, 1.9];
+    const max = 31, H = 104;
+    const runWeeks = km.map((k) => ({
+      km: k ? (k >= 10 ? Math.round(k) : k.toFixed(1)) : '0',
+      h: Math.max(2, Math.round(k / max * H)) + 'px', bg: '#5A5A60', border: '0', labelColor: '#8D8D93'
+    }));
+    runWeeks.push({ km: '14', h: Math.round(14 / max * H) + 'px', bg: 'transparent', border: '1.5px dashed #FF6B1A', labelColor: '#FF6B1A' });
+    const lifts = [
+      { name: 'Goblet squat', when: 'Today · 30 Nov', best: '25 × 8', delta: '+5 kg', deltaColor: '#F5F5F2' },
+      { name: 'Bulgarian split squat', when: 'Today · 30 Nov', best: '25 × 10', delta: '+7 kg', deltaColor: '#F5F5F2' },
+      { name: 'Romanian deadlift', when: 'Today · 30 Nov', best: '50 × 10', delta: '=', deltaColor: '#8D8D93' },
+      { name: 'Incline DB press', when: '28 Nov', best: '32.5 × 6', delta: '+2.5 kg', deltaColor: '#F5F5F2' }
+    ];
+    return { sessionDots, runWeeks, lifts };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exercise history</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 860px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif">
+  <div style="padding: 14px 16px 12px; display: flex; align-items: center; border-bottom: 1px solid #2A2A2E">
+    <a href="Progress.dc.html" style="height: 44px; padding: 0 12px 0 6px; box-sizing: border-box; border-radius: 12px; border: 1px solid #2A2A2E; color: #F5F5F2; display: flex; align-items: center; gap: 4px; font-size: 15px; text-decoration: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Progress</a>
+  </div>
+
+  <div style="padding: 16px 18px 32px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8D8D93">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"></path></svg>Lifting · 15 sessions since March</span>
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; letter-spacing: 0.04em; line-height: 1.05">INCLINE DB PRESS</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: #151517; border: 1px solid #2A2A2E; padding: 10px 0">
+      <div style="display: flex; flex-direction: column; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">32.5 × 6</span><span style="font-size: 12px; color: #8D8D93">Last · 28 Nov</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; border-left: 1px solid #2A2A2E"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">36.5 × 8</span><span style="font-size: 12px; color: #8D8D93">Best · Mar–Apr</span></div>
+      <div style="display: flex; flex-direction: column; align-items: center; border-left: 1px solid #2A2A2E"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px">32.5</span><span style="font-size: 12px; color: #8D8D93">Next · Tue 1 Dec</span></div>
+    </div>
+
+    <!-- Chart -->
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">BEST SET PER SESSION · KG</span>
+      </div>
+      <span style="font-size: 14px; color: #C9C9CD">Down to 25 kg after the summer break, back to 32.5 kg in seven weeks.</span>
+      <svg width="354" height="190" viewBox="0 0 354 190" role="img" aria-label="Best set weight per session, from 36.5 kg in March down to 25 kg in October and back up to 32.5 kg in November">
+        <line x1="34" x2="350" y1="{{ y40 }}" y2="{{ y40 }}" stroke="#1E1E21"></line>
+        <line x1="34" x2="350" y1="{{ y30 }}" y2="{{ y30 }}" stroke="#1E1E21"></line>
+        <line x1="34" x2="350" y1="{{ y20 }}" y2="{{ y20 }}" stroke="#2A2A2E"></line>
+        <text x="0" y="{{ y40t }}" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif">40</text>
+        <text x="0" y="{{ y30t }}" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif">30</text>
+        <text x="0" y="{{ y20t }}" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif">20</text>
+        <line x1="{{ gapX }}" x2="{{ gapX }}" y1="14" y2="166" stroke="#2A2A2E" stroke-dasharray="3 4"></line>
+        <text x="{{ gapXt }}" y="182" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif" text-anchor="middle">summer break</text>
+        <path d="{{ path }}" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linejoin="round"></path>
+        <sc-for list="{{ pts }}" as="p" hint-placeholder-count="15">
+          <circle cx="{{ p.x }}" cy="{{ p.y }}" r="{{ p.r }}" fill="{{ p.fill }}"></circle>
+        </sc-for>
+        <text x="350" y="{{ lastLabelY }}" fill="#FF6B1A" font-size="13" font-weight="600" font-family="Inter, sans-serif" text-anchor="end">32.5</text>
+        <text x="34" y="182" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif">Mar</text>
+        <text x="350" y="182" fill="#8D8D93" font-size="11" font-family="Inter, sans-serif" text-anchor="end">Nov</text>
+      </svg>
+    </section>
+
+    <!-- Sessions -->
+    <section style="display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; gap: 10px; padding-bottom: 4px">
+        <div style="width: 4px; height: 16px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">RECENT SESSIONS</span>
+      </div>
+      <sc-for list="{{ recent }}" as="r" hint-placeholder-count="6">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 11px 0; border-bottom: 1px solid #1E1E21">
+          <span style="font-size: 15px; color: #C9C9CD">{{ r.d }}</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 18px; color: #F5F5F2; font-variant-numeric: tabular-nums">{{ r.s }}</span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const d = [['28 Mar', 36.5, 8], ['31 Mar', 36.5, 8], ['6 Apr', 36.5, 8], ['26 May', 34, 8], ['30 May', 32, 8], ['3 Jun', 32, 8], ['18 Aug', 34, 8],
+      ['8 Oct', 25, 8], ['19 Oct', 27.5, 8], ['25 Oct', 27.5, 9], ['4 Nov', 27.5, 8], ['16 Nov', 27.5, 8], ['21 Nov', 27.5, 9], ['25 Nov', 30, 12], ['28 Nov', 32.5, 6]];
+    const X0 = 40, X1 = 342, top = 14, bot = 166, lo = 20, hi = 40;
+    const Y = (v) => Math.round(bot - (v - lo) / (hi - lo) * (bot - top));
+    const X = (i) => Math.round(X0 + i * (X1 - X0) / (d.length - 1));
+    const pts = d.map((p, i) => ({ x: X(i), y: Y(p[1]), r: i === d.length - 1 ? 5 : 3.5, fill: i === d.length - 1 ? '#FF6B1A' : '#C9C9CD' }));
+    const path = pts.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
+    const gapX = Math.round((X(6) + X(7)) / 2);
+    const recent = d.slice().reverse().slice(0, 6).map((p) => ({ d: p[0], s: p[1] + ' kg × ' + p[2] }));
+    return { pts, path, gapX, gapXt: gapX, y40: Y(40), y30: Y(30), y20: Y(20), y40t: Y(40) + 4, y30t: Y(30) + 4, y20t: Y(20) + 4,
+      lastLabelY: Y(32.5) - 12, recent };
+  }
+}
+</script>
+</body>
+</html>

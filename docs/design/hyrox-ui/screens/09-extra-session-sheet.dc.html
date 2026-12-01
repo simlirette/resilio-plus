@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log an extra session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #050506; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end">
+  <div aria-hidden="true" style="position: absolute; inset: 0; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; opacity: 0.22">
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: 0.06em">HYROX DOUBLES</span>
+    <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 84px; line-height: 0.85">138</span>
+    <div style="height: 220px; border-radius: 16px; background: #151517"></div>
+    <div style="height: 60px; border-radius: 14px; background: #FF6B1A"></div>
+  </div>
+
+  <div role="dialog" aria-label="Log an extra session" style="position: relative; background: #151517; border-top: 1px solid #2A2A2E; border-radius: 22px 22px 0 0; padding: 10px 18px 30px; display: flex; flex-direction: column; gap: 16px">
+    <div style="width: 40px; height: 5px; border-radius: 3px; background: #3A3A3F; align-self: center"></div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; letter-spacing: 0.06em; line-height: 1.1">EXTRA SESSION</span>
+      <span style="font-size: 14px; color: #8D8D93">Something the plan didn't include. The coach sees it on Sunday.</span>
+    </div>
+
+    <div role="radiogroup" aria-label="Session type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button onClick="{{ pickLift }}" role="radio" aria-checked="{{ isLift }}" style="height: 132px; border-radius: 16px; border: 2px solid {{ liftBorder }}; background: {{ liftBg }}; color: #F5F5F2; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 14px; text-align: left">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.06em">LIFTING</span><span style="font-size: 12px; color: #8D8D93">Add exercises as you go</span></span>
+      </button>
+      <button onClick="{{ pickHyrox }}" role="radio" aria-checked="{{ isHyrox }}" style="height: 132px; border-radius: 16px; border: 2px solid {{ hyroxBorder }}; background: {{ hyroxBg }}; color: #F5F5F2; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 14px; text-align: left">
+        <span aria-hidden="true" style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 0.9">H</span>
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.06em">HYROX</span><span style="font-size: 12px; color: #8D8D93">Pick stations and rounds</span></span>
+      </button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #0A0A0B; border: 1px solid #2A2A2E">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 1.5L9 7h3l3 4 5 1.2c1.2.3 2 1.2 2 2.3V16H3z"/><path d="M3 19.5h19"/><path d="M10.5 9.5l1.2 1.6M12.8 8.8l1.2 1.6"/></svg>
+      <span style="font-size: 13px; line-height: 1.4; color: #C9C9CD">Extra runs need nothing here: they arrive from Strava on their own.</span>
+    </div>
+
+    <div style="display: flex; gap: 10px">
+      <button style="flex: 1; height: 56px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.08em">CANCEL</button>
+      <button style="flex: 2; height: 56px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z" fill="#0A0A0B"/></svg>START</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kind = (this.state && this.state.kind) || 'lift';
+    const lift = kind === 'lift';
+    return { isLift: lift, isHyrox: !lift,
+      pickLift: () => this.setState({ kind: 'lift' }), pickHyrox: () => this.setState({ kind: 'hyrox' }),
+      liftBorder: lift ? '#FF6B1A' : '#2A2A2E', liftBg: lift ? 'rgba(255,107,26,0.08)' : '#0A0A0B',
+      hyroxBorder: lift ? '#2A2A2E' : '#FF6B1A', hyroxBg: lift ? '#0A0A0B' : 'rgba(255,107,26,0.08)' };
+  }
+}
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ describe("dates", () => {
   it("labels days Monday-first", () => {
     expect(dayLabel("2026-11-30")).toBe("Mon 30 Nov");
     expect(shortDate("2026-11-28")).toBe("28 Nov");
+    expect(shortDate("2026-09-14")).toBe("14 Sep");
   });
   it("counts days between", () => {
     expect(daysBetween("2026-11-30", "2027-04-17")).toBe(138);

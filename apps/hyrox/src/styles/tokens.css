@@ -1,16 +1,32 @@
-/* v0 palette: chalk-white board by day, black slate at night, one signal orange for actions.
-   The only place colours are defined in this app. */
+/* v2 race-day palette (docs/design/hyrox-ui/README.md). Dark only. The only place colours are defined.
+   Orange = only "what to do now". Done is quiet grey, never green. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f3f4f1, #101315);
-  --card: light-dark(#ffffff, #1a1e21);
-  --ink: light-dark(#14181b, #eef0ec);
-  --mute: light-dark(#646b70, #9aa2a7);
-  --line: light-dark(#dfe2dd, #2b3135);
-  --acc: #ff5a1f;
-  --acc-ink: #ffffff;
-  --soft: light-dark(#fff1ea, #2a1c15);
-  --good: #2fae5f;
-  --scrim: #0007;
-  --shadow: #0003;
+  color-scheme: dark;
+  --bg: #0A0A0B;
+  --surface: #151517;
+  --surface-2: #1E1E21;
+  --line: #2A2A2E;
+  --line-strong: #3A3A3F;
+  --text: #F5F5F2;
+  --text-2: #C9C9CD;
+  --text-3: #8D8D93;
+  --text-4: #6E6E74;
+  --accent: #FF6B1A;
+  --on-accent: #0A0A0B;
+  --scrim: #050506;
+  --accent-glow: rgba(255, 107, 26, 0.18);
+  --on-accent-line: rgba(10, 10, 11, 0.35);
+
+  /* V1 names, kept so the screens not redesigned yet use the new palette. */
+  --card: var(--surface);
+  --ink: var(--text);
+  --mute: var(--text-3);
+  --acc: var(--accent);
+  --acc-ink: var(--on-accent);
+  --soft: var(--surface-2);
+  --good: var(--text-3);
+  --shadow: rgba(0, 0, 0, 0.5);
+
+  --font-display: "Barlow Condensed", Inter, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
 }
