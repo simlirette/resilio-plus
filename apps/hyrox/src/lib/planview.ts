@@ -2,8 +2,8 @@
 // the session detail page. Pure; built from the plan and the logs only (missing data → null / "—").
 import { addDays, cap, dayLabel, daysBetween, fmtS, monShort, parseIso, shortDate, toIso } from "./dates";
 import { inferSection } from "./logs";
-import { currentPhase, sessionsOn, weekProgress } from "./plan";
-import type {
+import { prepTarget, currentPhase, sessionsOn, weekProgress } from "./plan";
+import type { HyroxPrep,
   HyroxSession, Kind, LogMap, Plan, PlannedExercise, PlanWeek, RunWorkout, SessionRef, StrengthSession,
 } from "./types";
 
@@ -209,7 +209,13 @@ export interface DetailItem { name: string; target: string; sub: string }
 export interface Detail {
   kindLabel: string; when: string; title: string; stats: { v: string; k: string }[]; notes: string;
   listTitle: string; items: DetailItem[];
+  /** HYROX warm-up / cool-down lists around the rounds (empty when the coach wrote none). */
+  before?: { title: string; items: DetailItem[] };
+  after?: { title: string; items: DetailItem[] };
 }
+
+const prepDetail = (list: HyroxPrep[] | null | undefined): DetailItem[] =>
+  (list ?? []).map((p) => ({ name: p.title, target: prepTarget(p), sub: p.notes ?? "" }));
 
 export function detailModel(s: SessionRef): Detail {
   const p = s.planned;
@@ -270,6 +276,8 @@ export function detailModel(s: SessionRef): Detail {
       name: stationName(g), target: stationTarget(g),
       sub: [g.rest_after_seconds ? `rest ${fmtS(g.rest_after_seconds)}` : "", g.notes ?? ""].filter(Boolean).join(" · "),
     })),
+    ...(h.warmup?.length ? { before: { title: "WARM-UP", items: prepDetail(h.warmup) } } : {}),
+    ...(h.cooldown?.length ? { after: { title: "COOL-DOWN", items: prepDetail(h.cooldown) } } : {}),
   };
 }
 
