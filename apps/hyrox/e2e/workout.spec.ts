@@ -19,7 +19,7 @@ test.beforeEach(async () => {
 test("lifting: timer states, undo, ⓘ, fold/unfold, rest bar, minimise, app note, finish sheet", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-11-30T17:00:00"));
   await signIn(page);
-  await page.locator(".card", { hasText: "Legs + abs" }).getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "START SESSION" }).click();
 
   // Session coach note: one collapsed row above WARM-UP.
   const sessionNote = page.getByRole("button", { name: "Session coach note" });
@@ -127,7 +127,7 @@ test("lifting: timer states, undo, ⓘ, fold/unfold, rest bar, minimise, app not
 test("HYROX: rounds fold into a strip, station timer + undo, rest names the next station", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-12-02T17:00:00"));
   await signIn(page);
-  await page.locator(".card", { hasText: "HYROX technique" }).getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "START SESSION" }).click();
   await doSet(page, "Farmers carry", 1100);
   for (const s of ["Sandbag lunges", "Burpee broad jump", "Wall balls"]) await doSet(page, s);
 
@@ -165,7 +165,7 @@ test("HYROX: rounds fold into a strip, station timer + undo, rest names the next
 test("a session without a planned warm-up still shows WARM-UP, empty, to log one", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-12-01T17:00:00"));
   await signIn(page);
-  await page.locator(".card", { hasText: "Push" }).getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "START SESSION" }).click();
   const warm = page.getByRole("region", { name: "Warm-up" });
   await expect(warm.getByRole("heading", { name: "WARM-UP", exact: true })).toBeVisible();
   await expect(warm.getByRole("button")).toHaveCount(1);

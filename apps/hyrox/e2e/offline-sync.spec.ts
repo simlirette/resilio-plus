@@ -43,12 +43,11 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await signIn(page);
 
   // Today: plan loaded from Supabase.
-  await expect(page.getByText(/days to HYROX/)).toBeVisible();
+  await expect(page.locator(".countdown")).toContainText("TO RACE");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 
   // Start the lifting session: sections, workout clock, the current exercise open.
-  const card = page.locator(".card", { hasText: "Legs + abs" });
-  await card.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "START SESSION" }).click();
   for (const h of ["WARM-UP", "WORKOUT", "COOL-DOWN"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
   await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Air Bike" })).toBeVisible();
@@ -82,12 +81,12 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await sheet.getByLabel(/notes for the coach/i).fill("e2e offline");
   await sheet.getByRole("button", { name: "SAVE SESSION" }).click();
   await expect(page.getByText("Offline · saved on this phone")).toBeVisible();
-  await expect(card.getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^VIEW YOUR LOG/ })).toBeVisible();
   expect(await (await rest("session_logs?source=eq.app&select=id")).json()).toEqual([]);
 
   // Reload while offline: the service worker serves the app, IndexedDB the data.
   await page.reload();
-  await expect(page.locator(".card", { hasText: "Legs + abs" }).getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^VIEW YOUR LOG/ })).toBeVisible();
 
   // Back online: the outbox flushes.
   await context.setOffline(false);

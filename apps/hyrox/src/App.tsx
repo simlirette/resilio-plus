@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { todayIso } from "./lib/dates";
+import { addDays, parseIso, todayIso } from "./lib/dates";
 import { buildLastIndex } from "./lib/history";
 import { markMissed, newExtraLog, newPlannedLog } from "./lib/logs";
 import { weekIndexOf } from "./lib/plan";
@@ -51,6 +51,8 @@ function useWakeLock(on: boolean) {
 }
 
 const nowIso = () => new Date().toISOString();
+/** Month view opens on the month of this week's Sunday (30 Nov → December), so the whole week is in it. */
+const weekMonth = (date: string) => addDays(date, 6 - ((parseIso(date).getDay() + 6) % 7)).slice(0, 7);
 
 /** Today's date, refreshed when the app comes back to the foreground on a new day. */
 function useToday() {
@@ -70,7 +72,7 @@ function Shell() {
   const today = useToday();
   const [view, setView] = useState<View>("today");
   const [open, setOpen] = useState<Open>(null);
-  const [planUi, setPlanUiState] = useState<PlanUi>(() => ({ view: "week", week: 0, month: today.slice(0, 7), day: today }));
+  const [planUi, setPlanUiState] = useState<PlanUi>(() => ({ view: "week", week: 0, month: weekMonth(today), day: today }));
   const setPlanUi = (p: Partial<PlanUi>) => setPlanUiState((u) => ({ ...u, ...p }));
   /** Session details page (03), opened from Plan or from Today's Tomorrow row. */
   const [detail, setDetail] = useState<{ s: SessionRef; from: string } | null>(null);
@@ -115,7 +117,7 @@ function Shell() {
   const go = (v: View) => {
     leave();
     setDetail(null);
-    if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: today.slice(0, 7), day: today });
+    if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     setView(v);
   };
   const act = {
