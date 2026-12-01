@@ -12,6 +12,10 @@ class WeeklyApproval(BaseModel):
     week_number: int = Field(..., ge=1, description="Approved week number")
     approved_at: str = Field(..., description="ISO timestamp of approval")
     approved_file: str = Field(..., description="Path to approved weekly JSON payload")
+    note: Optional[str] = Field(
+        default=None,
+        description="Who or what approved the week (e.g. standing approval - automated run)",
+    )
 
 
 class ApprovalState(BaseModel):

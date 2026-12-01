@@ -543,6 +543,40 @@ resilio hyrox adherence --week N
 
 ---
 
+## Automation (weekly, unattended)
+
+Task Scheduler runs `scripts/automation/weekly_adjust.ps1` every Sunday 07:30 (local time; runs
+as soon as possible after a missed start; only while the user is logged on). It plans NEXT week
+(Monday-Sunday) from the approved macro plan with a standing approval, inside fixed limits.
+
+- **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`,
+  Google Calendar auth, plan snapshot, stop conditions -> `data/plans/auto_runs/<date>/context.json`.
+- **Coach** (`claude -p`, prompt `scripts/automation/weekly_adjust_prompt.md`, permissions
+  `scripts/automation/claude_settings.json`, `dontAsk`): status, week, weather, then the
+  weekly-plan-generate workflow (+ `lift suggest-loads`, `hyrox fill-targets` when the week has
+  HYROX). `weekly_gate.py check` enforces the limits; `weekly_gate.py approve` is the only way to
+  approve (`approvals approve-week --note "standing approval – automated run"`); then the
+  weekly-plan-apply steps and `plan week --week N` verification.
+- **Finalize** (`weekly_gate.py finalize`): audit vs snapshot (any drift -> roll back), calendar
+  sync for week N, report `data/plans/auto_runs/YYYY-MM-DD.md`, log in `auto_runs/logs/`.
+
+**Standing approval limits**: macro plan never changed (phase, dates, recovery flag, hints copied
+verbatim); weekly volume within +-10 % of the macro target; sessions may move, intensity may be
+lowered, never raised (quality count/types per hints, systemic load <= macro + 10 %); loads only
+from the tools; `plan validate-week` clean. **No Hevy push, ever** (program fixed for the mesocycle).
+
+**Stop conditions** (nothing applied, current plan kept, Calendar event "Resilio: review week N"
+on Sunday 18:00 with the reason): sync/auth failure (Strava, Hevy, Google); validate-week errors
+or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory or activity notes (last 7 days);
+more than half of last week's due sessions missed; no approved macro plan or next week beyond it.
+
+Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply, no calendar
+writes; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:
+`.\scripts\automation\register_task.ps1 [-Unregister]`. In a coach session, read the latest
+report when the athlete asks what the automation did.
+
+---
+
 ## Error Handling
 
 See `docs/coaching/cli/core_concepts.md` for exit codes, JSON envelopes, and error handling patterns.
