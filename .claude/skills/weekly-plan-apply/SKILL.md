@@ -41,7 +41,8 @@ Apply Progress:
 - [ ] Step 1: Verify approval state
 - [ ] Step 2: Validate payload
 - [ ] Step 3: Apply (populate)
-- [ ] Step 3.5: Push lifting to Hevy (if strength sessions)
+- [ ] Step 3.4: Push the week to the HYROX app
+- [ ] Step 3.5: Hevy push (off; only with lifting.hevy_enabled and a program change)
 - [ ] Step 4: Confirm workouts persisted
 ```
 
@@ -69,8 +70,20 @@ The command automatically synchronizes the changed week to Google Calendar. Chec
 saved: return a blocking checklist for the Calendar failure and do NOT populate
 the week again.
 
+**Step 3.4 — Push the week to the HYROX app (always, next to the calendar sync):**
+```bash
+resilio app push --week <WEEK_NUMBER>
+```
+The athlete sees and logs the plan in the HYROX app; without this step the app shows
+"not generated yet" for the week. Idempotent: it replaces the app sessions of that week
+and never touches the athlete's logs. If it fails (`error_type` config/auth/network/
+api_error), the plan is already saved: return a blocking checklist with the error and
+`next_steps`. Do NOT re-populate; retry only the push.
+
 <!-- lifting:sp4 -->
-**Step 3.5 — Hevy program push (ONLY on a program change):**
+**Step 3.5 — Hevy program push (OFF: the HYROX app replaced Hevy):**
+Skip unless `lifting.hevy_enabled` is true in `config/settings.yaml` (it is false; with the
+flag off `lift push` refuses with `error_type: config`). When it is on, same rule as before:
 ```bash
 resilio lift push --week <WEEK_NUMBER>
 ```

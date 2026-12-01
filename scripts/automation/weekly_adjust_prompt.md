@@ -10,10 +10,25 @@ The launch message gives `MODE` (`dry` or `live`), `RUN_DATE` and `RUN_DIR`.
 ## What already happened
 
 The wrapper ran `scripts/automation/weekly_gate.py precheck` before you started:
-Strava sync, Hevy `lift sync`, Google Calendar auth, a snapshot of the plan, and every
-stop condition (ACWR, missed sessions, injury/illness/pain notes, macro coverage).
+Strava sync, `lift sync` (HYROX app logs -> lifting history), Google Calendar auth, a
+snapshot of the plan, what the athlete logged in the HYROX app last week, and every stop
+condition (ACWR, missed sessions, injury/illness/pain notes, macro coverage).
 Read `RUN_DIR/context.json` first. It holds the target week, the macro target, the
-allowed volume range, and `blockers`.
+allowed volume range, `blockers`, and `app`.
+
+## What the athlete told you in the app (`context.json` -> `app`)
+
+- `missed`: planned sessions the athlete marked missed, with the reason in `notes`.
+- `flagged`: sessions the athlete flagged for the coach (`flag_for_coach`), with `notes`.
+- `notes`: every logged session with a note (RPE, how it felt, equipment issues).
+- `health_words`: keyword hits per note. A hit is NOT a verdict ("No pain" hits "pain"):
+  read the note. Block (decision `blocked`, quote the note) only when a note reports a real
+  problem: pain, injury, illness, or a sharp change the plan must answer.
+
+Use them: a missed key session is not made up by stacking; a "could go heavier" note is
+for `lift suggest-loads` and the next mesocycle, not a load you type; an equipment note
+("air bike not available") changes the exercise choice only within the program. Cite in
+`### Signals considered` which app notes shaped the week.
 
 - `live` and `blockers` is non-empty: you would not have been started. If it happens,
   write the decision as `blocked` with those blockers and stop.
@@ -54,6 +69,10 @@ Anything outside the allowed commands is denied; do not try to work around a den
    - write the JSON to `RUN_DIR/weekly_plan_wN.json` (not /tmp);
    - lifting: copy the current program's sessions (`data/lifting/program.json`), then
      `poetry run resilio lift suggest-loads --file RUN_DIR/weekly_plan_wN.json`;
+   - every exercise carries `section` (`warmup` | `main` | `cooldown`) and every strength
+     session ends with a cool-down (`section: cooldown`, e.g. Stretching `527DA061`, 1 set,
+     `duration_seconds`); HYROX sessions get `warmup` / `cooldown` item lists (see the
+     weekly-plan-generate skill); never put the warm-up or cool-down only in `notes`;
    - HYROX: only if the week has `hyrox_sessions`, run
      `poetry run resilio hyrox fill-targets --file RUN_DIR/weekly_plan_wN.json`;
    - `poetry run resilio plan validate-week --file RUN_DIR/weekly_plan_wN.json`.
@@ -70,8 +89,10 @@ Anything outside the allowed commands is denied; do not try to work around a den
       `poetry run resilio plan validate-week --file ...`,
       `poetry run resilio plan populate --from-json RUN_DIR/weekly_plan_wN.json --validate`,
       then `poetry run resilio plan week --week N` and confirm `workouts` is non-empty.
-      Skip the Hevy push step. Do not re-populate on a calendar error.
-   The wrapper runs the calendar sync for week N and the final audit after you exit.
+      Skip the Hevy push step and the HYROX app push step (`resilio app push` is denied
+      here). Do not re-populate on a calendar error.
+   The wrapper runs the calendar sync and the HYROX app push for week N and the final audit
+   after you exit.
 
 ## Write before you exit (always, also when blocked)
 

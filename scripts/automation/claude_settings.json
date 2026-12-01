@@ -38,6 +38,7 @@
       "Bash(poetry run resilio hyrox adherence:*)",
       "Bash(poetry run resilio hyrox fill-targets:*)",
       "Bash(poetry run resilio hyrox estimate-load:*)",
+      "Bash(poetry run resilio app signals:*)",
       "Bash(poetry run python scripts/automation/weekly_gate.py check:*)"
     ],
     "deny": [
@@ -45,7 +46,9 @@
       "Bash(poetry run resilio approvals approve-macro:*)",
       "Bash(poetry run resilio approvals approve-vdot:*)",
       "Bash(poetry run resilio lift push:*)",
+      "Bash(poetry run resilio lift sync:*)",
       "Bash(poetry run resilio calendar:*)",
+      "Bash(poetry run resilio app push:*)",
       "Bash(poetry run resilio memory add:*)",
       "Bash(poetry run resilio goal:*)",
       "Bash(poetry run resilio auth:*)",
