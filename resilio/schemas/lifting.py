@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -271,6 +271,8 @@ class ExercisePrescription(BaseModel):
     rest_seconds: int = Field(default=90, ge=0, le=600)
     superset_group: Optional[int] = None
     notes: Optional[str] = None
+    # Block in the HYROX app (spec V2): warm-up, workout, cool-down. The app infers it when absent.
+    section: Optional[Literal["warmup", "main", "cooldown"]] = None
 
     model_config = ConfigDict(use_enum_values=True)
 
