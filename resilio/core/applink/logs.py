@@ -19,6 +19,7 @@ from resilio.core.applink.client import SupabaseRest
 from resilio.core.lifting.store import LiftingStore, is_app_workout_id
 from resilio.schemas.lifting import HevyExercise, HevySet, HevyWorkout
 
+
 class AppLogSyncSummary(BaseModel):
     fetched: int = 0
     added: int = 0
