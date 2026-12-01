@@ -13,6 +13,7 @@ function fakeRemote(over: Partial<Remote> = {}): Remote & { upserts: unknown[][]
   return {
     upserts,
     upsertLogs: vi.fn(async (rows) => { upserts.push(rows); }),
+    upsertOverrides: vi.fn(async (rows) => { upserts.push(rows); }),
     insertFeedback: vi.fn(async () => {}),
     fetchAll: vi.fn(async (): Promise<RemoteSnapshot> => ({ athleteId: "ath", plan: PLAN, logs: [] })),
     ...over,
@@ -140,5 +141,25 @@ describe("sync engine", () => {
     await sync.push();
     expect(remote.insertFeedback).toHaveBeenCalledWith([expect.objectContaining({ id: "f1", athlete_id: "ath" })]);
     expect(await store.outbox()).toHaveLength(0);
+  });
+});
+
+describe("overrides sync", () => {
+  const o = (d: string, at: string) => ({ planned_session_id: "w_1", new_date: d, moved_at: at, note: "", deleted: false, updated_at: at });
+
+  it("a move is cached, queued, pushed, and pulled moves merge (pending local kept)", async () => {
+    const store = fresh();
+    const remote = fakeRemote({ fetchAll: vi.fn(async () => ({ athleteId: "ath", plan: PLAN, logs: [], overrides: [o("2026-12-05", T(1))] })) });
+    const sync = createSync({ store, remote, isOnline: () => true, onStatus: () => {} });
+    await store.saveOverride(o("2026-12-03", T(2)));
+    expect((await store.getOverrides()).w_1.new_date).toBe("2026-12-03");
+    const got = await sync.pull();
+    expect(got!.overrides.w_1.new_date).toBe("2026-12-03"); // pending local move wins over the server copy
+    await sync.push();
+    expect(remote.upsertOverrides).toHaveBeenCalledWith([{ ...o("2026-12-03", T(2)), athlete_id: "ath" }]);
+    expect(await store.outbox()).toHaveLength(0);
+    const later = fakeRemote({ fetchAll: vi.fn(async () => ({ athleteId: "ath", plan: PLAN, logs: [], overrides: [o("2026-12-06", T(3))] })) });
+    const got2 = await createSync({ store, remote: later, isOnline: () => true, onStatus: () => {} }).pull();
+    expect(got2!.overrides.w_1.new_date).toBe("2026-12-06");
   });
 });

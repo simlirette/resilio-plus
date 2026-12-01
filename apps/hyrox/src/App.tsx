@@ -10,6 +10,7 @@ import AppNoteSheet from "./components/AppNoteSheet";
 import { Icon, type IconName } from "./components/Icon";
 import LiveBar from "./components/LiveBar";
 import ExtraSheet from "./components/ExtraSheet";
+import { CancelSheet, MoveSheet, StravaSheet } from "./components/PlannedActions";
 import { Sheet2 } from "./components/workout/parts";
 import WorkoutScreen from "./components/workout/WorkoutScreen";
 import ExerciseHistory from "./screens/ExerciseHistory";
@@ -85,6 +86,9 @@ function Shell() {
   const [logPage, setLogPage] = useState<{ id: string; from: string } | null>(null);
   const [liftPage, setLiftPage] = useState<string | null>(null);
   const [missRef, setMissRef] = useState<SessionRef | null>(null);
+  const [cancelRef, setCancelRef] = useState<SessionRef | null>(null);
+  const [logRef, setLogRef] = useState<SessionRef | null>(null);
+  const [moveRef, setMoveRef] = useState<SessionRef | null>(null);
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
@@ -143,6 +147,7 @@ function Shell() {
       if (existing(s.logId)?.status === "done") setLogPage({ id: s.logId, from: view === "plan" ? "Plan" : "Today" });
       else openRef(s);
     },
+    planned: { onCancel: setCancelRef, onLog: setLogRef, onMove: setMoveRef },
   };
   const onMissed = (s: SessionRef) => { setMissRef(s); setMissText(""); };
 
@@ -200,6 +205,12 @@ function Shell() {
           }}>MARK MISSED</button>
         </div>
       </Sheet2>
+
+      <CancelSheet s={cancelRef} onClose={() => setCancelRef(null)} />
+      <StravaSheet s={logRef} onClose={() => setLogRef(null)}
+        onLogged={(l) => { setLogRef(null); setDetail(null); setLogPage({ id: l.id, from: view === "plan" ? "Plan" : "Today" }); }}
+        onManual={(s) => { setLogRef(null); setDetail(null); openRef(s); }} />
+      <MoveSheet s={moveRef} today={today} onClose={() => setMoveRef(null)} />
 
       <ExtraSheet open={extraOpen} onClose={() => setExtraOpen(false)} onStart={startExtra} />
 

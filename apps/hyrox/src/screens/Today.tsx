@@ -1,5 +1,6 @@
 // 02 Today: race, days to race, block progress, today's session card(s) + START, Tomorrow, week stats.
 import { addDays, dayLabel } from "../lib/dates";
+import { movedLine } from "../lib/overrides";
 import { sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
 import {
   cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
@@ -39,6 +40,7 @@ function Card({ s, today }: { s: SessionRef; today: string }) {
     <section className="tcard" aria-label={s.title}>
       <div className="tcard-head"><span className="d">{dayTitle(today)}</span><span className="m">{cardMeta(s)}</span></div>
       <h2 className="tcard-title">{s.title}</h2>
+      {s.movedFrom && <span className="moved-line">{movedLine(s)}</span>}
       <div className="tcard-rows">
         {rows.map((r, i) => <div className="r" key={i}><span><Title title={r.name} /></span><span>{r.target}</span></div>)}
         {more ? <span className="more">{more}</span> : <span className="pad" />}

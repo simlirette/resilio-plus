@@ -1,5 +1,6 @@
 // 03 session details: full page over Plan / Today. When, title, 3 stats, coach note, then exercises (lifting),
 // structure (run) or rounds + stations (HYROX). Bottom: START SESSION / RESUME / the watch line / VIEW YOUR LOG.
+import { movedLine } from "../lib/overrides";
 import { detailModel } from "../lib/planview";
 import type { SessionRef } from "../lib/types";
 import { Icon } from "../components/Icon";
@@ -20,6 +21,7 @@ export default function SessionDetail({ s, from, today, onBack, ...act }: {
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="det-when">{d.when}</span>
           <h1 className="det-title">{d.title}</h1>
+          {s.movedFrom && <span className="moved-line">{movedLine(s)}</span>}
         </div>
         {d.stats.length > 0 && (
           <div className="det-stats">{d.stats.map((t) => <div key={t.k}><span className="v">{t.v}</span><span className="k">{t.k}</span></div>)}</div>

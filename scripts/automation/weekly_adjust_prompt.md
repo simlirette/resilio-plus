@@ -18,7 +18,13 @@ allowed volume range, `blockers`, and `app`.
 
 ## What the athlete told you in the app (`context.json` -> `app`)
 
-- `missed`: planned sessions the athlete marked missed, with the reason in `notes`.
+- `missed`: planned sessions the athlete marked missed or cancelled (CANCEL on a run), with the
+  reason in `notes` (e.g. "too cold, -8 °C").
+- `moved`: planned sessions the athlete moved to another day this week (`from_date` -> `to_date`,
+  optional `note`). The plan rows keep the coach's date; the move is the athlete's. Treat a moved
+  run as planned on `to_date`: count it there for load and adherence (done when Strava has the run
+  that day or the app logged it), never as missed on `from_date`. Don't undo a move; keep the
+  pattern in mind (e.g. runs moved off cold mornings) when placing next week's sessions.
 - `flagged`: sessions the athlete flagged for the coach (`flag_for_coach`), with `notes`.
 - `notes`: every logged session with a note (RPE, how it felt, equipment issues).
 - `health_words`: keyword hits per note. A hit is NOT a verdict ("No pain" hits "pain"):

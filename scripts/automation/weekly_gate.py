@@ -245,9 +245,11 @@ def app_signals(start: date, run_date: date) -> dict[str, Any]:
     return {"ok": True, "message": res["message"], **data}
 
 
-def apply_app_status(due: list[dict], last_week: dict, app: Optional[dict]) -> None:
+def apply_app_status(due: list[dict], last_week: dict, app: Optional[dict], run_date: Optional[date] = None) -> None:
     """The app is where the athlete says what happened: a planned session logged done there is
-    not missed, one marked missed there is missed (whatever Strava/Hevy matching found)."""
+    not missed, one marked missed (or cancelled) there is missed (whatever Strava/Hevy matching
+    found). A session moved in the app is due on its new day: it keeps ``moved_from`` and leaves
+    the count when its new day is not before ``run_date`` (not due yet)."""
     if not app:
         return
     keys: dict[str, tuple[str, str]] = {}
@@ -265,6 +267,16 @@ def apply_app_status(due: list[dict], last_week: dict, app: Optional[dict]) -> N
                     item["missed"] = missed
                     item["app"] = "missed" if missed else "done"
                     break
+    for m in app.get("moved") or []:
+        if m.get("planned_session_id") not in keys:
+            continue
+        kind, day = keys[m["planned_session_id"]]
+        item = next((x for x in due if x["kind"] == kind and str(x["date"]) == day and "moved_from" not in x), None)
+        if item is None:
+            continue
+        item["moved_from"], item["date"] = day, str(m["to_date"])
+        if run_date is not None and date.fromisoformat(str(m["to_date"])) >= run_date:
+            due.remove(item)
 
 
 def missed_sessions(last_week: dict, run_date: date, app: Optional[dict] = None) -> dict[str, Any]:
@@ -299,7 +311,7 @@ def missed_sessions(last_week: dict, run_date: date, app: Optional[dict] = None)
             if date.fromisoformat(str(item["date"])) < run_date:
                 due.append({"kind": "hyrox", "date": item["date"], "type": item.get("title") or item.get("session_type"), "missed": item.get("status") == "missed"})
 
-    apply_app_status(due, last_week, app)
+    apply_app_status(due, last_week, app, run_date)
     missed = sum(1 for item in due if item["missed"])
     ratio = (missed / len(due)) if due else 0.0
     return {"ok": True, "week_number": week_no, "due": len(due), "missed": missed, "ratio": round(ratio, 2), "sessions": due}
@@ -714,7 +726,10 @@ def app_report_lines(app: Optional[dict]) -> list[str]:
     if not app.get("ok"):
         return [f"- HYROX app logs: FAILED - {app.get('message')}"]
     out = [f"- HYROX app ({app.get('start')} to {app.get('end')}): {len(app.get('missed') or [])} missed, "
-           f"{len(app.get('flagged') or [])} flagged, {len(app.get('notes') or [])} with notes"]
+           f"{len(app.get('flagged') or [])} flagged, {len(app.get('notes') or [])} with notes, "
+           f"{len(app.get('moved') or [])} moved"]
+    for m in app.get("moved") or []:
+        out.append(f"  - moved {m['title']} {m['from_date']} -> {m['to_date']}" + (f": {m['note']}" if m.get("note") else ""))
     for sig in app.get("missed") or []:
         out.append(f"  - missed {sig['date']} {sig['title']}" + (f": {sig['notes']}" if sig.get("notes") else ""))
     for sig in app.get("flagged") or []:

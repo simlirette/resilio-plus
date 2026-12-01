@@ -1,7 +1,7 @@
 // 08 a logged lifting (or HYROX) session, and 12 a logged run. Full page over the tabs; EDIT reopens it.
 import { fmtS } from "../lib/dates";
 import { patchLog } from "../lib/logs";
-import { logDuration, logHeader, loggedExercises, runStats, volumeText } from "../lib/logview";
+import { logDuration, logHeader, loggedExercises, runSplits, runStats, volumeText } from "../lib/logview";
 import { findPlanned } from "../lib/plan";
 import type { RunWorkout, SessionLog } from "../lib/types";
 import { itemSummary } from "../lib/workout";
@@ -73,6 +73,7 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
 export function LoggedRun({ l, from, onBack, onEdit }: { l: SessionLog; from: string; onBack: () => void; onEdit: () => void }) {
   const { plan, save } = useApp();
   const s = runStats(l);
+  const splits = runSplits(l);
   const planned = plan && l.planned_session_id ? (findPlanned(plan, l.planned_session_id) as RunWorkout | null) : null;
   return (
     <div className="det" role="dialog" aria-label="Logged run">
@@ -97,7 +98,9 @@ export function LoggedRun({ l, from, onBack, onEdit }: { l: SessionLog; from: st
         <section style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ paddingBottom: 6 }}><h2 className="bar-t">SPLITS</h2></div>
           <div className="splits-h"><span>KM</span><span>PACE</span><span>AVG HR</span><span>MAX HR</span></div>
-          <span className="empty-note" style={{ padding: "10px 0", borderTop: "1px solid var(--surface-2)" }}>No splits for this run.</span>
+          {splits.length ? splits.map((x, i) => (
+            <div key={i} className="splits-r"><span>{x.km}</span><span>{x.pace}</span><span>{x.avg}</span><span>{x.max}</span></div>
+          )) : <span className="empty-note" style={{ padding: "10px 0", borderTop: "1px solid var(--surface-2)" }}>No splits for this run.</span>}
         </section>
         <label className="field">
           <span className="lbl15">NOTE FOR THE COACH</span>

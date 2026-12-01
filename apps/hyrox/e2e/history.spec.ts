@@ -10,8 +10,13 @@ test.beforeEach(async () => {
 test("Log: filters, a logged lifting session with EDIT, a logged run with its plan", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-12-01T12:00:00"));
   await signIn(page);
-  // Log today's planned run in the app (V1 form), so the Log has a run.
-  await page.getByRole("button", { name: "LOG RUN" }).click();
+  // Log today's planned run by hand (LOG → nothing on Strava → enter manually), so the Log has a run.
+  await page.route("**/functions/v1/strava", (route) => route.fulfill({
+    status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Content-Type": "application/json" },
+    body: JSON.stringify({ runs: [] }),
+  }));
+  await page.getByRole("group", { name: "Easy run · 3.5 km: actions" }).getByRole("button", { name: "LOG" }).click();
+  await page.getByRole("button", { name: "ENTER MANUALLY" }).click();
   await page.getByLabel("Distance in km").fill("3.6");
   await page.getByLabel("Time").fill("24:30");
   await page.getByRole("button", { name: "Finish session" }).click();

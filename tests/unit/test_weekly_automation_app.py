@@ -154,6 +154,44 @@ def test_unreadable_app_blocks(env, monkeypatch):
     assert any("HYROX app logs" in b for b in ctx["blockers"])
 
 
+def _moved(pid, kind, title, a, b, note=""):
+    return {"planned_session_id": pid, "kind": kind, "title": title, "from_date": a, "to_date": b, "note": note,
+            "moved_at": "2026-12-01T08:00:00Z"}
+
+
+def test_moved_run_counts_on_its_new_day(env):
+    """Run planned Tue, moved to Thu: due on Thu (not missed on Tue); the app logged it done."""
+    sig = _signals(flagged_note="Felt easy")
+    sig["moved"] = [_moved("w_1", "run", "Easy run", "2026-12-01", "2026-12-03", "too cold")]
+    env["signals"] = sig
+    adherence = _precheck(env)["last_week_adherence"]
+    runs = [s for s in adherence["sessions"] if s["kind"] == "run"]
+    assert runs == [{"kind": "run", "date": "2026-12-03", "type": "easy", "missed": False, "app": "done", "moved_from": "2026-12-01"}]
+    assert adherence["due"] == 4
+
+
+def test_session_moved_past_the_run_date_is_not_due_yet(env):
+    sig = _signals()
+    sig["moved"] = [_moved("s_2", "strength", "Push", "2026-12-01", "2026-12-06")]  # run date = 6 Dec
+    env["signals"] = sig
+    adherence = _precheck(env)["last_week_adherence"]
+    assert ("lift", "2026-12-01") not in {(s["kind"], s["date"]) for s in adherence["sessions"]}
+    assert adherence["due"] == 3 and adherence["missed"] == 2  # unmatched run + HYROX missed in the app
+
+
+def test_moves_are_in_the_context_and_the_report():
+    sig = _signals()
+    sig["moved"] = [_moved("w_1", "run", "Easy run · 3.5 km", "2026-12-01", "2026-12-02", "too cold")]
+    lines = "\n".join(gate.app_report_lines({"ok": True, **sig}))
+    assert "with notes, 1 moved" in lines
+    assert "moved Easy run · 3.5 km 2026-12-01 -> 2026-12-02: too cold" in lines
+
+
+def test_coach_prompt_explains_moves_and_cancelled_runs():
+    text = (REPO / "scripts" / "automation" / "weekly_adjust_prompt.md").read_text(encoding="utf-8")
+    assert "`moved`" in text and "to_date" in text and "cancelled" in text
+
+
 # ------------------------------------------------------------------ finalize: app push
 
 
@@ -200,7 +238,7 @@ def test_report_lines_list_missed_flagged_and_notes():
         s["health_words"] = gate.health_hits(s["notes"])
     lines = gate.app_report_lines({"ok": True, **sig})
     text = "\n".join(lines)
-    assert "1 missed, 1 flagged, 3 with notes" in text
+    assert "1 missed, 1 flagged, 3 with notes, 0 moved" in text
     assert "missed 2026-12-02 HYROX technique: Gym closed" in text
     assert "flagged 2026-12-01 Easy run: Calf pain" in text
     assert "note 2026-11-30 Legs + abs: Right knee OK. No pain." in text

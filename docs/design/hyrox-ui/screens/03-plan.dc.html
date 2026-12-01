@@ -126,6 +126,7 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
         <div style="display: flex; flex-direction: column; gap: 4px">
           <span style="font-size: 14px; color: #8D8D93">{{ det.when }}</span>
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; letter-spacing: 0.04em; line-height: 1.05">{{ det.titleCaps }}</span>
+          <sc-if value="{{ det.moved }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #8D8D93">{{ det.movedText }}</span></sc-if>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; background: #151517; border: 1px solid #2A2A2E; padding: 10px 0">
           <sc-for list="{{ det.stats }}" as="t" hint-placeholder-count="3">
@@ -160,8 +161,16 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
         <sc-if value="{{ det.isRun }}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; align-items: center; gap: 10px; min-height: 52px; font-size: 14px; color: #C9C9CD">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M9 3h6"/></svg>
-            <span style="flex: 1">Record it on your Forerunner. It turns done here when the run reaches Strava.</span>
+            <span style="flex: 1">Record it on your Forerunner.</span>
           </div>
+          <!-- CANCEL · LOG · MOVE on a run not done yet (LOG = Strava run of the last 3 days, or by hand) -->
+          <sc-if value="{{ det.runActions }}" hint-placeholder-val="{{ true }}">
+          <div role="group" aria-label="Run actions" style="display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 8px">
+            <button style="height: 58px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.08em">CANCEL</button>
+            <button style="height: 58px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em">LOG</button>
+            <button style="height: 58px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.08em">MOVE</button>
+          </div>
+          </sc-if>
         </sc-if>
         <sc-if value="{{ det.isDone }}" hint-placeholder-val="{{ false }}">
           <button style="width: 100%; height: 58px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 0.08em">VIEW YOUR LOG · 82 MIN · RPE 7</button>
@@ -178,7 +187,7 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
   </nav>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["week","month","session details"],"default":"week"},"$preview":{"width":390,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["week","month","session details","run details","moved run details"],"default":"week"},"$preview":{"width":390,"height":1000}}'>
 class Component extends DCLogic {
   renderVals() {
     const DATA = [{"id":"w_04679336","date":"2026-12-01","kind":"run","title":"Easy run · 3.5 km","time":null,"dur":23,"km":3.5,"pace":"6:50–7:20","hr":"123–142","rpe":3,"key":false,"notes":"First run back in 5 days. Treadmill at 1% or a flat loop (ice risk, sub-zero all week). Conversational the whole way.","warm":0.0,"cool":0.0,"iv":[]},{"id":"w_ff2cb33e","date":"2026-12-03","kind":"run","title":"Easy run · 3.5 km","time":null,"dur":23,"km":3.5,"pace":"6:50–7:20","hr":"123–142","rpe":3,"key":false,"notes":"Easy, then 4 x 20 s relaxed strides with full walk-back recovery in the last km. Rehearses turnover for Saturday.","warm":0.0,"cool":0.0,"iv":[]},{"id":"w_eef2745d","date":"2026-12-05","kind":"run","title":"5 km test · 7 km","time":null,"dur":35,"km":7.0,"pace":"5:05–5:25","hr":"161–171","rpe":9,"key":true,"notes":"5 km TEST on the treadmill at 1% (foggy and below zero outside, and flat protects the knee). Warm-up 10-12 min easy + 3 strides (mandatory for the knee). Start the first km at 5:20, hold through 3 km, then speed up if you can. Log the exact time: it resets all your paces.","warm":1.5,"cool":0.5,"iv":[[5.0,"5:05–5:25"]]},{"id":"s_5c200b3f","date":"2026-11-30","kind":"gym","title":"Legs + abs","time":"17:00","dur":60,"notes":"Prague Legs + abs with the proposed change: Romanian Deadlift replaces Glute Bridge, Nordics added at the end (hamstring cramp history, sled pull and carries). 2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Air Bike",1,0,null,240,null,120,"Warm-up, easy"],["Goblet Squat",2,1,[6,8],null,25.0,120,null],["Bulgarian Split Squat (Dumbbell)",2,1,[8,10],null,23.0,120,"Knee: stop if pain >3/10 (tightness is fine)"],["Romanian Deadlift (Dumbbell)",2,1,[8,10],null,50.0,150,"NEW (replaces Glute Bridge). 50 kg = your last RDL (Nov 3), 4 weeks off the lift"],["Kettlebell Swing",2,0,[12,16],null,null,120,"Crisp hips, never to failure"],["Single Leg Standing Calf Raise (Dumbbell)",2,0,[8,12],null,14.0,120,null],["Nordic Hamstrings Curls",2,0,[5,6],null,null,120,"NEW. Slow lowering, push back up with hands"],["Hanging Leg Raise",2,0,[10,12],null,null,120,null],["Cable Crunch",2,0,[10,15],null,null,120,null]]},{"id":"s_b65253c9","date":"2026-12-01","kind":"gym","title":"Push","time":"18:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted). Run first, gym after.","ex":[["Chest Dip",2,0,[10,15],null,null,120,null],["Incline Bench Press (Dumbbell)",2,1,[6,10],null,32.5,120,null],["Low Cable Fly Crossovers",2,0,[10,12],null,41.0,120,null],["Rear Delt Reverse Fly (Cable)",2,0,[10,12],null,31.5,120,null],["Seated Lateral Raise (Dumbbell)",2,0,[10,12],null,9.0,120,null],["Triceps Pushdown",2,0,[8,12],null,59.0,120,null],["Overhead Triceps Extension (Cable)",2,0,[8,10],null,45.5,120,null]]},{"id":"s_1d62584a","date":"2026-12-03","kind":"gym","title":"Pull","time":"18:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted). Run first, gym after.","ex":[["Pull Up",2,0,[10,14],null,null,120,null],["Bent Over Row (Smith Machine)",2,0,[6,8],null,60.0,120,null],["Lat Pulldown (Cable)",2,0,[6,8],null,82.5,120,null],["Back Extension (Weighted Hyperextension)",2,0,[6,8],null,42.5,120,null],["Seated Incline Curl (Dumbbell)",2,0,[6,8],null,17.5,120,null],["Hammer Curl (Cable)",2,0,[6,8],null,52.5,120,null],["Sulek's Curls (Cable)",2,0,[10,12],null,75.0,120,null]]},{"id":"s_3f801bd3","date":"2026-12-04","kind":"gym","title":"Arms","time":"17:00","dur":55,"notes":"Optional. Skip it if your legs feel heavy before Saturday's 5K test. 2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Pull Up",2,0,[8,10],null,null,120,null],["Triceps Dip",2,0,[8,10],null,null,120,null],["Shoulder Press (Dumbbell)",2,1,[8,12],null,22.5,120,null],["Overhead Triceps Extension (Cable)",2,0,[8,10],null,45.5,120,null],["Seated Incline Curl (Dumbbell)",2,0,[8,10],null,17.5,120,null],["Triceps Pushdown",2,0,[8,10],null,59.0,120,null],["Hammer Curl (Cable)",2,0,[8,10],null,50.0,120,null],["Seated Lateral Raise (Dumbbell)",2,0,[10,12],null,9.0,120,null],["Sulek's Curls (Cable)",2,0,[10,12],null,75.0,120,null]]},{"id":"s_bb400bba","date":"2026-12-06","kind":"gym","title":"Chest + back","time":"15:00","dur":55,"notes":"2 working sets per exercise, as in your Prague routine. Warm-up first (not counted).","ex":[["Pull Up",2,0,[10,14],null,null,120,null],["Chest Dip",2,0,[10,14],null,null,120,null],["Bent Over Row (Barbell)",2,1,[8,10],null,50.0,120,null],["Incline Bench Press (Dumbbell)",2,1,[8,12],null,32.5,120,null],["Lat Pulldown (Cable)",2,0,[8,10],null,80.0,120,null],["Low Cable Fly Crossovers",2,0,[10,12],null,41.0,120,null],["Rear Delt Reverse Fly (Cable)",2,0,[10,12],null,31.5,120,null]]},{"id":"h_c1798125","date":"2026-12-02","kind":"hyrox","title":"HYROX technique #1","time":"17:00","dur":45,"notes":"Technique only, RPE 5: nothing should feel like racing. Start with 10 min easy air bike + mobility. Finish with 12 min air bike at easy, nose-breathing effort (Z2). No legs before Saturday after this.","rounds":2,"rbr":120,"rpe":5,"seg":[["farmers_carry",50,null,24.0,60,"2 x 24 kg DB/KB. Tall, short quick steps, no set-down"],["sandbag_lunges",20,null,15.0,90,"Weight bag ~15 kg on the shoulders. Back knee kisses the floor, upright torso"],["burpee_broad_jump",null,5,null,90,"Step-back burpee, two-foot jump, land soft. Rhythm, not speed"],["wall_balls",null,10,6.0,90,"6 kg ball (or DB thruster if no ball): full squat, throw to a mark ~3 m high. Practise breathing, no failure"]]}];
@@ -186,7 +195,7 @@ class Component extends DCLogic {
     const st = this.state || {};
     const show = this.props.show ?? 'week';
     const view = st.view || (show === 'month' ? 'month' : 'week');
-    const openId = st.openId !== undefined ? st.openId : (show === 'session details' ? 's_5c200b3f' : '');
+    const openId = st.openId !== undefined ? st.openId : (show === 'session details' ? 's_5c200b3f' : show === 'run details' ? 'w_ff2cb33e' : show === 'moved run details' ? 'w_04679336' : '');
     const selDay = st.selDay || TODAY;
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const DOWN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -224,12 +233,14 @@ class Component extends DCLogic {
     const sd = pd(selDay), daySessions = on(selDay).map(card);
     const inPlan = selDay <= '2026-12-06';
 
-    let d = { kindLabel: '', when: '', titleCaps: '', stats: [], notes: '', listTitle: '', items: [], canStart: false, isRun: false, isDone: false };
+    let d = { kindLabel: '', when: '', titleCaps: '', stats: [], notes: '', listTitle: '', items: [], canStart: false, isRun: false, isDone: false, runActions: false, moved: false, movedText: '' };
     const x = DATA.find((s) => s.id === openId);
     if (x) {
       const dt = pd(x.date), when = DOWN[dt.getDay()].charAt(0) + DOWN[dt.getDay()].slice(1).toLowerCase() + ' ' + dt.getDate() + ' ' + MON[dt.getMonth()] + (x.time ? ' · ' + x.time : '');
       d = { kindLabel: x.kind === 'gym' ? 'LIFTING' : x.kind === 'run' ? 'RUN' : 'HYROX', when, titleCaps: x.title.toUpperCase(), notes: x.notes,
-        isRun: x.kind === 'run', isDone: !!DONE[x.id], canStart: x.kind !== 'run' && !DONE[x.id], stats: [], items: [], listTitle: '' };
+        isRun: x.kind === 'run', isDone: !!DONE[x.id], canStart: x.kind !== 'run' && !DONE[x.id], stats: [], items: [], listTitle: '',
+        runActions: x.kind === 'run' && !DONE[x.id], moved: show === 'moved run details' && x.id === 'w_04679336', movedText: 'Moved from Tue 1 Dec' };
+      if (d.moved) d.when = 'Wed 2 Dec';
       if (x.kind === 'gym') {
         const sets = x.ex.reduce((a, e) => a + e[1], 0);
         d.stats = [{ v: '~' + x.dur + ' min', k: 'Duration' }, { v: String(x.ex.length), k: 'Exercises' }, { v: String(sets), k: 'Working sets' }];
