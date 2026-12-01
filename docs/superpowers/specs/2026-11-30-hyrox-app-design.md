@@ -171,6 +171,10 @@ debounced flush. Sync dot: Saved / Saving… / Offline, saved on this phone / No
   on app open; matches a Strava run on the same day to the planned run, writes a `source=strava`
   log with km/time/pace. `resilio app flags --week N`; weekly_gate puts missed/flagged logs in the
   coach prompt.
+  **App wording until then (decided 2026-12-01, UI review):** runs say "Record it on your Forerunner." with
+  a LOG RUN button (manual log, V1), and the extra-session sheet says extra runs are recorded on the watch.
+  When Strava sync ships: add "It turns done here when the run reaches Strava.", drop LOG RUN, and use the
+  design's sheet line "Extra runs need nothing here: they arrive from Strava on their own."
 - **V4 progress**: Progress tab + whole-block calendar.
 - **V5 Doubles**: blocked on athlete answers (event/date, division, who logs).
 
