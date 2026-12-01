@@ -48,9 +48,10 @@ export function logMeta(l: SessionLog): string {
 
 const KIND_WORD: Record<Kind, string> = { strength: "Lifting", run: "Running", hyrox: "HYROX" };
 
-/** "Lifting · Mon 30 Nov · 14:48–16:10". */
+/** "Lifting · Mon 30 Nov · 14:48–16:10". A run typed into the app has no real time of day: none shown. */
 export function logHeader(l: SessionLog): string {
-  const t = l.started_at ? `${time(l.started_at)}${l.ended_at ? `–${time(l.ended_at)}` : ""}` : "";
+  const t = l.started_at && !(l.kind === "run" && l.source === "app")
+    ? `${time(l.started_at)}${l.ended_at && time(l.ended_at) !== time(l.started_at) ? `–${time(l.ended_at)}` : ""}` : "";
   return [KIND_WORD[l.kind], dayLabel(l.date), t].filter(Boolean).join(" · ");
 }
 

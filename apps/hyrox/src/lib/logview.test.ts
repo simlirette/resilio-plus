@@ -44,6 +44,7 @@ describe("one logged session", () => {
     const r = log({ kind: "run", title: "Run · 1.9 km", payload: { distance_km: 1.9, duration_seconds: 823 } });
     expect(runStats(r)).toEqual({ distance: "1.9 km", time: "13:43", pace: "7:13", hr: "—" });
     expect(logMeta(r)).toBe("14 min · 7:13 /km");
+    expect(logHeader({ ...r, date: "2026-11-27" })).toBe("Running · Fri 27 Nov");
     expect(runStats(log({ kind: "run", payload: {} }))).toEqual({ distance: "—", time: "—", pace: "—", hr: "—" });
   });
 });
