@@ -88,11 +88,23 @@ describe("progress", () => {
     ]);
   });
 
-  it("key lifts: most recent weighted lifts, change vs the session before", () => {
-    expect(keyLifts(logs, "2026-11-30")).toEqual([
-      { id: "GOB", name: "Goblet", when: "Today · 30 Nov", best: "25 × 8", delta: "+5 kg", up: true },
-      { id: "INC", name: "Incline Bench", when: "28 Nov", best: "32.5 × 6", delta: "+2.5 kg", up: true },
+  it("key lifts: latest squat, press, deadlift and row type, change vs that lift's session before", () => {
+    const k = {
+      e0: lift("e0", "2026-11-17", [ex("Bulgarian Split Squat (Dumbbell)", [set(20, 10)], "BSS")]),
+      e1: lift("e1", "2026-11-24", [ex("Goblet Squat", [set(20, 8)], "GS"), ex("Romanian Deadlift (Dumbbell)", [set(45, 10)], "RDL"),
+        ex("Leg Press", [set(100, 10)], "LP")]),
+      e2: lift("e2", "2026-11-28", [ex("Rowing Machine", [{ ...set(null, null), duration_seconds: 300 }], "ERG"),
+        ex("Incline Bench Press (Dumbbell)", [set(32.5, 6)], "IBP"), ex("Bent Over Row (Barbell)", [set(50, 8)], "BOR")]),
+      e3: lift("e3", "2026-11-30", [ex("Bulgarian Split Squat (Dumbbell)", [set(23, 10)], "BSS"), ex("Goblet Squat", [set(25, 8)], "GS")]),
+    };
+    expect(keyLifts(k, "2026-11-30")).toEqual([
+      { cat: "Squat", id: "BSS", name: "Bulgarian Split Squat (Dumbbell)", when: "Today · 30 Nov", best: "23 × 10", delta: "+3 kg", up: true },
+      { cat: "Press", id: "IBP", name: "Incline Bench Press (Dumbbell)", when: "28 Nov", best: "32.5 × 6", delta: "—", up: false },
+      { cat: "Deadlift", id: "RDL", name: "Romanian Deadlift (Dumbbell)", when: "24 Nov", best: "45 × 10", delta: "—", up: false },
+      { cat: "Row", id: "BOR", name: "Bent Over Row (Barbell)", when: "28 Nov", best: "50 × 8", delta: "—", up: false },
     ]);
+    const none = keyLifts({ e1: k.e1 }, "2026-11-30");
+    expect(none[1]).toEqual({ cat: "Press", id: null, name: "Press", when: "Nothing logged yet", best: "—", delta: "", up: false });
   });
 
   it("lift detail: last, best, next planned, recent", () => {

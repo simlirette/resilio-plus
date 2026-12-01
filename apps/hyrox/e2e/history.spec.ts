@@ -63,6 +63,8 @@ test("Progress: this week, run km, key lifts → one lift's history", async ({ p
   await expect(page.getByRole("region", { name: "This week" })).toContainText("0 / 9");
   await expect(page.getByText("This week · plan")).toBeVisible();
   await expect(page.getByText("No station test yet")).toBeVisible();
+  await expect(page.locator(".liftrow")).toHaveCount(4);
+  for (const c of ["Squat", "Press", "Deadlift", "Row"]) await expect(page.getByRole("button", { name: new RegExp(`^${c}: `) })).toBeVisible();
   await shot(page, "05-progress", true);
 
   const first = page.locator(".liftrow").first();

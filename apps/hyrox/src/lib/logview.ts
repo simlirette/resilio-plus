@@ -145,20 +145,30 @@ function delta(cur: LiftPoint, prev: LiftPoint | undefined): { delta: string; up
   return { delta: "=", up: false };
 }
 
-/** The n most recently done lifts with a weighted working set; change vs the session before. */
-export function keyLifts(logs: LogMap, today: string, n = 4) {
-  const seen = new Set<string>();
-  const out: { id: string; name: string; when: string; best: string; delta: string; up: boolean }[] = [];
-  for (const l of live(logs).filter((x) => x.kind === "strength" && x.status === "done").sort(newestFirst))
-    for (const e of l.payload.exercises ?? []) {
-      if (!e.template_id || seen.has(e.template_id) || !best(e.sets)) continue;
-      seen.add(e.template_id);
-      const h = exerciseHistory(logs, e.template_id);
-      const cur = h.at(-1)!;
-      out.push({ id: e.template_id, name: cur.title, when: cur.date === today ? `Today · ${shortDate(cur.date)}` : shortDate(cur.date), best: pair(cur), ...delta(cur, h.at(-2)) });
-      if (out.length >= n) return out;
-    }
-  return out;
+/** Key lift categories, matched on the exercise name (Hevy titles). Leg press is not a press; a rowing machine is not a row. */
+const KEY_LIFTS: { cat: string; match: RegExp; not?: RegExp }[] = [
+  { cat: "Squat", match: /squat/i },
+  { cat: "Press", match: /press/i, not: /leg press/i },
+  { cat: "Deadlift", match: /deadlift|\brdl\b/i },
+  { cat: "Row", match: /\brow\b/i },
+];
+
+export interface KeyLift { cat: string; id: string | null; name: string; when: string; best: string; delta: string; up: boolean }
+
+/** Latest squat, press, deadlift and row type (first one in the newest session that has one, with a weight);
+ *  change vs that exercise's session before. A category with nothing logged says so. */
+export function keyLifts(logs: LogMap, today: string): KeyLift[] {
+  const sessions = live(logs).filter((x) => x.kind === "strength" && x.status === "done").sort(newestFirst);
+  return KEY_LIFTS.map(({ cat, match, not }) => {
+    for (const l of sessions)
+      for (const e of l.payload.exercises ?? []) {
+        if (!e.template_id || !match.test(e.title) || not?.test(e.title) || !best(e.sets)) continue;
+        const h = exerciseHistory(logs, e.template_id);
+        const cur = h.at(-1)!;
+        return { cat, id: e.template_id, name: cur.title, when: cur.date === today ? `Today · ${shortDate(cur.date)}` : shortDate(cur.date), best: pair(cur), ...delta(cur, h.at(-2)) };
+      }
+    return { cat, id: null, name: cat, when: "Nothing logged yet", best: "—", delta: "", up: false };
+  });
 }
 
 export interface Chart { pts: { x: number; y: number; last: boolean }[]; gaps: { x: number; label: string }[]; lo: number; hi: number; grid: { y: number; v: number }[]; first: string; lastLabel: string }

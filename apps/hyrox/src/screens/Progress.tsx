@@ -60,14 +60,13 @@ export default function Progress({ today, onLift }: { today: string; onLift: (te
       <section className="psec" aria-label="Key lifts">
         <h2 className="bar-t">KEY LIFTS · BEST WORKING SET</h2>
         {lifts.map((l) => (
-          <button key={l.id} className="liftrow" onClick={() => onLift(l.id)}>
+          <button key={l.cat} className="liftrow" disabled={!l.id} aria-label={`${l.cat}: ${l.name}, ${l.best}`} onClick={() => l.id && onLift(l.id)}>
             <span className="tx"><span className="nm">{l.name}</span><span className="wh">{l.when}</span></span>
             <span className="bs">{l.best}</span>
             <span className={`dl ${l.up ? "up" : ""}`}>{l.delta}</span>
           </button>
         ))}
-        {lifts.length ? <span className="foot">Change vs the session before. Tap a lift for its full history.</span>
-          : <div className="empty-box"><span className="a">No lift logged yet</span></div>}
+        <span className="foot">Latest squat, press, deadlift and row. Change vs the session before. Tap a lift for its full history.</span>
       </section>
 
       <section className="psec" aria-label="HYROX station tests">
