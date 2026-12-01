@@ -8,7 +8,8 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
   await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await signIn(page);
   await page.getByRole("button", { name: "+ Log an extra session" }).click();
-  await page.getByRole("button", { name: "HYROX", exact: true }).click();
+  await page.getByRole("radio", { name: /^HYROX/ }).click();
+  await page.getByRole("button", { name: "START", exact: true }).click();
   await expect(page.locator(".wk-name")).toHaveText("Extra HYROX session");
   const clock = page.getByRole("timer", { name: "Workout time" });
   await expect(clock).toHaveText("0:00");
@@ -110,8 +111,8 @@ test("log a lifting session offline and sync it when back online", async ({ page
 
   // The Log tab shows it next to the Hevy imports.
   await page.getByRole("button", { name: "Log", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Mon 30 Nov Legs \+ abs/ })).toBeVisible();
-  await expect(page.getByText(/· Hevy/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^MON 30 Legs \+ abs/ })).toBeVisible();
+  await expect(page.getByText("Hevy", { exact: true }).first()).toBeVisible();
 
   // ✎ lives only in the workout.
   await expect(page.getByRole("button", { name: "Note about the app" })).toHaveCount(0);
