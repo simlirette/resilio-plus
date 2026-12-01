@@ -126,6 +126,12 @@ class GoogleCalendarSettings(BaseModel):
     )
 
 
+class LiftingSettings(BaseModel):
+    """Lifting data source. The HYROX app is the logger; Hevy is kept behind this flag."""
+
+    hevy_enabled: bool = False
+
+
 class Settings(BaseModel):
     """Complete settings configuration."""
 
@@ -134,6 +140,7 @@ class Settings(BaseModel):
     training_defaults: TrainingDefaults = Field(default_factory=TrainingDefaults)
     system: SystemSettings = Field(default_factory=SystemSettings)
     google_calendar: GoogleCalendarSettings = Field(default_factory=GoogleCalendarSettings)
+    lifting: LiftingSettings = Field(default_factory=LiftingSettings)
 
 
 # ============================================================

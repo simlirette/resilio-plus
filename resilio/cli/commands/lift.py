@@ -50,19 +50,31 @@ def lift_sync_command(
         False, "--full", help="Re-download every workout instead of replaying changes"
     ),
 ) -> None:
-    """Pull Hevy workouts (sets, reps, kg) into data/lifting/.
+    """Pull logged lifting into data/lifting/: HYROX app logs (and Hevy if enabled).
+
+    The app's done strength logs are written in the Hevy workout format, so history,
+    progression, adherence and volume keep working. Hevy is read only with
+    lifting.hevy_enabled: true (config/settings.yaml) or RESILIO_HEVY_ENABLED=1.
 
     Examples:
         resilio lift sync
-        resilio lift sync --full
+        resilio lift sync --full   # with Hevy enabled: re-download every Hevy workout
     """
     result = api.sync_lifting(full=full)
-    msg = "Hevy sync complete"
+    msg = "Lifting sync complete"
     if not api.is_lift_error(result):
-        msg = (
-            f"Hevy sync ({result.mode}): +{result.added} new, {result.updated} updated, "
-            f"{result.deleted} deleted, {result.total_stored} stored"
-        )
+        a = result.app or {}
+        parts = [
+            f"App sync: +{a.get('added', 0)} new, {a.get('updated', 0)} updated, "
+            f"{a.get('removed', 0)} removed, {a.get('total_app_workouts', 0)} app workouts stored"
+        ]
+        if result.hevy is not None:
+            h = result.hevy
+            parts.append(
+                f"Hevy sync ({h.mode}): +{h.added} new, {h.updated} updated, "
+                f"{h.deleted} deleted, {h.total_stored} stored"
+            )
+        msg = "; ".join(parts)
     _emit(result, msg)
 
 
