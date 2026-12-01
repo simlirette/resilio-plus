@@ -449,34 +449,42 @@ Athletes can reference saved plans at any time:
 
 ---
 
-## Lifting (Hevy)
+## Lifting (HYROX app; Hevy off)
 
 The athlete's strength training is coached here as a first-class sport next to running.
-Methodology: `docs/coaching/lifting_methodology.md`. Hevy is where lifts are executed and logged.
+Methodology: `docs/coaching/lifting_methodology.md`. Lifts are executed and logged in the
+**HYROX app** (`apps/hyrox`, Supabase) since V2 (2026-12). Hevy is off (`lifting.hevy_enabled:
+false` in `config/settings.yaml`); its history stays in `data/lifting/workouts` and keeps counting.
 
 **Data and profile**
 
 ```bash
-resilio lift sync                          # Hevy workouts → data/lifting/ (needs HEVY_API_KEY)
+resilio lift sync                          # HYROX app logs (done strength sessions) → data/lifting/
+                                           # (Hevy format; + Hevy itself only when the flag is on)
 resilio lift profile get                   # goal, gym days, split, rep ranges, RIR, protected exercises
-resilio lift templates search "<name>"     # Hevy exercise template ids
-resilio lift history --exercise "<name>"   # top sets, e1RM trend
+resilio lift templates search "<name>"     # exercise template ids (Hevy ids, cached catalog)
+resilio lift history --exercise "<name>"   # top sets, e1RM trend (Hevy + app sessions)
 resilio lift volume --week-start <Monday>  # hard sets per muscle vs MEV/MAV/MRV (hybrid-adjusted)
 resilio lift progression --exercise "<name>"
 ```
+
+App workouts are stored as `data/lifting/workouts/YYYY-MM/log_<planned id>.yaml` (or `x_<uuid>`
+for an extra session) with `source: app`, `section` per exercise and `duration_seconds`. Only sets
+the athlete finished are written; a discarded or reopened log removes its file on the next sync.
 
 **Planning** (macro-plan-create → weekly-plan-generate → weekly-plan-apply)
 
 - Macro: `resilio lift blocks set --file …` (lifting blocks aligned with running phases).
 - Weekly: `strength_sessions[].exercises` copied from the current program (`data/lifting/program.json`),
-  with Hevy template ids; `resilio lift suggest-loads --file …` fills loads from history;
-  `resilio plan validate-week` runs the lifting checks. Week-to-week changes (deload sets, a session
-  moved for a trip) live in the plan and are told to the athlete in chat; Hevy is not edited for them.
-- Hevy program: the "Resilio" folder holds one routine per session (Upper A, Legs, Upper B, Arms),
-  fixed for the whole mesocycle (~3-4 months). Hevy tracks progress per routine, so weekly rewrites
-  lose the athlete's history. `resilio lift push --week N` runs **only** when the program changes:
-  a new mesocycle, or an exercise swap the athlete asked for. Never as part of a normal weekly apply.
-- Review: `resilio lift adherence --week N` + `resilio lift volume`.
+  with template ids; `resilio lift suggest-loads --file …` fills loads from history;
+  `resilio plan validate-week` runs the lifting checks. Every exercise has `section`
+  (warmup | main | cooldown) and every session ends with a cool-down item (warm-up and cool-down are
+  exercises, never only a note). Week-to-week changes live in the plan and are told in chat.
+- Apply: after `plan populate`, `resilio app push --week N` puts the week in the app (the app shows
+  "not generated yet" until then).
+- Program: fixed for the whole mesocycle (~3-4 months); the app shows the plan's sessions as they are.
+  `resilio lift push` (Hevy routines) refuses while Hevy is off.
+- Review: `resilio lift adherence --week N` + `resilio lift volume` + `resilio app signals`.
 
 **Rules**
 
@@ -484,16 +492,33 @@ resilio lift progression --exercise "<name>"
 - Respect `lifting.goal` (e.g. `hypertrophy_athletic`: no working sets below 5 reps except power/plyo).
 - Keep every `protected_exercises` entry in the week unless the athlete drops it.
 - Legs never the day before a long run, intervals, strides or a time trial.
-- `resilio lift push` without `--dry-run` only after the athlete approved the program change
-  (new mesocycle or exercise swap), then update `data/lifting/program.json` to match.
+- Hevy stays off unless the athlete asks to go back; then set `lifting.hevy_enabled: true`, and
+  `resilio lift push` without `--dry-run` only after the athlete approved the program change.
 - Never modify Hevy routines or folders outside the "Resilio" folder.
 
-## Hevy (MCP)
+## HYROX app (coach link)
+
+The app (iPhone PWA) shows the plan and records what happened; the coach is the only planner.
+Config: `config/secrets.local.yaml` → `hyrox_app` (service-role key; never printed, never in git).
+
+```bash
+resilio app push --week N                  # plan_meta (goal, phases, race run pace when known),
+                                           # all plan_weeks, week N's sessions; idempotent
+resilio app push --all                     # every week (new macro plan)
+resilio app push --from-json <file> --dry-run   # preview a generated week without writing
+resilio app signals --start <date> --end <date> # missed / flagged sessions and notes from the app
+```
+
+- Logs are the athlete's: a push never edits or deletes them (they link by id, no foreign key).
+- Race run pace is pushed only for a Singles goal (the pace table has no Doubles data); else "—".
+- Read `resilio app signals` (or the automation report) in weekly reviews: missed reasons, flags
+  and notes are the athlete talking to the coach. A health word is not a verdict: read the note.
+
+## Hevy (MCP, off)
 
 The project MCP server `hevy` (`.mcp.json`, `hevy-mcp@6.1.16`, key from the `HEVY_API_KEY` env var)
-is for reads and one-off requests (e.g. "build me a 30 min upper session today"). Program changes go to
-Hevy through `resilio lift push`, never by retyping them into MCP calls. Any MCP write needs the
-athlete's explicit approval of the exact content first. Never print the API key.
+is for reads of the old history only while Hevy is off. Any MCP write needs the athlete's explicit
+approval of the exact content first. Never print the API key.
 
 ---
 
@@ -549,8 +574,10 @@ Task Scheduler runs `scripts/automation/weekly_adjust.ps1` every Sunday 07:30 (l
 as soon as possible after a missed start; only while the user is logged on). It plans NEXT week
 (Monday-Sunday) from the approved macro plan with a standing approval, inside fixed limits.
 
-- **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`,
-  Google Calendar auth, plan snapshot, stop conditions -> `data/plans/auto_runs/<date>/context.json`.
+- **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`
+  (HYROX app logs), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
+  notes, in `context.json` → `app` for the coach prompt; app done/missed marks win in the missed-sessions
+  count), stop conditions -> `data/plans/auto_runs/<date>/context.json`.
 - **Coach** (`claude -p`, prompt `scripts/automation/weekly_adjust_prompt.md`, permissions
   `scripts/automation/claude_settings.json`, `dontAsk`): status, week, weather, then the
   weekly-plan-generate workflow (+ `lift suggest-loads`, `hyrox fill-targets` when the week has
@@ -558,7 +585,8 @@ as soon as possible after a missed start; only while the user is logged on). It 
   approve (`approvals approve-week --note "standing approval – automated run"`); then the
   weekly-plan-apply steps and `plan week --week N` verification.
 - **Finalize** (`weekly_gate.py finalize`): audit vs snapshot (any drift -> roll back), calendar
-  sync for week N, report `data/plans/auto_runs/YYYY-MM-DD.md`, log in `auto_runs/logs/`.
+  sync and `resilio app push --week N` (also after a roll back, so the app matches the plan), report
+  `data/plans/auto_runs/YYYY-MM-DD.md`, log in `auto_runs/logs/`.
 
 **Standing approval limits**: macro plan never changed (phase, dates, recovery flag, hints copied
 verbatim); weekly volume within +-10 % of the macro target; sessions may move, intensity may be
@@ -566,12 +594,15 @@ lowered, never raised (quality count/types per hints, systemic load <= macro + 1
 from the tools; `plan validate-week` clean. **No Hevy push, ever** (program fixed for the mesocycle).
 
 **Stop conditions** (nothing applied, current plan kept, Calendar event "Resilio: review week N"
-on Sunday 18:00 with the reason): sync/auth failure (Strava, Hevy, Google); validate-week errors
-or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory or activity notes (last 7 days);
-more than half of last week's due sessions missed; no approved macro plan or next week beyond it.
+on Sunday 18:00 with the reason): sync/auth failure (Strava, lifting/app, Google); app logs
+unreadable; validate-week errors or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory
+or activity notes (last 7 days); an app session flagged for the coach whose note has a health word
+(unflagged app notes go to the coach, who blocks on a real problem); more than half of last week's
+due sessions missed; no approved macro plan or next week beyond it.
 
 Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply, no calendar
-writes; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:
+writes; the generated week is pushed to the app as a preview only, or for real to a staging login
+when `RESILIO_APP_STAGING_EMAIL` is set; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:
 `.\scripts\automation\register_task.ps1 [-Unregister]`. In a coach session, read the latest
 report when the athlete asks what the automation did.
 
