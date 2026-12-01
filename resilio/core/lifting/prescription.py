@@ -166,8 +166,10 @@ def validate_lifting_week(
                                         f"profile allows ({profile.rir_target[0]}-{profile.rir_target[1]})")
 
     # HYROX app blocks (spec V2): every exercise in a section, every session with a cool-down.
+    # Silent for plans that do not use sections at all (they behave as "main", as before V2).
+    uses_sections = any(getattr(e, "section", None) is not None for s in sessions for e in s.exercises)
     for s in sessions:
-        if not s.exercises:
+        if not uses_sections or not s.exercises:
             continue
         label = f"{s.date} {s.title or getattr(s.session_type, 'value', s.session_type)}"
         unsectioned = [e.title for e in s.exercises if getattr(e, "section", None) is None]

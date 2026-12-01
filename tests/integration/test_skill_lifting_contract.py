@@ -35,8 +35,9 @@ def test_lifting_references_exist(tree):
 @pytest.mark.parametrize("doc", ["CLAUDE.md", "AGENTS.md"])
 def test_root_docs_have_lifting_rules(doc):
     text = _read(doc)
-    assert "## Lifting (Hevy)" in text
-    assert "resilio lift push --week N" in text
+    # CLAUDE.md: "## Lifting (HYROX app; Hevy off)" since V2; AGENTS.md keeps "## Lifting (Hevy)".
+    assert "## Lifting (" in text
+    assert "resilio lift push" in text  # CLAUDE.md V2: no --week N (push refuses while Hevy is off)
     assert "never invent a load" in text.lower() or "never invent a load" in text
 
 

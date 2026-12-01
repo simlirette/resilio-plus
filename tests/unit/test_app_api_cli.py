@@ -202,7 +202,12 @@ def test_validator_warns_without_section_or_cooldown():
                               target_rir=2)
     s = StrengthSession(date=date(2026, 12, 7), day_of_week=0, session_type="legs", week_number=2, title="Legs",
                         exercises=[ex])
-    res = validate_lifting_week([s], [], {}, LiftingProfile(), date(2026, 12, 7), 2)
+    # A plan that uses no sections at all stays silent (all "main", as before V2).
+    silent = validate_lifting_week([s], [], {}, LiftingProfile(), date(2026, 12, 7), 2)
+    assert not any("no section" in w or "no cool-down" in w for w in silent.warnings)
+    # Once the plan uses sections, an unsectioned exercise and a missing cool-down warn.
+    mixed = s.model_copy(update={"exercises": [ex, ex.model_copy(update={"title": "Lunge", "section": "main"})]})
+    res = validate_lifting_week([mixed], [], {}, LiftingProfile(), date(2026, 12, 7), 2)
     assert any("no section" in w for w in res.warnings) and any("no cool-down" in w for w in res.warnings)
     done = s.model_copy(update={"exercises": [ex.model_copy(update={"section": "main"}), ExercisePrescription(
         exercise_template_id="527DA061", title="Stretching", kind="mobility", sets=1, duration_seconds=300,

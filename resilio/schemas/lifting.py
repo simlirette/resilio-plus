@@ -12,7 +12,7 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
 
 # ============================================================
 # HEVY DATA (stored under data/lifting/)
@@ -275,6 +275,14 @@ class ExercisePrescription(BaseModel):
     section: Optional[Literal["warmup", "main", "cooldown"]] = None
 
     model_config = ConfigDict(use_enum_values=True)
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_section(self, handler):
+        # Plans that do not use sections serialize exactly as before V2 (no "section": null).
+        data = handler(self)
+        if data.get("section") is None:
+            data.pop("section", None)
+        return data
 
     @model_validator(mode="after")
     def _reps_or_duration(self) -> "ExercisePrescription":
