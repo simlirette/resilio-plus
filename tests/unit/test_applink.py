@@ -1,0 +1,352 @@
+"""Coach <-> HYROX app link (spec V2): plan push rows, Supabase REST client, app logs -> lifting."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+
+import httpx
+import pytest
+
+from resilio.core.applink import client as client_mod
+from resilio.core.applink.client import AppLinkError, SupabaseRest, load_app_config
+from resilio.core.applink.logs import log_to_workout, sync_app_logs, week_signals
+from resilio.core.applink.push import plan_rows, push_plan, run_title
+from resilio.core.lifting.prescription import adherence
+from resilio.core.lifting.store import LiftingStore, is_app_workout_id
+from resilio.core.lifting.sync import sync_workouts
+from resilio.schemas.lifting import HevyExercise, HevySet, HevyWorkout
+
+AID = "11111111-1111-1111-1111-111111111111"
+
+
+def _plan() -> dict:
+    return {
+        "id": "plan_x",
+        "goal": {"type": "hyrox", "target_date": "2027-04-17", "target_time": "1:00:00"},
+        "phases": [{"phase": "base", "start_date": "2026-11-30", "end_date": "2027-01-03", "weeks": 5}],
+        "weeks": [
+            {
+                "week_number": 1, "phase": "base", "start_date": "2026-11-30", "end_date": "2026-12-06",
+                "target_volume_km": 14.0, "is_recovery_week": False, "notes": "w1",
+                "workouts": [{"id": "w_1", "date": "2026-12-01", "workout_type": "long_run", "distance_km": 3.5}],
+                "strength_sessions": [{"id": "s_1", "date": "2026-11-30", "title": "Legs + abs", "time_of_day": "17:00",
+                                       "session_type": "legs", "exercises": []}],
+                "hyrox_sessions": [{"id": "h_1", "date": "2026-12-02", "title": "HYROX technique", "time_of_day": None,
+                                    "segments": []}],
+            },
+            {
+                "week_number": 2, "phase": "base", "start_date": "2026-12-07", "end_date": "2026-12-13",
+                "target_volume_km": 16.0, "is_recovery_week": False, "notes": None,
+                "workouts": [{"id": "w_2", "date": "2026-12-08", "workout_type": "easy", "distance_km": 4}],
+                "strength_sessions": [], "hyrox_sessions": [],
+            },
+        ],
+    }
+
+
+# ------------------------------------------------------------------ plan rows
+
+
+def test_run_title_matches_the_app():
+    assert run_title({"workout_type": "easy", "distance_km": 3.5}) == "Easy run · 3.5 km"
+    assert run_title({"workout_type": "long_run", "distance_km": 12.0}) == "Long run · 12 km"
+
+
+def test_plan_rows_shape_and_week_filter():
+    rows = plan_rows(_plan(), AID, "2026-12-01T00:00:00Z", weeks={2}, race_run_pace="3:52")
+    assert rows["meta"] == {
+        "athlete_id": AID, "plan_id": "plan_x",
+        "goal": {"type": "hyrox", "target_date": "2027-04-17", "target_time": "1:00:00", "race_run_pace": "3:52"},
+        "phases": _plan()["phases"], "updated_at": "2026-12-01T00:00:00Z",
+    }
+    assert [w["week_number"] for w in rows["weeks"]] == [1, 2]  # every week row, always
+    assert [s["id"] for s in rows["sessions"]] == ["w_2"]  # only the pushed week's sessions
+
+
+def test_plan_rows_kinds_titles_times_and_payload_as_is():
+    rows = plan_rows(_plan(), AID, "t")
+    by_id = {s["id"]: s for s in rows["sessions"]}
+    assert by_id["w_1"]["kind"] == "run" and by_id["w_1"]["title"] == "Long run · 3.5 km"
+    assert by_id["w_1"]["time_of_day"] is None  # runs: no made-up time of day
+    assert by_id["s_1"]["kind"] == "strength" and by_id["s_1"]["time_of_day"] == "17:00"
+    assert by_id["h_1"]["kind"] == "hyrox" and by_id["h_1"]["title"] == "HYROX technique"
+    assert by_id["s_1"]["payload"] == _plan()["weeks"][0]["strength_sessions"][0]  # coach object as-is
+
+
+class FakeDb:
+    def __init__(self):
+        self.calls: list[tuple] = []
+
+    def upsert(self, table, rows, on_conflict):
+        self.calls.append(("upsert", table, len(rows), on_conflict))
+        return len(rows)
+
+    def delete(self, table, params):
+        self.calls.append(("delete", table, dict(params)))
+        return 1 if "week_number" in params else 0
+
+
+def test_push_plan_upserts_and_removes_sessions_no_longer_planned():
+    db = FakeDb()
+    rep = push_plan(db, _plan(), AID, weeks={1}, now="t")
+    assert ("upsert", "plan_meta", 1, "athlete_id") in db.calls
+    assert ("upsert", "plan_weeks", 2, "athlete_id,plan_id,week_number") in db.calls
+    assert ("upsert", "plan_sessions", 3, "athlete_id,id") in db.calls
+    week_delete = next(c for c in db.calls if c[0] == "delete" and "week_number" in c[2])
+    assert week_delete[2]["week_number"] == "eq.1" and week_delete[2]["plan_id"] == "eq.plan_x"
+    assert week_delete[2]["id"] == 'not.in.("w_1","s_1","h_1")'
+    stale = [c for c in db.calls if c[0] == "delete" and c[2].get("plan_id") == "neq.plan_x"]
+    assert {c[1] for c in stale} == {"plan_weeks", "plan_sessions"}
+    assert rep.sessions_upserted == 3 and rep.sessions_removed == 1
+    assert rep.by_week == {1: {"run": 1, "strength": 1, "hyrox": 1}}
+    assert not any(c[1] == "session_logs" for c in db.calls)  # logs are never touched
+
+
+def test_push_plan_empty_week_clears_its_sessions():
+    db = FakeDb()
+    plan = _plan()
+    plan["weeks"][1]["workouts"] = []
+    push_plan(db, plan, AID, weeks={2}, now="t")
+    week_delete = next(c for c in db.calls if c[0] == "delete" and "week_number" in c[2])
+    assert "id" not in week_delete[2]  # nothing to keep: every session of week 2 goes
+
+
+def test_push_plan_dry_run_writes_nothing():
+    db = FakeDb()
+    rep = push_plan(db, _plan(), AID, weeks=None, dry_run=True, now="t")
+    assert db.calls == [] and rep.dry_run and rep.weeks == [1, 2] and rep.sessions_upserted == 4
+
+
+# ------------------------------------------------------------------ REST client
+
+
+def _transport(handler):
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_select_pages_until_a_short_page(monkeypatch):
+    monkeypatch.setattr(client_mod, "PAGE", 2)
+    seen = []
+
+    def handler(req: httpx.Request):
+        seen.append(dict(req.url.params))
+        off = int(req.url.params["offset"])
+        return httpx.Response(200, json=[{"i": off}, {"i": off + 1}] if off < 4 else [{"i": off}])
+
+    db = SupabaseRest("https://x.supabase.co", "secret-key", http=_transport(handler))
+    rows = db.select("session_logs", {"select": "*"})
+    assert [r["i"] for r in rows] == [0, 1, 2, 3, 4]
+    assert [p["offset"] for p in seen] == ["0", "2", "4"]
+
+
+def test_upsert_sends_merge_duplicates_and_service_key():
+    got = {}
+
+    def handler(req: httpx.Request):
+        got.update(path=req.url.path, params=dict(req.url.params), prefer=req.headers["Prefer"],
+                   auth=req.headers["Authorization"], apikey=req.headers["apikey"], body=json.loads(req.content))
+        return httpx.Response(201)
+
+    db = SupabaseRest("https://x.supabase.co/", "secret-key", http=_transport(handler))
+    assert db.upsert("plan_sessions", [{"id": "a"}], "athlete_id,id") == 1
+    assert got["path"] == "/rest/v1/plan_sessions" and got["params"] == {"on_conflict": "athlete_id,id"}
+    assert "resolution=merge-duplicates" in got["prefer"]
+    assert got["auth"] == "Bearer secret-key" and got["apikey"] == "secret-key"
+    assert got["body"] == [{"id": "a"}]
+
+
+def test_auth_error_never_echoes_the_key():
+    db = SupabaseRest("https://x.supabase.co", "secret-key", http=_transport(lambda r: httpx.Response(401, text="secret-key")))
+    with pytest.raises(AppLinkError) as exc:
+        db.select("athletes", {})
+    assert exc.value.kind == "auth" and "secret-key" not in exc.value.message
+
+
+def test_network_error_retries_once_then_fails():
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        raise httpx.ConnectError("down", request=req)
+
+    db = SupabaseRest("https://x.supabase.co", "k", http=_transport(handler))
+    with pytest.raises(AppLinkError) as exc:
+        db.delete("plan_sessions", {"id": "eq.a"})
+    assert exc.value.kind == "network" and len(calls) == 2
+
+
+def test_athlete_id_from_login_email():
+    def handler(req: httpx.Request):
+        if req.url.path == "/auth/v1/admin/users":
+            return httpx.Response(200, json={"users": [{"id": "u1", "email": "Athlete@Example.com"}]})
+        assert req.url.params["auth_user_id"] == "eq.u1"
+        return httpx.Response(200, json=[{"id": AID}])
+
+    db = SupabaseRest("https://x.supabase.co", "k", http=_transport(handler))
+    assert db.athlete_id("athlete@example.com") == AID
+
+
+def test_athlete_id_unknown_email_is_not_found():
+    db = SupabaseRest("https://x.supabase.co", "k", http=_transport(lambda r: httpx.Response(200, json={"users": []})))
+    with pytest.raises(AppLinkError) as exc:
+        db.athlete_id("nobody@example.com")
+    assert exc.value.kind == "not_found"
+
+
+def test_config_from_secrets_with_env_override(tmp_path, monkeypatch):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "secrets.local.yaml").write_text(
+        "hyrox_app:\n  supabase_url: https://a.supabase.co/\n  service_role_key: k1\n  athlete_email: a@x.io\n",
+        encoding="utf-8")
+    for var in ("HYROX_SUPABASE_URL", "HYROX_SERVICE_ROLE_KEY", "HYROX_ATHLETE_EMAIL"):
+        monkeypatch.delenv(var, raising=False)
+    cfg = load_app_config(tmp_path)
+    assert cfg.url == "https://a.supabase.co" and cfg.service_key == "k1" and cfg.athlete_email == "a@x.io"
+    monkeypatch.setenv("HYROX_ATHLETE_EMAIL", "staging@x.io")
+    assert load_app_config(tmp_path).athlete_email == "staging@x.io"
+
+
+def test_config_missing_keys_is_a_config_error(tmp_path, monkeypatch):
+    for var in ("HYROX_SUPABASE_URL", "HYROX_SERVICE_ROLE_KEY", "HYROX_ATHLETE_EMAIL"):
+        monkeypatch.delenv(var, raising=False)
+    with pytest.raises(AppLinkError) as exc:
+        load_app_config(tmp_path)
+    assert exc.value.kind == "config" and "service_role_key" in exc.value.message
+
+
+# ------------------------------------------------------------------ app logs -> lifting
+
+
+def _set(kg, reps, done=True, type_="normal", dur=None):
+    return {"type": type_, "weight_kg": kg, "reps": reps, "duration_seconds": dur, "distance_meters": None,
+            "done": done, "ph": {"weight_kg": kg, "reps": reps, "duration_seconds": None}}
+
+
+def _log(**kw) -> dict:
+    base = {
+        "id": "log_s_1", "planned_session_id": "s_1", "date": "2026-11-30", "kind": "strength", "title": "Legs + abs",
+        "status": "done", "started_at": "2026-11-30T16:02:00+00:00", "ended_at": "2026-11-30T17:05:00+00:00",
+        "rpe": 7, "notes": "No pain.", "flag_for_coach": False, "source": "app", "deleted": False,
+        "updated_at": "2026-11-30T17:05:00+00:00", "created_at": "2026-11-30T16:02:00+00:00",
+        "payload": {"duration_seconds": 3780.4, "exercises": [
+            {"template_id": "43573BB8", "title": "Air Bike", "section": "warmup", "sets": [_set(None, None, dur=240)]},
+            {"template_id": "3D0C7C75", "title": "Goblet Squat", "section": "main",
+             "sets": [_set(24, 8, type_="warmup"), _set(32, 8), _set(32, 7), _set(None, None, done=False)]},
+            {"template_id": "AAAA0000", "title": "Skipped", "section": "main", "sets": [_set(10, 10, done=False)]},
+            {"template_id": None, "title": "Hip stretch", "section": "cooldown", "added": True,
+             "sets": [_set(None, None, dur=120)]},
+        ]},
+    }
+    base.update(kw)
+    return base
+
+
+def test_log_to_workout_keeps_done_sets_section_and_duration():
+    w = log_to_workout(_log())
+    assert w is not None and w.id == "log_s_1" and w.source == "app" and w.planned_session_id == "s_1"
+    assert w.duration_seconds == 3780 and w.rpe == 7 and w.description == "No pain."
+    assert w.start_time == datetime(2026, 11, 30, 16, 2, tzinfo=timezone.utc)
+    titles = [e.title for e in w.exercises]
+    assert titles == ["Air Bike", "Goblet Squat", "Hip stretch"]  # exercise with no done set dropped
+    squat = w.exercises[1]
+    assert squat.section == "main" and [s.weight_kg for s in squat.sets] == [24, 32, 32]
+    assert [s.type for s in squat.sets] == ["warmup", "normal", "normal"] and [s.index for s in squat.sets] == [0, 1, 2]
+    assert w.exercises[0].sets[0].duration_seconds == 240 and w.exercises[0].sets[0].weight_kg is None
+    assert w.exercises[2].exercise_template_id == "" and w.exercises[2].section == "cooldown"
+
+
+@pytest.mark.parametrize("change", [{"status": "in_progress"}, {"status": "missed"}, {"deleted": True}, {"kind": "hyrox"}])
+def test_log_to_workout_only_done_strength(change):
+    assert log_to_workout(_log(**change)) is None
+
+
+def test_log_without_start_time_uses_its_date():
+    w = log_to_workout(_log(started_at=None))
+    assert w is not None and w.local_date == date(2026, 11, 30)
+
+
+def _hevy_workout(wid="0b1e7c2a-1111-4c3a-9f00-000000000001") -> HevyWorkout:
+    return HevyWorkout(id=wid, title="Push", start_time=datetime(2026, 11, 28, 12, tzinfo=timezone.utc),
+                       exercises=[HevyExercise(title="Dip", exercise_template_id="6FCD7755",
+                                               sets=[HevySet(reps=12)])])
+
+
+def test_sync_app_logs_add_unchanged_update_remove(tmp_path):
+    store = LiftingStore(tmp_path)
+    store.save_workout(_hevy_workout())
+    first = sync_app_logs([_log(), _log(id="log_s_2", planned_session_id="s_2", status="in_progress")], store)
+    assert (first.added, first.skipped_not_done, first.total_app_workouts) == (1, 1, 1)
+    path = tmp_path / "workouts" / "2026-11" / "log_s_1.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert "source: app" in text and "section: main" in text and "duration_seconds: 3780" in text
+
+    again = sync_app_logs([_log()], store)
+    assert (again.added, again.updated, again.unchanged) == (0, 0, 1)
+
+    edited = _log(updated_at="2026-11-30T18:00:00+00:00", rpe=8)
+    assert sync_app_logs([edited], store).updated == 1
+
+    gone = sync_app_logs([_log(deleted=True)], store)
+    assert gone.removed == 1 and not path.exists()
+    assert store.has_workout(_hevy_workout().id)  # Hevy files are never touched
+
+
+def test_hevy_files_keep_their_shape(tmp_path):
+    store = LiftingStore(tmp_path)
+    p = store.save_workout(_hevy_workout())
+    text = p.read_text(encoding="utf-8")
+    for key in ("source:", "planned_session_id:", "flag_for_coach:", "section:"):
+        assert key not in text
+
+
+def test_hevy_full_sync_never_deletes_app_workouts(tmp_path):
+    store = LiftingStore(tmp_path)
+    sync_app_logs([_log()], store)
+    stale_hevy = _hevy_workout("0b1e7c2a-1111-4c3a-9f00-00000000dead")
+    store.save_workout(stale_hevy)
+
+    class Hevy:
+        def iter_workouts(self):
+            return iter([_hevy_workout().model_dump(mode="json")])
+
+    summary = sync_workouts(Hevy(), store, full=True)
+    assert summary.deleted == 1 and not store.has_workout(stale_hevy.id)
+    assert store.has_workout("log_s_1")
+
+
+def test_app_ids():
+    assert is_app_workout_id("log_s_1") and is_app_workout_id("x_3f2a") and not is_app_workout_id("0b1e7c2a-1111")
+
+
+def test_adherence_counts_an_app_session(tmp_path):
+    from types import SimpleNamespace
+
+    store = LiftingStore(tmp_path)
+    sync_app_logs([_log()], store)
+    planned = [SimpleNamespace(date=date(2026, 11, 30), title="Legs + abs", exercises=[
+        SimpleNamespace(exercise_template_id="3D0C7C75", title="Goblet Squat", sets=2, rep_range=[6, 8], load_kg=32.0)])]
+    rep = adherence(planned, store.load_workouts(), week_number=1)
+    assert rep.sessions[0].status == "completed" and rep.sessions[0].workout_id == "log_s_1"
+    assert rep.sessions[0].exercises[0].sets_done == 2  # the warm-up set is not a working set
+
+
+# ------------------------------------------------------------------ gate signals
+
+
+def test_week_signals_missed_flagged_notes_in_window():
+    logs = [
+        _log(),
+        _log(id="log_h_1", planned_session_id="h_1", date="2026-12-02", kind="hyrox", status="missed",
+             notes="Gym closed", flag_for_coach=False),
+        _log(id="log_w_1", planned_session_id="w_1", date="2026-12-03", kind="run", status="done",
+             notes="Calf tight, cut short", flag_for_coach=True),
+        _log(id="x_1", planned_session_id=None, date="2026-12-04", status="done", notes=""),
+        _log(id="log_s_9", planned_session_id="s_9", date="2026-12-04", status="missed", deleted=True),
+        _log(id="log_s_0", planned_session_id="s_0", date="2026-11-23", status="missed"),
+    ]
+    sig = week_signals(logs, date(2026, 11, 30), date(2026, 12, 5))
+    assert [s.log_id for s in sig.missed] == ["log_h_1"] and sig.missed_planned_ids == ["h_1"]
+    assert [s.log_id for s in sig.flagged] == ["log_w_1"]
+    assert [s.log_id for s in sig.notes] == ["log_s_1", "log_h_1", "log_w_1"]
+    assert sig.done_planned_ids == ["s_1", "w_1"]  # an extra session has no planned id
