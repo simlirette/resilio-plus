@@ -30,6 +30,9 @@ def app_push_command(
     week: Optional[list[int]] = typer.Option(None, "--week", min=1, help="Plan week to push (repeatable)"),
     all_weeks: bool = typer.Option(False, "--all", help="Push every week of the plan"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Build the rows without writing"),
+    from_json: Optional[str] = typer.Option(
+        None, "--from-json", help="Push the weeks of a weekly-plan JSON (preview; the plan file is untouched)"
+    ),
 ) -> None:
     """Write the plan to the app: plan_meta (goal, phases, race run pace when known),
     every plan_weeks row, and the sessions of the given week(s).
@@ -41,8 +44,9 @@ def app_push_command(
         resilio app push --week 2
         resilio app push --all
         resilio app push --week 2 --dry-run
+        resilio app push --from-json data/plans/auto_runs/2026-12-06.dry-run/weekly_plan_w2.json --dry-run
     """
-    result = api.push_to_app(weeks=week, all_weeks=all_weeks, dry_run=dry_run)
+    result = api.push_to_app(weeks=week, all_weeks=all_weeks, dry_run=dry_run, from_json=from_json)
     msg = ""
     if not api.is_app_error(result):
         per = ", ".join(

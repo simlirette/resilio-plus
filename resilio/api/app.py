@@ -90,13 +90,55 @@ def race_run_pace() -> Optional[str]:
 # ------------------------------------------------------------------ push
 
 
+def overlay_weekly_json(plan: dict, file_path: str) -> Union[list[int], AppError]:
+    """Replace plan weeks with the weeks of a weekly-plan JSON (in memory only; the plan file is
+    untouched). For previews of a generated week that is not applied, e.g. a dry run."""
+    import json
+    from pathlib import Path
+
+    from resilio.schemas.plan import WeekPlan
+
+    path = Path(file_path)
+    if not path.exists():
+        return AppError("not_found", f"File not found: {file_path}")
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        by_no = {int(w["week_number"]): i for i, w in enumerate(plan.get("weeks") or [])}
+        done = []
+        for raw in doc.get("weeks") or [doc]:
+            n = int(raw["week_number"])
+            if n not in by_no:
+                return AppError("not_found", f"Week {n} of {file_path} is not in the current plan.")
+            week = dict(raw)
+            week.setdefault("workout_structure_hints", plan["weeks"][by_no[n]].get("workout_structure_hints"))
+            for item in [*(week.get("workouts") or []), *(week.get("strength_sessions") or []),
+                         *(week.get("hyrox_sessions") or [])]:
+                item.setdefault("week_number", n)
+            plan["weeks"][by_no[n]] = WeekPlan.model_validate(week).model_dump(mode="json")
+            done.append(n)
+        return done
+    except Exception as exc:  # invalid JSON or week: report, never raise
+        return AppError("validation", f"{file_path}: {str(exc)[:300]}")
+
+
 def push_to_app(
-    weeks: Optional[list[int]] = None, all_weeks: bool = False, dry_run: bool = False
+    weeks: Optional[list[int]] = None, all_weeks: bool = False, dry_run: bool = False,
+    from_json: Optional[str] = None,
 ) -> Union[AppPushReport, AppError]:
-    """Upsert plan_meta + plan_weeks and the sessions of ``weeks`` (or every week)."""
+    """Upsert plan_meta + plan_weeks and the sessions of ``weeks`` (or every week).
+
+    ``from_json``: push the weeks of a weekly-plan JSON instead of the stored ones (defaults
+    ``weeks`` to the file's weeks).
+    """
     plan = _plan_dict()
     if isinstance(plan, AppError):
         return plan
+    if from_json:
+        overlaid = overlay_weekly_json(plan, from_json)
+        if isinstance(overlaid, AppError):
+            return overlaid
+        if not weeks and not all_weeks:
+            weeks = overlaid
     known = {int(w["week_number"]) for w in plan.get("weeks") or []}
     wanted: Optional[set[int]] = None if all_weeks else set(weeks or [])
     if wanted is not None:
