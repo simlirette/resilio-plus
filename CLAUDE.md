@@ -26,6 +26,10 @@ If `resilio` is not available, use the **complete-setup** skill (macOS-only in c
 
 - If `config/secrets.local.yaml` is missing or `strava.client_id` / `strava.client_secret` are empty, ask the athlete to paste them (from https://www.strava.com/settings/api).
 - Save them locally in `config/secrets.local.yaml`, then proceed with `resilio auth` flow.
+- The Strava tokens are not kept in the yaml: they live in one shared row (`strava_tokens` in the
+  HYROX app's Supabase, service role only), used by `resilio sync` and the app's `strava` Edge
+  Function; a refresh takes a short lock and writes the new token back for both
+  (`resilio/core/strava_tokens.py`). `resilio auth exchange` writes there; `resilio auth status` reads there.
 
 ---
 
@@ -506,13 +510,18 @@ resilio app push --week N                  # plan_meta (goal, phases, race run p
                                            # all plan_weeks, week N's sessions; idempotent
 resilio app push --all                     # every week (new macro plan)
 resilio app push --from-json <file> --dry-run   # preview a generated week without writing
-resilio app signals --start <date> --end <date> # missed / flagged sessions and notes from the app
+resilio app signals --start <date> --end <date> # missed (incl. cancelled) / flagged / moved sessions
+                                                # and notes from the app
 ```
 
 - Logs are the athlete's: a push never edits or deletes them (they link by id, no foreign key).
 - Race run pace is pushed only for a Singles goal (the pace table has no Doubles data); else "—".
 - Read `resilio app signals` (or the automation report) in weekly reviews: missed reasons, flags
   and notes are the athlete talking to the coach. A health word is not a verdict: read the note.
+- Runs have CANCEL · LOG · MOVE in the app. CANCEL = missed log + note, flagged. LOG attaches a
+  Strava run (log `source: strava`, via the `strava` Edge Function) or takes km + time by hand.
+  MOVE writes `session_overrides` (never `plan_sessions`, so a push keeps it): `signals.moved`
+  lists `from_date` -> `to_date`; count a moved run on its new day for load and adherence.
 
 ## Hevy (MCP, off)
 

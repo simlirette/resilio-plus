@@ -63,7 +63,7 @@ def app_signals_command(
     start: str = typer.Option(..., "--start", help="First day (YYYY-MM-DD)"),
     end: str = typer.Option(..., "--end", help="Last day (YYYY-MM-DD)"),
 ) -> None:
-    """Missed, flagged and noted sessions logged in the app between two dates.
+    """Missed (incl. cancelled), flagged, noted and moved sessions in the app between two dates.
 
     Example:
         resilio app signals --start 2026-11-30 --end 2026-12-06
@@ -76,5 +76,6 @@ def app_signals_command(
     result = api.get_week_signals(a, b)
     msg = ""
     if not api.is_app_error(result):
-        msg = f"App {a}..{b}: {len(result.missed)} missed, {len(result.flagged)} flagged, {len(result.notes)} with notes"
+        msg = (f"App {a}..{b}: {len(result.missed)} missed, {len(result.flagged)} flagged, "
+               f"{len(result.notes)} with notes, {len(result.moved)} moved")
     _emit(result, msg)

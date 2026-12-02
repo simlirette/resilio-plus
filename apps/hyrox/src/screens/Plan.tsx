@@ -1,5 +1,6 @@
 // 03 Plan: WEEK / MONTH. Week = block strip, week nav, day rows. Month = month grid, tap a day → its sessions.
 import { addDays, parseIso } from "../lib/dates";
+import { movedLine } from "../lib/overrides";
 import { currentPhase, sessionsOn, statusOf } from "../lib/plan";
 import {
   blockStrip, blockWeek, dayTitle, generatedThrough, isKey, monthCells, monthTitle, sessionMeta, sessionResult, shiftMonth,
@@ -19,10 +20,12 @@ function Row({ s, today, chevron, onOpen }: { s: SessionRef; today: string; chev
   const st = statusOf(s, logs, today);
   const done = st === "done";
   const res = sessionResult(s, logs);
+  const note = st === "missed" ? logs[s.logId]?.notes : "";
   return (
     <button className={`prow ${chevron ? "lg" : ""} ${isKey(s) ? "key" : ""} ${done ? "done" : ""}`} onClick={onOpen}>
       <KindIcon kind={s.kind} size={18} color={done ? "var(--text-4)" : "var(--text-2)"} />
-      <span className="tx"><span className="tt">{s.title}</span><span className="mt">{sessionMeta(s)}</span></span>
+      <span className="tx"><span className="tt">{s.title}</span><span className="mt">{note ? `Missed · ${note}` : sessionMeta(s)}</span>
+        {s.movedFrom && <span className="mt moved-line">{movedLine(s)}</span>}</span>
       {isKey(s) && <span className="keytag">KEY</span>}
       {!chevron && res && <span className={`res ${st === "in_progress" ? "now" : ""}`}>{res}</span>}
       {chevron && <Icon name="chevron-right" size={16} color="var(--text-4)" />}

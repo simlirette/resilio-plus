@@ -2,6 +2,7 @@
 // Every function is pure and returns a new log with `updated_at = now` (last-write-wins key).
 import { cap, roundKg } from "./dates";
 import { prepTarget, segmentTarget } from "./plan";
+import type { RunDetail } from "../../supabase/functions/strava/lib";
 import type {
   HyroxItem, HyroxPrep, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
 } from "./types";
@@ -114,6 +115,21 @@ export function markMissed(ref: SessionRef, existing: SessionLog | null, reason:
   return {
     ...base, status: "missed", flag_for_coach: true, notes: reason || existing?.notes || "",
     started_at: null, ended_at: now, payload: {}, deleted: false, updated_at: now,
+  };
+}
+
+/** LOG from Strava: the planned run is done with the Strava run's numbers (source = strava). The log
+ *  is dated on the day the run was done. A note already written stays. */
+export function stravaLog(ref: SessionRef, run: RunDetail, existing: SessionLog | null, now: string): SessionLog {
+  const base = existing && !existing.deleted ? existing : skeleton(ref, now);
+  return {
+    ...base, date: run.local.slice(0, 10), status: "done", source: "strava",
+    started_at: run.start, ended_at: new Date(Date.parse(run.start) + run.elapsed_s * 1000).toISOString(),
+    flag_for_coach: base.status === "missed" ? false : base.flag_for_coach, deleted: false, updated_at: now,
+    payload: {
+      distance_km: run.distance_km, duration_seconds: run.moving_s, strava_id: run.id, pace_s_per_km: run.pace_s_per_km,
+      avg_hr: run.avg_hr, max_hr: run.max_hr, laps: run.laps, splits: run.splits,
+    },
   };
 }
 

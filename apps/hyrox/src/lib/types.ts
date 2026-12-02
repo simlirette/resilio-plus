@@ -178,11 +178,28 @@ export interface HyroxItem {
   done: boolean;
 }
 
+/** One Strava lap or km split of a run. */
+export interface RunLap {
+  n: number;
+  distance_km: number;
+  moving_s: number;
+  pace_s_per_km: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+}
+
 export interface LogPayload {
   exercises?: LogExercise[];
   items?: HyroxItem[];
   distance_km?: number | null;
   duration_seconds?: number | null;
+  /** Run attached from Strava (source = strava). */
+  strava_id?: string;
+  pace_s_per_km?: number | null;
+  avg_hr?: number | null;
+  max_hr?: number | null;
+  laps?: RunLap[];
+  splits?: RunLap[];
 }
 
 export interface SessionLog {
@@ -205,10 +222,24 @@ export interface SessionLog {
 
 export type LogMap = Record<string, SessionLog>;
 
+/** The athlete moved a planned session to another day (session_overrides). Not a plan edit: the
+ *  coach's weekly push never touches it. new_date = the planned date means moved back. */
+export interface SessionOverride {
+  planned_session_id: string;
+  new_date: string;
+  moved_at: string;
+  note: string;
+  deleted: boolean;
+  updated_at: string;
+}
+export type OverrideMap = Record<string, SessionOverride>;
+
 /** A row on Today / Plan: a planned session, or an extra session logged in the app. */
 export interface SessionRef {
   id: string; // planned id, or the log id for extras
   date: string;
+  /** Planned date when the athlete moved it (override). */
+  movedFrom?: string | null;
   kind: Kind;
   title: string;
   time: string | null;

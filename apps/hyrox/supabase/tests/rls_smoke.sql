@@ -19,6 +19,9 @@ insert into public.plan_sessions (athlete_id, id, plan_id, week_number, date, ki
 insert into public.session_logs (athlete_id, id, date, kind, status, notes, updated_at) values
   ('11111111-0000-4000-8000-000000000001', 'log_a', '2026-11-30', 'run', 'done', 'orig', '2026-11-30T10:00:00Z'),
   ('11111111-0000-4000-8000-000000000002', 'log_b', '2026-11-30', 'run', 'done', 'orig', '2026-11-30T10:00:00Z');
+insert into public.session_overrides (athlete_id, planned_session_id, new_date, moved_at, updated_at) values
+  ('11111111-0000-4000-8000-000000000002', 'w_b', '2026-12-02', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z');
+insert into public.strava_tokens (athlete_id, refresh_token) values ('11111111-0000-4000-8000-000000000001', 'secret-a');
 
 -- ---- as athlete A ----
 set local role authenticated;
@@ -84,6 +87,27 @@ do $$ begin
   begin
     insert into public.app_feedback (athlete_id, text) values ('11111111-0000-4000-8000-000000000002', 'x');
     raise exception 'FAIL: feedback for B';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- overrides (moves): own upsert + LWW, B's invisible, none for B; strava_tokens never readable
+insert into public.session_overrides (athlete_id, planned_session_id, new_date, moved_at, updated_at)
+  values ('11111111-0000-4000-8000-000000000001', 'w_a', '2026-12-03', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z')
+  on conflict (athlete_id, planned_session_id) do update set new_date = excluded.new_date, updated_at = excluded.updated_at;
+update public.session_overrides set new_date = '2026-12-04', updated_at = '2026-12-01T07:00:00Z' where planned_session_id = 'w_a';
+do $$ begin
+  if (select new_date from public.session_overrides where planned_session_id = 'w_a') <> '2026-12-03' then raise exception 'FAIL: stale move applied'; end if;
+  if exists (select 1 from public.session_overrides where planned_session_id = 'w_b') then raise exception 'FAIL overrides: A sees B'; end if;
+  begin
+    insert into public.session_overrides (athlete_id, planned_session_id, new_date, moved_at)
+      values ('11111111-0000-4000-8000-000000000002', 'evil', '2026-12-03', now());
+    raise exception 'FAIL: A moved a session for B';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.strava_tokens;
+    raise exception 'FAIL: athlete can read strava_tokens';
   exception when insufficient_privilege then null;
   end;
 end $$;

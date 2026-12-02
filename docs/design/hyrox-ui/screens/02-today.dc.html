@@ -41,6 +41,7 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
       <div style="height: 6px; border-radius: 3px; background: #2A2A2E; display: flex"><div style="width: 5%; height: 6px; border-radius: 3px; background: #FF6B1A"></div></div>
     </div>
 
+    <sc-if value="{{ isLift }}" hint-placeholder-val="{{ true }}">
     <!-- Today card -->
     <div style="border-radius: 16px; background: #151517; border: 1px solid #2A2A2E; display: flex; flex-direction: column; overflow: hidden">
       <div style="padding: 14px 16px 10px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #2A2A2E">
@@ -63,6 +64,43 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
     <!-- Start -->
     <button style="height: 60px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; display: flex; align-items: center; justify-content: center; gap: 12px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.08em">
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l14-8z" fill="#0A0A0B"></path></svg>START SESSION</button>
+
+    </sc-if>
+    <sc-if value="{{ isRun }}" hint-placeholder-val="{{ false }}">
+    <!-- Run card: CANCEL · LOG · MOVE until it is done or missed -->
+    <div aria-label="Easy run · 3.5 km" style="border-radius: 16px; background: #151517; border: 1px solid #2A2A2E; display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 14px 16px 10px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #2A2A2E">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.12em">{{ runDay }}</span>
+        <span style="font-size: 13px; color: #8D8D93">Run · ~23 min</span>
+      </div>
+      <div style="padding: 12px 16px 6px; display: flex; align-items: center; gap: 10px">
+        <div style="width: 4px; height: 18px; background: #FF6B1A; border-radius: 2px"></div>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.06em">EASY RUN · 3.5 KM</span>
+      </div>
+      <sc-if value="{{ isMoved }}" hint-placeholder-val="{{ false }}"><span style="padding: 0 16px 4px; font-size: 13px; color: #8D8D93">Moved from Tue 1 Dec</span></sc-if>
+      <div style="padding: 0 16px 8px; display: flex; flex-direction: column">
+        <div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1E1E21; font-size: 15px"><span>Pace</span><span style="color: #C9C9CD; font-variant-numeric: tabular-nums">6:50–7:20 /km</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1E1E21; font-size: 15px"><span>Heart rate</span><span style="color: #C9C9CD; font-variant-numeric: tabular-nums">123–142</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 7px 0; font-size: 15px"><span>Effort</span><span style="color: #C9C9CD; font-variant-numeric: tabular-nums">RPE 3</span></div>
+      </div>
+    </div>
+    <sc-if value="{{ runOpen }}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; align-items: center; gap: 10px; min-height: 52px; font-size: 14px; color: #C9C9CD">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7"></circle><path d="M12 10v3l2 2M9 3h6"></path></svg>
+      <span style="flex: 1">Record it on your Forerunner.</span>
+    </div>
+    <div role="group" aria-label="Easy run · 3.5 km: actions" style="display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 8px">
+      <button style="height: 56px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.08em">CANCEL</button>
+      <button style="height: 56px; border-radius: 14px; border: 0; background: #FF6B1A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: 0.08em">LOG</button>
+      <button style="height: 56px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.08em">MOVE</button>
+    </div>
+    </sc-if>
+    <sc-if value="{{ isCancelled }}" hint-placeholder-val="{{ false }}">
+    <!-- Cancelled: missed + the note for the coach; undo = discard the log -->
+    <p style="margin: 0; font-size: 14px; color: #C9C9CD"><b style="color: #F5F5F2; font-weight: 600">Missed</b> · too cold, -8 °C</p>
+    <button style="height: 60px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 19px; letter-spacing: 0.08em">VIEW YOUR LOG · MISSED</button>
+    </sc-if>
+    </sc-if>
 
     <!-- Tomorrow -->
     <button style="min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; display: flex; align-items: center; gap: 10px; text-align: left">
@@ -101,9 +139,14 @@ a{color:#FF6B1A}a:hover{color:#FF8A47}
   </nav>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["lifting day","run day","moved run","cancelled run"],"default":"lifting day"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() {
+    const s = this.props.show ?? 'lifting day';
+    const run = s !== 'lifting day';
+    return { isLift: !run, isRun: run, isMoved: s === 'moved run', isCancelled: s === 'cancelled run', runOpen: run && s !== 'cancelled run',
+      runDay: s === 'moved run' ? 'WED 2 DEC' : 'TUE 1 DEC' };
+  }
 }
 </script>
 </body>

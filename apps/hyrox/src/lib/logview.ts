@@ -73,8 +73,22 @@ export function runStats(l: SessionLog) {
   const km = l.payload.distance_km, d = l.payload.duration_seconds;
   return {
     distance: km != null ? `${km} km` : "—", time: d ? fmtHMS(d) : "—",
-    pace: km && d ? fmtS(d / km) : "—", hr: "—",
+    pace: km && d ? fmtS(d / km) : "—", hr: l.payload.avg_hr ? String(l.payload.avg_hr) : "—",
   };
+}
+
+/** SPLITS table of a Strava run: device laps when there are several, else Strava's km splits. */
+export function runSplits(l: SessionLog): { km: string; pace: string; avg: string; max: string }[] {
+  const laps = l.payload.laps ?? [];
+  const list = laps.length > 1 ? laps : l.payload.splits ?? [];
+  let at = 0;
+  return list.map((x) => {
+    at += x.distance_km;
+    return {
+      km: Math.abs(x.distance_km - 1) < 0.05 ? String(Math.round(at)) : String(Math.round(at * 100) / 100),
+      pace: x.pace_s_per_km ? fmtS(x.pace_s_per_km) : "—", avg: x.avg_hr ? String(x.avg_hr) : "—", max: x.max_hr ? String(x.max_hr) : "—",
+    };
+  });
 }
 
 // ---- 04 Log list ----

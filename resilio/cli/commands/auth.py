@@ -11,6 +11,7 @@ from typing import Optional
 import typer
 import yaml
 
+from resilio.core import strava_tokens
 from resilio.core.config import load_config
 from resilio.core.strava import (
     StravaAuthError,
@@ -187,13 +188,21 @@ def auth_exchange_command(
         output_json(envelope)
         raise typer.Exit(code=EXIT_AUTH_FAILURE)
 
-    # Update secrets file with tokens
-    secrets["strava"]["access_token"] = tokens["access_token"]
-    secrets["strava"]["refresh_token"] = tokens["refresh_token"]
-    secrets["strava"]["token_expires_at"] = tokens["expires_at"]
-
-    with open(secrets_path, "w") as f:
-        yaml.safe_dump(secrets, f, default_flow_style=False)
+    # The tokens go to the shared store (also used by the HYROX app's Strava function), not the yaml.
+    try:
+        store = strava_tokens.token_store(repo_root)
+        store.put(strava_tokens.StravaTokens(
+            refresh_token=tokens["refresh_token"], access_token=tokens["access_token"], expires_at=tokens["expires_at"],
+        ))
+        strava_tokens.strip_secret_tokens(secrets_path)
+    except strava_tokens.StravaTokenError as e:
+        envelope = create_error_envelope(
+            error_type="config",
+            message=f"Could not store the Strava token: {e}",
+            data={"next_steps": "Check hyrox_app in config/secrets.local.yaml, then run the exchange again"},
+        )
+        output_json(envelope)
+        raise typer.Exit(code=EXIT_CONFIG_MISSING)
 
     # Return success envelope (with tokens redacted)
     expires_dt = datetime.fromtimestamp(tokens["expires_at"])
@@ -202,7 +211,7 @@ def auth_exchange_command(
         data={
             "status": "authorized",
             "expires_at": expires_dt.isoformat(),
-            "token_stored": str(secrets_path),
+            "token_stored": "shared store (HYROX app Supabase, strava_tokens)",
             "next_steps": ["Run: resilio sync to import your activities"],
         },
     )
@@ -212,85 +221,42 @@ def auth_exchange_command(
 
 @app.command(name="status")
 def auth_status_command(ctx: typer.Context) -> None:
-    """Check Strava token status.
+    """Check Strava token status (shared store).
 
-    Checks whether access token exists and whether it's expired.
+    The access token is refreshed automatically before it expires; the athlete only needs to
+    re-authorize when there is no token at all or Strava refuses the refresh.
     """
-    # Get repo root
     cli_ctx = ctx.obj
     repo_root = cli_ctx.repo_root or Path.cwd()
-
-    # Load secrets
-    secrets_path = repo_root / "config" / "secrets.local.yaml"
     try:
-        with open(secrets_path) as f:
-            secrets = yaml.safe_load(f)
-
-        access_token = secrets.get("strava", {}).get("access_token")
-        expires_at = secrets.get("strava", {}).get("token_expires_at")
-
-        # Check if token exists
-        if not access_token:
-            envelope = create_error_envelope(
-                error_type="auth",
-                message="No Strava token found",
-                data={
-                    "authenticated": False,
-                    "next_steps": "Run: resilio auth url to start OAuth flow",
-                },
-            )
-            output_json(envelope)
-            raise typer.Exit(code=EXIT_AUTH_FAILURE)
-
-        # Check if token is expired
-        if expires_at:
-            expires_dt = datetime.fromtimestamp(expires_at)
-            now = datetime.now()
-            is_expired = now >= expires_dt
-
-            if is_expired:
-                envelope = create_error_envelope(
-                    error_type="auth",
-                    message=f"Strava token expired on {expires_dt.isoformat()}",
-                    data={
-                        "authenticated": False,
-                        "expired": True,
-                        "expired_at": expires_dt.isoformat(),
-                        "next_steps": "Run: resilio auth url to refresh authentication",
-                    },
-                )
-                output_json(envelope)
-                raise typer.Exit(code=EXIT_AUTH_FAILURE)
-
-            # Token is valid
-            envelope = create_success_envelope(
-                message="Strava authentication is valid",
-                data={
-                    "authenticated": True,
-                    "expires_at": expires_dt.isoformat(),
-                    "expires_in_hours": int((expires_dt - now).total_seconds() / 3600),
-                },
-            )
-            output_json(envelope)
-            raise typer.Exit(code=EXIT_SUCCESS)
-
-        else:
-            # Token exists but no expiration info
-            envelope = create_success_envelope(
-                message="Strava token exists (expiration unknown)",
-                data={
-                    "authenticated": True,
-                    "expires_at": None,
-                },
-            )
-            output_json(envelope)
-            raise typer.Exit(code=EXIT_SUCCESS)
-
-    except FileNotFoundError:
+        tokens = strava_tokens.token_store(repo_root).read()
+    except strava_tokens.StravaTokenError as e:
         envelope = create_error_envelope(
             error_type="config",
-            message="secrets.local.yaml not found",
-            data={"next_steps": "Run: resilio init to create config files"},
+            message=str(e),
+            data={"authenticated": False, "next_steps": "Check hyrox_app in config/secrets.local.yaml"},
         )
         output_json(envelope)
         raise typer.Exit(code=EXIT_CONFIG_MISSING)
+
+    if tokens is None:
+        envelope = create_error_envelope(
+            error_type="auth",
+            message="No Strava token found",
+            data={"authenticated": False, "next_steps": "Run: resilio auth url to start OAuth flow"},
+        )
+        output_json(envelope)
+        raise typer.Exit(code=EXIT_AUTH_FAILURE)
+
+    expires = datetime.fromtimestamp(tokens.expires_at) if tokens.expires_at else None
+    envelope = create_success_envelope(
+        message="Strava authentication is valid (token refreshes automatically)",
+        data={
+            "authenticated": True,
+            "store": "shared (HYROX app Supabase)",
+            "access_token_expires_at": expires.isoformat() if expires else None,
+            "refresh_version": tokens.version,
+        },
+    )
+    output_json(envelope)
+    raise typer.Exit(code=EXIT_SUCCESS)

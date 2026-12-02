@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from resilio.core.applink.client import SupabaseRest
+from resilio.core.applink.client import SupabaseRest, _in
 from resilio.core.lifting.store import LiftingStore, is_app_workout_id
 from resilio.schemas.lifting import HevyExercise, HevySet, HevyWorkout
 
@@ -122,9 +122,22 @@ class AppSessionSignal(BaseModel):
     notes: str = ""
 
 
+class AppMovedSession(BaseModel):
+    """A planned session the athlete moved in the app (session_overrides; the plan row is not edited).
+    For load and adherence it counts on ``to_date``."""
+    planned_session_id: str
+    kind: str
+    title: str
+    from_date: date
+    to_date: date
+    note: str = ""
+    moved_at: Optional[str] = None
+
+
 class AppWeekSignals(BaseModel):
     start: date
     end: date
+    moved: list[AppMovedSession] = Field(default_factory=list)
     missed: list[AppSessionSignal] = Field(default_factory=list)
     flagged: list[AppSessionSignal] = Field(default_factory=list)
     notes: list[AppSessionSignal] = Field(default_factory=list)
@@ -132,9 +145,44 @@ class AppWeekSignals(BaseModel):
     missed_planned_ids: list[str] = Field(default_factory=list)
 
 
-def week_signals(logs: list[dict], start: date, end: date) -> AppWeekSignals:
-    """Missed / flagged / noted app sessions dated ``start``..``end`` (any source, not deleted)."""
-    out = AppWeekSignals(start=start, end=end)
+def moved_sessions(overrides: list[dict], planned: list[dict], start: date, end: date) -> list[AppMovedSession]:
+    """Moves whose planned day or new day falls in ``start``..``end``. A move back to the planned
+    day, a deleted override, or one for a session no longer in the plan is not a move."""
+    by_id = {p["id"]: p for p in planned}
+    out: list[AppMovedSession] = []
+    for o in overrides:
+        p = by_id.get(o.get("planned_session_id"))
+        if o.get("deleted") or not p:
+            continue
+        a, b = date.fromisoformat(str(p["date"])[:10]), date.fromisoformat(str(o["new_date"])[:10])
+        if a == b or not (start <= a <= end or start <= b <= end):
+            continue
+        out.append(AppMovedSession(
+            planned_session_id=p["id"], kind=p.get("kind", ""), title=p.get("title") or "", from_date=a, to_date=b,
+            note=(o.get("note") or "").strip(), moved_at=o.get("moved_at"),
+        ))
+    return sorted(out, key=lambda m: (m.to_date, m.planned_session_id))
+
+
+def fetch_moves(db: SupabaseRest, athlete_id: str) -> tuple[list[dict], list[dict]]:
+    """The athlete's overrides and the plan rows they point to."""
+    overrides = db.select("session_overrides", {"select": "*", "athlete_id": f"eq.{athlete_id}", "deleted": "is.false"})
+    ids = sorted({o["planned_session_id"] for o in overrides})
+    if not ids:
+        return overrides, []
+    planned = db.select("plan_sessions", {
+        "select": "id,kind,title,date", "athlete_id": f"eq.{athlete_id}", "id": _in(ids),
+    })
+    return overrides, planned
+
+
+def week_signals(
+    logs: list[dict], start: date, end: date, moved: Optional[list[AppMovedSession]] = None,
+) -> AppWeekSignals:
+    """Missed / flagged / noted app sessions dated ``start``..``end`` (any source, not deleted), and
+    the sessions the athlete moved (``moved``, from :func:`moved_sessions`). A run cancelled in the
+    app is a missed log with the athlete's note, flagged for the coach."""
+    out = AppWeekSignals(start=start, end=end, moved=moved or [])
     for log in sorted(logs, key=lambda x: (str(x.get("date")), str(x.get("id")))):
         d = date.fromisoformat(str(log["date"])[:10])
         if log.get("deleted") or not (start <= d <= end):

@@ -10,7 +10,7 @@ import pytest
 
 from resilio.core.applink import client as client_mod
 from resilio.core.applink.client import AppLinkError, SupabaseRest, load_app_config
-from resilio.core.applink.logs import log_to_workout, sync_app_logs, week_signals
+from resilio.core.applink.logs import fetch_moves, log_to_workout, moved_sessions, sync_app_logs, week_signals
 from resilio.core.applink.push import plan_rows, push_plan, run_title
 from resilio.core.lifting.prescription import adherence
 from resilio.core.lifting.store import LiftingStore, is_app_workout_id
@@ -350,3 +350,60 @@ def test_week_signals_missed_flagged_notes_in_window():
     assert [s.log_id for s in sig.flagged] == ["log_w_1"]
     assert [s.log_id for s in sig.notes] == ["log_s_1", "log_h_1", "log_w_1"]
     assert sig.done_planned_ids == ["s_1", "w_1"]  # an extra session has no planned id
+
+
+# ------------------------------------------------------------------ moves (session_overrides)
+
+
+def _ov(pid, new_date, **kw):
+    return {"planned_session_id": pid, "new_date": new_date, "moved_at": "2026-12-01T08:00:00Z", "note": "",
+            "deleted": False, **kw}
+
+
+PLANNED = [
+    {"id": "w_1", "kind": "run", "title": "Easy run · 3.5 km", "date": "2026-12-01"},
+    {"id": "w_2", "kind": "run", "title": "Tempo run · 7 km", "date": "2026-12-05"},
+    {"id": "s_1", "kind": "strength", "title": "Legs + abs", "date": "2026-11-23"},
+]
+
+
+def test_moved_sessions_in_window_only_real_moves():
+    overrides = [
+        _ov("w_1", "2026-12-02", note="too cold Tuesday"),
+        _ov("w_2", "2026-12-05"),                      # moved back to its planned day: not a move
+        _ov("s_1", "2026-11-24"),                      # outside the window
+        _ov("gone", "2026-12-03"),                     # no longer in the plan
+        _ov("w_9", "2026-12-03", deleted=True),
+    ]
+    moved = moved_sessions(overrides, PLANNED, date(2026, 11, 30), date(2026, 12, 6))
+    assert [(m.planned_session_id, m.from_date, m.to_date, m.note) for m in moved] == [
+        ("w_1", date(2026, 12, 1), date(2026, 12, 2), "too cold Tuesday")]
+    assert moved[0].kind == "run" and moved[0].title == "Easy run · 3.5 km"
+
+
+def test_week_signals_carry_moves_and_a_cancelled_run_is_missed_with_its_note():
+    logs = [_log(id="log_w_1", planned_session_id="w_1", date="2026-12-01", kind="run", status="missed",
+                 notes="too cold, -8 °C", flag_for_coach=True)]
+    moved = moved_sessions([_ov("w_2", "2026-12-06")], PLANNED, date(2026, 11, 30), date(2026, 12, 6))
+    sig = week_signals(logs, date(2026, 11, 30), date(2026, 12, 6), moved)
+    assert sig.missed_planned_ids == ["w_1"] and sig.missed[0].notes == "too cold, -8 °C"
+    assert [s.log_id for s in sig.flagged] == ["log_w_1"]
+    assert [m.planned_session_id for m in sig.moved] == ["w_2"]
+    assert sig.model_dump(mode="json")["moved"][0]["to_date"] == "2026-12-06"
+
+
+class _MoveDb:
+    def __init__(self, overrides):
+        self.overrides, self.calls = overrides, []
+
+    def select(self, table, params):
+        self.calls.append((table, dict(params)))
+        return self.overrides if table == "session_overrides" else [p for p in PLANNED if p["id"] in params["id"]]
+
+
+def test_fetch_moves_reads_overrides_then_only_their_plan_rows():
+    db = _MoveDb([_ov("w_1", "2026-12-02")])
+    overrides, planned = fetch_moves(db, AID)
+    assert [p["id"] for p in planned] == ["w_1"]
+    assert db.calls[0][1]["deleted"] == "is.false" and db.calls[1][1]["id"] == 'in.("w_1")'
+    assert fetch_moves(_MoveDb([]), AID) == ([], [])

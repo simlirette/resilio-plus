@@ -1,16 +1,19 @@
 // Sync engine: push the outbox (upserts, last-write-wins on updated_at), pull plan + logs.
 // The network part sits behind `Remote` so it can be faked in tests.
+import { mergeOverrides } from "./overrides";
 import { isNewer, type Feedback, type Store } from "./store";
-import type { LogMap, Plan, SessionLog } from "./types";
+import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride } from "./types";
 
 export type SyncStatus = "ok" | "saving" | "offline" | "error";
 
 export type LogRow = SessionLog & { athlete_id: string };
 export type FeedbackRow = Feedback & { athlete_id: string };
-export interface RemoteSnapshot { athleteId: string; plan: Plan | null; logs: SessionLog[] }
+export type OverrideRow = SessionOverride & { athlete_id: string };
+export interface RemoteSnapshot { athleteId: string; plan: Plan | null; logs: SessionLog[]; overrides?: SessionOverride[] }
 
 export interface Remote {
   upsertLogs(rows: LogRow[]): Promise<void>;
+  upsertOverrides(rows: OverrideRow[]): Promise<void>;
   insertFeedback(rows: FeedbackRow[]): Promise<void>;
   fetchAll(): Promise<RemoteSnapshot>;
 }
@@ -56,7 +59,9 @@ export function createSync({ store, remote, isOnline, onStatus }: SyncOptions) {
     try {
       const logs = entries.flatMap((e) => (e.type === "log" ? [{ ...e.row, athlete_id: athleteId }] : []));
       const fbs = entries.flatMap((e) => (e.type === "feedback" ? [{ ...e.row, athlete_id: athleteId }] : []));
+      const ovs = entries.flatMap((e) => (e.type === "override" ? [{ ...e.row, athlete_id: athleteId }] : []));
       if (logs.length) await remote.upsertLogs(logs);
+      if (ovs.length) await remote.upsertOverrides(ovs);
       if (fbs.length) await remote.insertFeedback(fbs);
       for (const e of entries) await store.dequeueIfSame(e.key, e.stamp);
       failures = 0;
@@ -80,15 +85,19 @@ export function createSync({ store, remote, isOnline, onStatus }: SyncOptions) {
     return running;
   }
 
-  async function pull(): Promise<{ plan: Plan | null; logs: LogMap } | null> {
+  async function pull(): Promise<{ plan: Plan | null; logs: LogMap; overrides: OverrideMap } | null> {
     if (!isOnline()) { onStatus("offline"); return null; }
     try {
       const snap = await remote.fetchAll();
       await store.putKV("athleteId", snap.athleteId);
       if (snap.plan) await store.putPlan(snap.plan);
-      const pending = pendingLogIds((await store.outbox()).map((e) => e.key));
+      const keys = (await store.outbox()).map((e) => e.key);
+      const pending = pendingLogIds(keys);
       await store.applyRemote(snap.logs, pending);
-      return { plan: snap.plan ?? (await store.getPlan()), logs: await store.getLogs() };
+      const pendingOv = new Set(keys.filter((k) => k.startsWith("ov:")).map((k) => k.slice(3)));
+      const overrides = mergeOverrides(await store.getOverrides(), snap.overrides ?? [], pendingOv);
+      await store.putOverrides(overrides);
+      return { plan: snap.plan ?? (await store.getPlan()), logs: await store.getLogs(), overrides };
     } catch (err) {
       console.warn("[hyrox] pull failed", err);
       onStatus("error");

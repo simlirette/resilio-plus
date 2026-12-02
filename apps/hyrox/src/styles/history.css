@@ -57,6 +57,9 @@
   .plan-card.matched { border-style: solid; border-color: var(--line); background: var(--surface); }
   .splits-h { display: grid; grid-template-columns: 48px minmax(0, 1fr) 64px 64px; gap: 8px; padding: 6px 0; font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.12em; color: var(--text-3); }
   .splits-h span:nth-child(n + 3) { text-align: right; }
+  .splits-r { display: grid; grid-template-columns: 48px minmax(0, 1fr) 64px 64px; gap: 8px; padding: 9px 0; border-top: 1px solid var(--surface-2);
+    font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .splits-r span:nth-child(n + 3) { text-align: right; color: var(--text-2); }
   textarea.ta.run { height: 84px; background: var(--surface); }
 
   .pcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -18,7 +18,8 @@ OAuth Flow:
 2. User opens URL in browser and authorizes
 3. User copies redirect URL with code parameter
 4. Exchange code for access_token and refresh_token
-5. Store tokens in config/secrets.local.yaml
+5. Store tokens in the shared store (resilio/core/strava_tokens.py: one Supabase row shared
+   with the HYROX app's `strava` Edge Function, refreshed under a lock)
 6. Check expiration before each API call, refresh if needed
 """
 
@@ -38,6 +39,7 @@ from tenacity import (
 
 from resilio.core.config import load_config, ConfigError
 from resilio.core.repository import RepositoryIO
+from resilio.core import strava_tokens
 from resilio.schemas.activity import (
     ActivitySource,
     LapData,
@@ -222,41 +224,36 @@ def refresh_access_token(
 
 def get_valid_token(config: Config) -> str:
     """
-    Get valid access token, refreshing if needed.
+    Get a valid access token from the shared token store, refreshing it if needed.
 
-    Checks if token expires in <5 minutes, refreshes proactively.
+    The store (``resilio.core.strava_tokens``) is shared with the HYROX app's `strava` Edge
+    Function: a refresh happens under a lock and the new tokens are written back for both.
 
     Args:
-        config: Configuration with Strava credentials
+        config: Configuration with the Strava app credentials (client id / secret)
 
     Returns:
         Valid access token
 
     Raises:
-        StravaAuthError: If token refresh fails
+        StravaAuthError: No shared token, or the refresh failed
     """
-    # Check expiration
-    now = int(time.time())
-    expires_at = config.secrets.strava.token_expires_at
-
-    # Refresh if expires in <5 minutes
-    if expires_at - now < 300:
-        tokens = refresh_access_token(
-            client_id=config.secrets.strava.client_id,
-            client_secret=config.secrets.strava.client_secret,
-            refresh_token=config.secrets.strava.refresh_token,
+    try:
+        return strava_tokens.current_access_token(
+            strava_tokens.token_store(),
+            lambda refresh_token: refresh_access_token(
+                client_id=config.secrets.strava.client_id,
+                client_secret=config.secrets.strava.client_secret,
+                refresh_token=refresh_token,
+            ),
         )
-
-        # Update config and persist
-        store_tokens(config, tokens)
-        return tokens["access_token"]
-
-    return config.secrets.strava.access_token
+    except strava_tokens.StravaTokenError as e:
+        raise StravaAuthError(str(e)) from e
 
 
 def store_tokens(config: Config, tokens: dict) -> None:
     """
-    Store tokens to config/secrets.local.yaml.
+    Update the in-memory config with tokens (the shared store is the persistent copy).
 
     Args:
         config: Configuration object

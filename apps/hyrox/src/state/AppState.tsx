@@ -1,20 +1,24 @@
 // App-wide state: plan, logs, sync status. Reads the IndexedDB cache first (works offline),
 // then refreshes from Supabase; every edit is cached + queued and pushed when online.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { applyOverrides } from "../lib/overrides";
 import { openStore } from "../lib/store";
 import { supabase, supabaseRemote } from "../lib/supabase";
 import { createSync, mergeRemote, type SyncStatus } from "../lib/sync";
-import type { LogMap, Plan, SessionLog } from "../lib/types";
+import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride } from "../lib/types";
 
 export type AuthPhase = "booting" | "signed_out" | "ready";
 
 interface AppCtx {
   phase: AuthPhase;
+  /** The coach's plan with the athlete's moves applied (what Today and Plan show). */
   plan: Plan | null;
+  overrides: OverrideMap;
   logs: LogMap;
   sync: SyncStatus;
   loaded: boolean; // a refresh finished (or failed) since boot
   save: (log: SessionLog) => void;
+  saveOverride: (o: SessionOverride) => void;
   feedback: (text: string, screen: string) => void;
   refresh: () => Promise<void>;
 }
@@ -25,7 +29,9 @@ const AUTH_KEY = "hyrox-auth";
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<AuthPhase>("booting");
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [rawPlan, setPlan] = useState<Plan | null>(null);
+  const [overrides, setOverrides] = useState<OverrideMap>({});
+  const plan = useMemo(() => (rawPlan ? applyOverrides(rawPlan, overrides) : null), [rawPlan, overrides]);
   const [logs, setLogs] = useState<LogMap>({});
   const [sync, setSync] = useState<SyncStatus>("ok");
   const [loaded, setLoaded] = useState(false);
@@ -41,6 +47,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const got = await engine.pull();
     if (got) {
       if (got.plan) setPlan(got.plan);
+      setOverrides(got.overrides);
       // Keep any in-memory edit newer than what the pull returned.
       setLogs((cur) => mergeRemote(cur, Object.values(got.logs), new Set()));
     }
@@ -49,9 +56,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [engine]);
 
   const loadCacheAndRefresh = useCallback(async () => {
-    const [p, l] = await Promise.all([store.getPlan(), store.getLogs()]);
+    const [p, l, o] = await Promise.all([store.getPlan(), store.getLogs(), store.getOverrides()]);
     setPlan(p);
     setLogs(l);
+    setOverrides(o);
     setPhase("ready");
     setSync(navigator.onLine ? ((await store.outbox()).length ? "saving" : "ok") : "offline");
     await refresh();
@@ -92,13 +100,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void store.saveLog(log).then(() => engine.schedule(700));
   }, [engine]);
 
+  const saveOverride = useCallback((o: SessionOverride) => {
+    setOverrides((m) => ({ ...m, [o.planned_session_id]: o }));
+    setSync(navigator.onLine ? "saving" : "offline");
+    void store.saveOverride(o).then(() => engine.schedule(700));
+  }, [engine]);
+
   const feedback = useCallback((text: string, screen: string) => {
     void store.saveFeedback({ id: crypto.randomUUID(), text, screen, created_at: new Date().toISOString() })
       .then(() => engine.schedule(0));
   }, [engine]);
 
-  const value = useMemo(() => ({ phase, plan, logs, sync, loaded, save, feedback, refresh }),
-    [phase, plan, logs, sync, loaded, save, feedback, refresh]);
+  const value = useMemo(() => ({ phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh }),
+    [phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

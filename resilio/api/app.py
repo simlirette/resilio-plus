@@ -15,7 +15,9 @@ from resilio.core.applink.logs import (
     AppLogSyncSummary,
     AppWeekSignals,
     fetch_app_strength_logs,
+    fetch_moves,
     fetch_week_logs,
+    moved_sessions,
     sync_app_logs,
     week_signals,
 )
@@ -170,9 +172,11 @@ def sync_app_lifting() -> Union[AppLogSyncSummary, AppError]:
 
 
 def get_week_signals(start: date, end: date) -> Union[AppWeekSignals, AppError]:
-    """Missed / flagged / noted app sessions between ``start`` and ``end`` (inclusive)."""
+    """Missed / flagged / noted app sessions between ``start`` and ``end`` (inclusive), and moved ones."""
     try:
         db, athlete_id = _connect()
-        return week_signals(fetch_week_logs(db, athlete_id, start, end), start, end)
+        overrides, planned = fetch_moves(db, athlete_id)
+        moved = moved_sessions(overrides, planned, start, end)
+        return week_signals(fetch_week_logs(db, athlete_id, start, end), start, end, moved)
     except AppLinkError as exc:
         return _err(exc)

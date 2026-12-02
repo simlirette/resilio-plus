@@ -5,10 +5,10 @@
       "baseline_vdot": 45.0,
       "calendar_sync": {
         "data": {
-          "next_steps": "Run: resilio init"
+          "next_steps": "Run: resilio calendar auth"
         },
-        "error_type": "config",
-        "message": "Failed to load config",
+        "error_type": "auth",
+        "message": "<path>",
         "ok": false,
         "schema_version": "1.0"
       },

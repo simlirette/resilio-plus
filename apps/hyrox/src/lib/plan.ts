@@ -14,15 +14,17 @@ export const runTitle = (r: RunWorkout): string => {
 
 export type DisplayStatus = "done" | "missed" | "in_progress" | "planned" | "unlogged";
 
+const movedFrom = (x: PlannedSession): string | null => (typeof x.moved_from === "string" ? x.moved_from : null);
+
 export function sessionsOn(plan: Plan, logs: LogMap, date: string): SessionRef[] {
   const out: SessionRef[] = [];
   for (const w of plan.weeks) {
     for (const r of w.workouts) if (r.date === date)
-      out.push({ id: r.id, date, kind: "run", title: runTitle(r), time: null, planned: r, logId: logIdFor(r.id) });
+      out.push({ id: r.id, date, kind: "run", title: runTitle(r), time: null, planned: r, logId: logIdFor(r.id), movedFrom: movedFrom(r) });
     for (const s of w.strength_sessions) if (s.date === date)
-      out.push({ id: s.id, date, kind: "strength", title: s.title, time: s.time_of_day ?? null, planned: s, logId: logIdFor(s.id) });
+      out.push({ id: s.id, date, kind: "strength", title: s.title, time: s.time_of_day ?? null, planned: s, logId: logIdFor(s.id), movedFrom: movedFrom(s) });
     for (const h of w.hyrox_sessions) if (h.date === date)
-      out.push({ id: h.id, date, kind: "hyrox", title: h.title, time: h.time_of_day ?? null, planned: h, logId: logIdFor(h.id) });
+      out.push({ id: h.id, date, kind: "hyrox", title: h.title, time: h.time_of_day ?? null, planned: h, logId: logIdFor(h.id), movedFrom: movedFrom(h) });
   }
   for (const l of Object.values(logs)) {
     if (l.date === date && l.source === "app" && !l.planned_session_id && !l.deleted)

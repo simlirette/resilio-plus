@@ -2,7 +2,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { assemblePlan, type PlanMetaRow, type PlanSessionRow, type PlanWeekRow } from "./plan";
 import type { Remote } from "./sync";
-import type { SessionLog } from "./types";
+import type { SessionLog, SessionOverride } from "./types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -27,6 +27,9 @@ export function supabaseRemote(client: SupabaseClient = supabase): Remote {
     async upsertLogs(rows) {
       check(await client.from("session_logs").upsert(rows, { onConflict: "athlete_id,id" }));
     },
+    async upsertOverrides(rows) {
+      check(await client.from("session_overrides").upsert(rows, { onConflict: "athlete_id,planned_session_id" }));
+    },
     async insertFeedback(rows) {
       check(await client.from("app_feedback").upsert(rows, { onConflict: "id", ignoreDuplicates: true }));
     },
@@ -48,7 +51,11 @@ export function supabaseRemote(client: SupabaseClient = supabase): Remote {
         logs.push(...page.map((l) => ({ ...l, notes: l.notes ?? "", payload: l.payload ?? {} })));
         if (page.length < PAGE) break;
       }
-      return { athleteId: (athlete as { id: string }).id, plan, logs };
+      const ov = await client.from("session_overrides").select("planned_session_id,new_date,moved_at,note,deleted,updated_at");
+      // Before the run-actions migration reaches a database the table is missing: no moves yet, not an error.
+      const missing = ov.error && (ov.error.code === "PGRST205" || ov.error.code === "42P01");
+      const overrides = missing ? [] : (check(ov) as SessionOverride[]);
+      return { athleteId: (athlete as { id: string }).id, plan, logs, overrides };
     },
   };
 }
