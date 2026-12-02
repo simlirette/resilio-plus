@@ -77,5 +77,9 @@ export function stationBoard(logs: LogMap, plan: Plan | null, today: string): Bo
   return rows.sort((a, b) => order(a.station) - order(b.station) || a.variant.localeCompare(b.variant));
 }
 
+/** Station time colour: faster than before = gain (green), slower = loss (red), same or first result = flat (white). */
+export type Tone = "gain" | "loss" | "flat";
+export const trendTone = (trend: number | null): Tone => (trend == null || trend === 0 ? "flat" : trend < 0 ? "gain" : "loss");
+
 /** "−0:08" (faster) / "+0:12" (slower) / "—". */
 export const signedTime = (s: number | null): string => (s == null ? "—" : s === 0 ? "0:00" : `${s < 0 ? "−" : "+"}${fmtS(Math.abs(s))}`);

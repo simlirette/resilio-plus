@@ -12,6 +12,9 @@
   --text-3: #8D8D93;
   --text-4: #6E6E74;
   --accent: #FF6B1A;
+  /* Station times only (athlete's request 2026-12-02): faster / slower than before. */
+  --gain: #34D17A;
+  --loss: #FF4D4F;
   --on-accent: #0A0A0B;
   --scrim: #050506;
   --accent-glow: rgba(255, 107, 26, 0.18);

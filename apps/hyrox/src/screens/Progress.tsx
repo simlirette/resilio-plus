@@ -1,7 +1,7 @@
 // 05 Progress: this week (sessions, run km), run km per week, key lifts (→ 11), HYROX station tests.
 import { fmtS, shortDate } from "../lib/dates";
 import { daysTrained, groupLabel, setsByMuscle, weekStreak } from "../lib/consistency";
-import { signedTime, stationBoard, type BoardRow } from "../lib/stations";
+import { signedTime, stationBoard, trendTone, type BoardRow } from "../lib/stations";
 import { keyLifts, runWeeks } from "../lib/logview";
 import { currentPhase, logIdFor, weekIndexOf, weekSessions } from "../lib/plan";
 import { blockWeek, runKm } from "../lib/planview";
@@ -107,8 +107,8 @@ export default function Progress({ today, onLift, onStation }: { today: string; 
           <button key={r.key} className="liftrow" aria-label={`${r.name} ${r.variant}: last ${fmtS(r.last)}, best ${fmtS(r.best)}`} onClick={() => onStation(r)}>
             <span className="tx"><span className="nm">{r.name}{r.variant ? ` · ${r.variant}` : ""}</span>
               <span className="wh">Best {fmtS(r.best)}{r.gap != null ? ` · target ${fmtS(r.target!)} (${signedTime(r.gap)})` : ""}</span></span>
-            <span className="bs">{fmtS(r.last)}</span>
-            <span className={`dl ${r.trend != null && r.trend < 0 ? "up" : ""}`}>{signedTime(r.trend)}</span>
+            <span className={`bs tone-${trendTone(r.trend)}`}>{fmtS(r.last)}</span>
+            <span className={`dl tone-${trendTone(r.trend)}`}>{signedTime(r.trend)}</span>
           </button>
         ))}
         {!board.length && (
@@ -117,7 +117,7 @@ export default function Progress({ today, onLift, onStation }: { today: string; 
             <span className="b">Times appear here once you log a HYROX session, on the phone or the watch: last, best, and the trend over your last 6.</span>
           </div>
         )}
-        {board.length > 0 && <span className="foot">Same distance, reps and load only. Faster than your previous results shows in orange. Tap a station for its history.</span>}
+        {board.length > 0 && <span className="foot">Same distance, reps and load only. Green = faster than your previous results, red = slower, white = no change. Tap a station for its history.</span>}
       </section>
     </div>
   );

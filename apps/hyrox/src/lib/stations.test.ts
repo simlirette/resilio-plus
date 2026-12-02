@@ -144,3 +144,10 @@ describe("consistency", () => {
     expect(setsByMuscle(l, T)).toEqual([{ group: "biceps", now: 3, prev: 5 }, { group: "abdominals", now: 2, prev: 0 }]);
   });
 });
+
+describe("trendTone", () => {
+  it("faster = gain, slower = loss, same or first result = flat", async () => {
+    const { trendTone } = await import("./stations");
+    expect([trendTone(-8), trendTone(12), trendTone(0), trendTone(null)]).toEqual(["gain", "loss", "flat", "flat"]);
+  });
+});
