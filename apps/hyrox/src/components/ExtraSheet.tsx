@@ -1,4 +1,4 @@
-// 09 "+ Log an extra session": LIFTING or HYROX (selected = orange border), CANCEL / START.
+// 09 "+ Log an extra session": LIFTING or HYROX (selected = yellow border), CANCEL / START.
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { Sheet2 } from "./workout/parts";

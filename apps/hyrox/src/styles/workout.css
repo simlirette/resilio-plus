@@ -109,10 +109,10 @@
   }
   .tb.idle { border: 1px solid var(--line); background: transparent; }
   .tb.ready { height: 56px; border: 2px solid var(--accent); background: transparent; box-shadow: 0 0 0 4px var(--accent-glow); }
-  .tb.running { height: 56px; border: 0; background: var(--accent); }
+  .tb.running { height: 56px; border: 0; background: var(--accent); color: var(--on-accent); }
   .tb.done { border: 1px solid var(--line); background: var(--surface-2); color: var(--text-3); font-weight: 600; font-size: 22px; }
   .hgrid .tb.ready, .hgrid .tb.running { height: 60px; }
-  /* lifting set ✓: dark with a grey ✓; the current set keeps the orange outline; done = orange ✓ */
+  /* lifting set ✓: dark with a grey ✓; the current set keeps the yellow outline; done = yellow ✓ */
   .tb.tick { border: 1px solid var(--line); background: var(--surface-2); }
   .tb.tick.cur { height: 56px; border: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
 
@@ -189,6 +189,7 @@
   }
   .switch-row .trk { width: 44px; height: 26px; border-radius: 13px; background: var(--line-strong); display: flex; align-items: center; padding: 0 3px; justify-content: flex-start; flex: none; }
   .switch-row[aria-pressed="true"] .trk { background: var(--accent); justify-content: flex-end; }
+  .switch-row[aria-pressed="true"] .knob { background: var(--on-accent); }
   .switch-row .knob { width: 20px; height: 20px; border-radius: 10px; background: var(--text); }
   .chip-on { align-self: flex-start; font-size: 13px; color: var(--text-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
 

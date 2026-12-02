@@ -1,4 +1,4 @@
-// Draws the app icons (slate background, signal-orange "H" + finish bar) as PNGs. No dependencies.
+// Draws the app icons (slate background, signal-yellow "H" + finish bar) as PNGs. No dependencies.
 // Run: pnpm --filter @resilio/hyrox icons
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
-const BG = [16, 19, 21], ACC = [255, 90, 31], CHALK = [238, 240, 236];
+const BG = [16, 19, 21], ACC = [255, 214, 10], CHALK = [238, 240, 236];
 
 const CRC = new Int32Array(256).map((_, n) => {
   let c = n;

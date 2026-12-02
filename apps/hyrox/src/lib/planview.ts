@@ -169,7 +169,7 @@ export const generatedThrough = (plan: Plan): number =>
 
 const PHASE_H: Record<string, number> = { base: 14, build: 18, peak: 22, taper: 12 };
 
-/** 20-week strip: one bar per week (height by phase), current week tall + orange, its phase lighter. */
+/** 20-week strip: one bar per week (height by phase), current week tall + yellow, its phase lighter. */
 export function blockStrip(plan: Plan, date: string) {
   const cur = blockWeek(plan, date);
   const curPhase = currentPhase(plan, date);
