@@ -49,8 +49,8 @@ function Card({ s, today }: { s: SessionRef; today: string }) {
   );
 }
 
-export default function Today({ today, onExtra, onDetail, ...act }: {
-  today: string; onExtra: () => void; onDetail: (s: SessionRef) => void;
+export default function Today({ today, onExtra, onDetail, onSettings, ...act }: {
+  today: string; onExtra: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
 } & ActionHandlers) {
   const { plan, logs } = useApp();
   if (!plan) return <div className="scr"><div className="head-row"><h1 className="race-name">{dayLabel(today).toUpperCase()}</h1><SyncMini /></div><NoPlan /></div>;
@@ -66,7 +66,10 @@ export default function Today({ today, onExtra, onDetail, ...act }: {
     <div className="scr">
       <div className="head-row">
         <div className="head-col"><h1 className="race-name">{h.name}</h1><span className="race-date">{h.date}</span></div>
-        <SyncMini />
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <SyncMini />
+          <button aria-label="Settings" onClick={onSettings} style={{ width: 44, height: 44, background: "none", border: 0, color: "var(--text-3)" }}><Icon name="watch" size={22} /></button>
+        </div>
       </div>
       {h.hasRace && (
         <div className="countdown">

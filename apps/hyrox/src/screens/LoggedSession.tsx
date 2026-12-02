@@ -35,7 +35,12 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
   const d = logDuration(l);
   const hyrox = l.kind === "hyrox";
   const items = l.payload.items ?? [];
-  const stats = hyrox
+  const wsteps = l.source === "watch" ? l.payload.steps ?? [] : null;
+  const stats = wsteps
+    ? [{ v: d ? `${Math.round(d / 60)} min` : "—", k: "Duration" }, { v: String(wsteps.length), k: "Steps" },
+      { v: wsteps.some((x) => x.hr) ? String(Math.round(wsteps.filter((x) => x.hr).reduce((a, x) => a + x.hr!, 0) / wsteps.filter((x) => x.hr).length)) : "—", k: "Avg HR" },
+      { v: l.rpe ? String(l.rpe) : "—", k: "RPE" }]
+    : hyrox
     ? [{ v: d ? `${Math.round(d / 60)} min` : "—", k: "Duration" }, { v: `${items.filter((x) => x.done).length} / ${items.length}`, k: "Stations" },
       { v: String(new Set(items.map((x) => x.round)).size || "—"), k: "Rounds" }, { v: l.rpe ? String(l.rpe) : "—", k: "RPE" }]
     : [{ v: d ? `${Math.round(d / 60)} min` : "—", k: "Duration" },
@@ -43,14 +48,19 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
       { v: volumeText(l), k: "Volume" }, { v: l.rpe ? String(l.rpe) : "—", k: "RPE" }];
   return (
     <div className="det" role="dialog" aria-label="Logged session">
-      <Top from={from} onBack={onBack} right={<button className="top-btn" onClick={onEdit}>EDIT</button>} />
+      <Top from={from} onBack={onBack} right={l.source === "watch" ? <span className="src-tag">From watch</span> : <button className="top-btn" onClick={onEdit}>EDIT</button>} />
       <div className="det-body log">
         <Head l={l} />
         <Stats items={stats} />
         {l.notes.trim() && <div className="notes-box"><span className="k">YOUR NOTES</span><span className="v">{l.notes}</span></div>}
-        <div className="did-head"><h2 className="bar-t">WHAT YOU DID</h2><span className="r">PLANNED</span></div>
+        <div className="did-head"><h2 className="bar-t">WHAT YOU DID</h2><span className="r">{wsteps ? "FROM YOUR WATCH" : "PLANNED"}</span></div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {hyrox ? items.map((x, i) => (
+          {wsteps ? wsteps.map((x) => (
+            <div key={x.i} className="did">
+              <div className="r1"><span className="n">{x.n || x.k}</span><span className="p">{x.dist ? `${x.dist} m` : ""}</span></div>
+              <div className="ss"><span>{fmtS(x.s)}</span>{x.hr ? <span>{Math.round(x.hr)} bpm{x.hrx ? ` · max ${Math.round(x.hrx)}` : ""}</span> : null}</div>
+            </div>
+          )) : hyrox ? items.map((x, i) => (
             <div key={i}>
               {x.segment_index === 0 && <div className="round-sub">ROUND {x.round}</div>}
               <div className={`did ${x.done ? "" : "skip"}`}>

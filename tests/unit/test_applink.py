@@ -407,3 +407,23 @@ def test_fetch_moves_reads_overrides_then_only_their_plan_rows():
     assert [p["id"] for p in planned] == ["w_1"]
     assert db.calls[0][1]["deleted"] == "is.false" and db.calls[1][1]["id"] == 'in.("w_1")'
     assert fetch_moves(_MoveDb([]), AID) == ([], [])
+
+
+def test_week_signals_read_watch_logs_like_any_other_source():
+    """A HYROX session logged by the Garmin watch (source=watch, payload = the watch body) counts as done on
+    its planned id, and its notes / flag are read like an app log's."""
+    watch = _log(
+        id="log_h_7", planned_session_id="h_7", date="2026-12-02", kind="hyrox", title="HYROX intervals", source="watch",
+        notes="", rpe=8, payload={"v": 1, "rid": "w-1", "steps": [{"i": 0, "k": "run", "n": "Run", "s": 262}]},
+    )
+    extra = _log(id="watch_w-2", planned_session_id="h_7", date="2026-12-02", kind="hyrox", source="watch", notes="",
+                 payload={"v": 1, "rid": "w-2", "steps": []})
+    sig = week_signals([watch, extra], date(2026, 11, 30), date(2026, 12, 5))
+    assert sig.done_planned_ids == ["h_7", "h_7"]
+    assert sig.missed == [] and sig.flagged == [] and sig.notes == []
+    assert sig.model_dump(mode="json")["done_planned_ids"]  # serialises for `resilio app signals` / the gate
+
+
+def test_watch_logs_never_become_lifting_workouts():
+    from resilio.core.applink.logs import log_to_workout
+    assert log_to_workout(_log(kind="hyrox", source="watch", payload={"v": 1, "steps": []})) is None

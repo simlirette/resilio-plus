@@ -20,6 +20,7 @@ import LogScreen from "./screens/LogScreen";
 import Plan, { type PlanUi } from "./screens/Plan";
 import Progress from "./screens/Progress";
 import SessionDetail from "./screens/SessionDetail";
+import Settings from "./screens/Settings";
 import SignIn from "./screens/SignIn";
 import Today from "./screens/Today";
 import { AppProvider, useApp } from "./state/AppState";
@@ -92,6 +93,7 @@ function Shell() {
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
   const openLog = open ? existing(open.id) ?? open.draft : null;
@@ -137,6 +139,7 @@ function Shell() {
     setDetail(null);
     setLogPage(null);
     setLiftPage(null);
+    setSettingsOpen(false);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     setView(v);
   };
@@ -168,7 +171,7 @@ function Shell() {
       {openLog ? (
         <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
       ) : view === "today" ? (
-        <Today today={today} {...act} onMissed={onMissed} onExtra={() => setExtraOpen(true)}
+        <Today today={today} {...act} onMissed={onMissed} onExtra={() => setExtraOpen(true)} onSettings={() => setSettingsOpen(true)}
           onDetail={(s) => setDetail({ s, from: "Today" })} />
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
@@ -183,6 +186,7 @@ function Shell() {
       {logPageLog && !openLog && (logPageLog.kind === "run"
         ? <LoggedRun l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />
         : <LoggedSession l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />)}
+      {settingsOpen && !openLog && <Settings onBack={() => setSettingsOpen(false)} />}
       {liftPage && !openLog && <ExerciseHistory templateId={liftPage} today={today} onBack={() => setLiftPage(null)} />}
 
       {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}

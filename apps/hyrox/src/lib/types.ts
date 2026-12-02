@@ -135,7 +135,7 @@ export interface Plan {
 // ---- logs ----
 
 export type LogStatus = "in_progress" | "done" | "missed";
-export type LogSource = "app" | "hevy" | "strava";
+export type LogSource = "app" | "hevy" | "strava" | "watch";
 
 /** Hevy field names (weight_kg, reps, duration_seconds, distance_meters) + app extras. */
 export interface LogSet {
@@ -200,7 +200,11 @@ export interface LogPayload {
   max_hr?: number | null;
   laps?: RunLap[];
   splits?: RunLap[];
+  /** Per-step results from the watch (source = watch): i = step index, s = seconds. */
+  steps?: WatchStep[];
 }
+
+export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number }
 
 export interface SessionLog {
   id: string;

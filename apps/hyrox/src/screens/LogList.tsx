@@ -25,7 +25,7 @@ export default function LogList({ today, onOpen }: { today: string; onOpen: (id:
             <button key={r.id} className="lrow" onClick={() => onOpen(r.id)}>
               <span className="dd"><span className="dw">{r.day}</span><span className="dn">{r.num}</span></span>
               <span className="tx">
-                <span className="t1"><KindIcon kind={r.kind} size={16} /><span className="tt">{r.title}</span>{r.fromHevy && <span className="hevy">Hevy</span>}</span>
+                <span className="t1"><KindIcon kind={r.kind} size={16} /><span className="tt">{r.title}</span>{r.fromHevy && <span className="hevy">Hevy</span>}{r.fromWatch && <span className="hevy">Watch</span>}</span>
                 <span className="mt">{r.meta}</span>
                 {r.note && <span className="nt">{r.note}</span>}
               </span>
