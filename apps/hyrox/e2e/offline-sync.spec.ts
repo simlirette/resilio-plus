@@ -59,10 +59,9 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await page.getByRole("button", { name: /^Goblet Squat/ }).click();
   await expect(page.locator(".ex-last")).toContainText("Last ");
 
-  // Offline: one control per set (start → stop = done, empty fields take the plan), undo prompt.
+  // Offline: one ✓ per set (done, empty fields take the plan), undo prompt.
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Start Goblet Squat set 1" }).click();
-  await page.getByRole("button", { name: "Stop Goblet Squat set 1" }).click();
+  await page.getByRole("button", { name: "Complete Goblet Squat set 1" }).click();
   await expect(page.getByRole("timer", { name: "Rest" })).toBeVisible();
   const goblet1 = page.getByRole("button", { name: /^Goblet Squat set 1 done/ });
   await expect(goblet1).toBeVisible();

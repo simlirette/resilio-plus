@@ -90,6 +90,7 @@
   .coach-note { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; line-height: 1.45; color: var(--text-2); }
 
   .sgrid { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 92px; gap: 8px; align-items: center; }
+  .sgrid.band { grid-template-columns: 36px minmax(0, 1fr) 92px; }
   .sgrid .h { font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: var(--text-3); text-align: center; }
   .sgrid .n { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--text-4); text-align: center; }
   .sgrid .n.cur { color: var(--accent); }
@@ -111,6 +112,9 @@
   .tb.running { height: 56px; border: 0; background: var(--accent); }
   .tb.done { border: 1px solid var(--line); background: var(--surface-2); color: var(--text-3); font-weight: 600; font-size: 22px; }
   .hgrid .tb.ready, .hgrid .tb.running { height: 60px; }
+  /* lifting set ✓: dark with a grey ✓; the current set keeps the orange outline; done = orange ✓ */
+  .tb.tick { border: 1px solid var(--line); background: var(--surface-2); }
+  .tb.tick.cur { height: 56px; border: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-glow); }
 
   .dashed {
     height: 44px; min-height: 44px; border-radius: 10px; border: 1px dashed var(--line-strong); background: transparent;

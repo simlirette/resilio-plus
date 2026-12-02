@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
-import { newPlannedLog, stopItemTimer, stopSetTimer, undoItem } from "./logs";
+import { addExercise, completeSet, newPlannedLog, stopItemTimer, undoItem } from "./logs";
 import { sessionsOn } from "./plan";
 import type { LastIndex, SessionLog } from "./types";
 import {
@@ -23,7 +23,7 @@ const ex = (l: SessionLog, i: number) => l.payload.exercises![i];
 /** Stop every set of exercise ei, empty fields → planned values. */
 function doAll(l: SessionLog, ei: number, secs = 30): SessionLog {
   let out = l;
-  ex(l, ei).sets.forEach((_, si) => { out = stopSetTimer(out, ei, si, secs, T0).log; });
+  ex(l, ei).sets.forEach((_, si) => { out = completeSet(out, ei, si, T0, secs).log; });
   return out;
 }
 
@@ -55,6 +55,30 @@ describe("lifting text", () => {
     expect(doneSummary(ex(l, 2))).toBe("BW × 12, 12");
   });
 
+  it("band work: no kg anywhere, reps only", () => {
+    const band: LastIndex = {
+      BPA: { date: "2026-11-04", title: "Band Pullaparts", sets: [
+        { type: "normal", weight_kg: null, reps: 15, duration_seconds: null, distance_meters: null, done: true }] },
+      OHB: { date: "2026-11-04", title: "Overhead Band", sets: [
+        { type: "normal", weight_kg: 0, reps: 15, duration_seconds: null, distance_meters: null, done: true }] },
+    };
+    let l = addExercise(strength(), "Overhead Band", band, T0, "warmup");
+    const ei = 3;
+    expect(plannedMeta(ex(l, ei))).toBe("2 × 15"); // not "@ 0 kg"
+    expect(lastLine(band.OHB, true)).toBe("Last 4 Nov: 15"); // not "0 × 15"
+    expect(lastLine(band.BPA, true)).toBe("Last 4 Nov: 15"); // not "BW × 15"
+    l = completeSet(l, ei, 0, T0).log;
+    expect(doneSummary(ex(l, ei))).toBe("15 reps"); // not "BW × 15"
+    l = completeSet(l, ei, 1, T0).log;
+    expect(doneSummary(ex(l, ei))).toBe("15, 15 reps");
+    // A planned band exercise: 1 set of 15 at 0 kg reads "1 × 15".
+    const planned = { ...ex(strength(), 1), title: "Face pull", target: { ...ex(strength(), 1).target!, load_kg: 0, rep_range: [15, 15] as [number, number] } };
+    planned.sets = planned.sets.slice(2).map((x) => ({ ...x, ph: { weight_kg: 0, reps: 15, duration_seconds: null } }));
+    expect(plannedMeta(planned)).toBe("1 × 15");
+    // Dips / pull-ups keep BW.
+    expect(lastLine({ date: "2026-11-04", title: "Chest Dip", sets: [band.BPA.sets[0]] })).toBe("Last 4 Nov: BW × 15");
+  });
+
   it("equipment in brackets becomes a separate suffix", () => {
     expect(splitTitle("Bulgarian Split Squat (Dumbbell)")).toEqual({ name: "Bulgarian Split Squat", equip: "(Dumbbell)" });
     expect(splitTitle("Goblet Squat")).toEqual({ name: "Goblet Squat", equip: null });
@@ -81,13 +105,13 @@ describe("lifting position", () => {
   it("progress counts exercises with at least one set done", () => {
     let l = strength();
     expect(strengthProgress(l)).toEqual({ done: 0, total: 3 });
-    l = stopSetTimer(doAll(l, 0), 1, 0, 30, T0).log;
+    l = completeSet(doAll(l, 0), 1, 0, T0, 30).log;
     expect(strengthProgress(l)).toEqual({ done: 2, total: 3 });
     expect(sectionStats(l, [1, 2])).toEqual({ done: 1, total: 2 });
   });
 
   it("next after a set: the next set of the exercise, else the next exercise", () => {
-    let l = stopSetTimer(doAll(strength(), 0), 1, 0, 30, T0).log;
+    let l = completeSet(doAll(strength(), 0), 1, 0, T0, 30).log;
     expect(nextAfterSet(l, 1)).toBe("Set 1");
     l = doAll(l, 1);
     expect(nextAfterSet(l, 1)).toBe("Kettlebell Swing");
@@ -96,7 +120,7 @@ describe("lifting position", () => {
   });
 
   it("where: session · exercise, set", () => {
-    const l = stopSetTimer(doAll(strength(), 0), 1, 0, 30, T0).log;
+    const l = completeSet(doAll(strength(), 0), 1, 0, T0, 30).log;
     expect(whereText(l)).toBe("Legs + abs · goblet squat, set 1");
     expect(whereText(doAll(doAll(doAll(l, 1), 2), 0))).toBe("Legs + abs · all done");
   });
