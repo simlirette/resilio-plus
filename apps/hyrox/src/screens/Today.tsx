@@ -7,6 +7,7 @@ import {
 } from "../lib/planview";
 import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
 import { Icon } from "../components/Icon";
+import SyncBadge from "../components/SyncBadge";
 import SessionAction, { type ActionHandlers } from "../components/SessionAction";
 import { Title } from "../components/workout/parts";
 import { useApp } from "../state/AppState";
@@ -67,7 +68,7 @@ export default function Today({ today, onExtra, onDetail, onSettings, ...act }: 
       <div className="head-row">
         <div className="head-col"><h1 className="race-name">{h.name}</h1><span className="race-date">{h.date}</span></div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <SyncMini />
+          <SyncBadge />
           <button aria-label="Settings" onClick={onSettings} style={{ width: 44, height: 44, background: "none", border: 0, color: "var(--text-3)" }}><Icon name="watch" size={22} /></button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 // 01 workout-lifting: sections, one exercise open (the current one, or the one tapped), done ones folded
 // to one line, upcoming ones as one-line previews. Sets grid SET · KG · REPS · COMPLETE (✓); band work has no
 // KG column. Only an exercise planned by duration (Air Bike 4:00) keeps the ▶ / ■ set timer.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { exerciseTitles } from "../../lib/history";
 import {
   addExercise, addSet, completeSet, exerciseBlocks, isBand, isTimed, kgPlaceholder, removeExercise, removeSet, undoSet, updateSet,
@@ -10,6 +10,8 @@ import type { LastIndex, LogExercise, SessionLog } from "../../lib/types";
 import {
   currentExercise, currentSet, doneSummary, lastLine, nextAfterSet, plannedMeta, sectionStats, setLabel, targetLine,
 } from "../../lib/workout";
+import { earlierSets, isPr, priorSets } from "../../lib/pr";
+import { useApp } from "../../state/AppState";
 import { useTimers } from "../../state/Timers";
 import { Icon } from "../Icon";
 import { NumInput } from "../ui";
@@ -23,6 +25,8 @@ function ExerciseCard({ log, ei, last, commit, onUndo, onRemove }: {
 }) {
   const { sw, startSw, stopSw, startRest } = useTimers();
   const e = log.payload.exercises![ei];
+  const { logs } = useApp();
+  const history = useMemo(() => priorSets(logs, e.template_id, log.id), [logs, e.template_id, log.id]);
   const runningSi = e.sets.findIndex((_, si) => sw?.key === setKey(log.id, ei, si));
   const cur = runningSi >= 0 ? runningSi : currentSet(e);
   const band = isBand(e), timed = isTimed(e);
@@ -58,7 +62,7 @@ function ExerciseCard({ log, ei, last, commit, onUndo, onRemove }: {
           const look = si === cur ? "cur" : x.done ? "done" : "";
           return (
             <div key={si} style={{ display: "contents" }}>
-              <span className={`n ${si === cur ? "cur" : ""}`}>{lab}</span>
+              <span className={`n ${si === cur ? "cur" : ""}`}>{lab}{!band && !timed && isPr(x, history, earlierSets(e.sets, si)) && <b className="pr" aria-label="New personal record">PR</b>}</span>
               {!band && <NumInput label={`${name} kg`} className={`sin ${look}`} value={x.weight_kg} placeholder={kgPlaceholder(x)}
                 onCommit={(v) => commit(updateSet(log, ei, si, { weight_kg: v }, nowIso()))} />}
               <NumInput label={`${name} reps`} className={`sin ${look}`} decimal={false} value={x.reps} placeholder={x.ph?.reps}

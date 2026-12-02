@@ -1,6 +1,7 @@
 // 06 finish sheet: duration, working sets, exercises done (skipped ones named), RPE, notes, flag, save.
 import { fmtS } from "../../lib/dates";
-import { patchLog, workoutSeconds } from "../../lib/logs";
+import { PAIN_AREAS, patchLog, setFeel, setPain, workoutSeconds } from "../../lib/logs";
+import { rpeBand } from "../../lib/rpe";
 import type { SessionLog } from "../../lib/types";
 import { finishStats, hyroxProgress } from "../../lib/workout";
 import { Sheet2 } from "./parts";
@@ -45,21 +46,44 @@ export default function FinishSheet({ open, log, commit, onClose, onSave }: {
         {stats.map((s) => <div key={s.k}><span className="v">{s.v}</span><span className="k">{s.k}</span></div>)}
       </div>
       <div className="field">
-        <div className="rpe-head"><span className="lbl15">HOW HARD? (RPE)</span><span className="hint">1 easy · 10 max</span></div>
+        <div className="rpe-head"><span className="lbl15">HOW HARD? (RPE)</span><span className="hint">{rpeBand(log.rpe)?.word ?? "1 easy · 10 max"}</span></div>
         <div className="rpe2">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <button key={n} aria-pressed={log.rpe === n} onClick={() => set({ rpe: n })}>{n}</button>
+            <button key={n} data-band={rpeBand(n)!.band} aria-pressed={log.rpe === n} aria-label={`RPE ${n}, ${rpeBand(n)!.word}`} onClick={() => set({ rpe: n })}>{n}</button>
+          ))}
+        </div>
+        <div className="rpe-words" aria-hidden="true"><span>Easy</span><span>Moderate</span><span>Hard</span><span>All out</span></div>
+      </div>
+      <div className="field">
+        <span className="lbl15">HOW DID IT FEEL?</span>
+        <div className="filters feel" role="group" aria-label="How did it feel">
+          {([["easy", "Too easy"], ["right", "Just right"], ["hard", "Too hard"]] as const).map(([k, label]) => (
+            <button key={k} aria-pressed={log.payload.feel === k} onClick={() => commit(setFeel(log, log.payload.feel === k ? undefined : k, nowIso()))}>{label}</button>
           ))}
         </div>
       </div>
+      <button className="switch-row" aria-pressed={log.payload.pain !== undefined}
+        onClick={() => commit(setPain(log, log.payload.pain === undefined ? [] : null, nowIso()))}>
+        <span className="trk"><span className="knob" /></span>
+        <span style={{ flex: 1 }}>Pain or discomfort?</span>
+      </button>
+      {log.payload.pain !== undefined && (
+        <div className="filters feel" role="group" aria-label="Where">
+          {PAIN_AREAS.map((a) => {
+            const on = log.payload.pain!.includes(a);
+            return <button key={a} aria-pressed={on}
+              onClick={() => commit(setPain(log, on ? log.payload.pain!.filter((x) => x !== a) : [...log.payload.pain!, a], nowIso()))}>{a[0].toUpperCase() + a.slice(1)}</button>;
+          })}
+        </div>
+      )}
       <label className="field">
         <span className="lbl15">NOTES FOR THE COACH</span>
-        <textarea className="ta" placeholder="Pain, swaps, how it felt" value={log.notes}
+        <textarea className="ta" placeholder="Where it hurt, swaps, how it felt" value={log.notes}
           onChange={(e) => set({ notes: e.target.value })} />
       </label>
       <button className="switch-row" aria-pressed={log.flag_for_coach} onClick={() => set({ flag_for_coach: !log.flag_for_coach })}>
         <span className="trk"><span className="knob" /></span>
-        <span style={{ flex: 1 }}>Flag for the Sunday coach run</span>
+        <span style={{ flex: 1 }}>Flag for the Sunday coach run{log.payload.auto_flag && log.flag_for_coach ? " · set for you" : ""}</span>
       </button>
       <div className="sh-btns">
         <button className="btn-2" onClick={onClose}>KEEP GOING</button>

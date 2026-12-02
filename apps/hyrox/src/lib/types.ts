@@ -202,7 +202,13 @@ export interface LogPayload {
   splits?: RunLap[];
   /** Per-step results from the watch (source = watch): i = step index, s = seconds. */
   steps?: WatchStep[];
+  /** Finish sheet: how it felt, body areas when there was pain (undefined = no pain), and whether the flag was set for the athlete. */
+  feel?: Feel;
+  pain?: string[];
+  auto_flag?: boolean;
 }
+
+export type Feel = "easy" | "right" | "hard";
 
 export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number }
 

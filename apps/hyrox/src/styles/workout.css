@@ -214,3 +214,17 @@
   .live .w { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .live .t { font-family: var(--font-display); font-weight: 700; font-size: 26px; font-variant-numeric: tabular-nums; }
 }
+
+/* I2: RPE words, feel / pain chips, PR badge, sync badge. Existing tokens only. */
+.rpe2 button[data-band="1"] { border-color: var(--text-4); }
+.rpe2 button[data-band="2"] { border-color: var(--accent); color: var(--accent); }
+.rpe2 button[data-band="3"] { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+.rpe2 button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.rpe-words { display: grid; grid-template-columns: 3fr 3fr 2fr 2fr; font-size: 12px; color: var(--text-3); text-align: center; }
+.rpe button[data-band="2"], .rpe button[data-band="3"] { border-color: var(--accent); }
+.rpe button[data-band="3"] { background: var(--accent-glow); }
+.filters.feel button { min-height: 44px; flex: 1; }
+.sgrid .n .pr { display: block; font-family: var(--font-display); font-weight: 700; font-size: 11px; letter-spacing: 0.08em; color: var(--accent); }
+.sync-badge { min-width: 44px; height: 44px; border-radius: 22px; border: 0; background: none; color: var(--text-3); display: flex; align-items: center; justify-content: center; }
+.sync-badge .n { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--surface-2); color: var(--text); font-family: var(--font-display); font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.sync-badge.err .n { background: var(--accent); color: var(--on-accent); }

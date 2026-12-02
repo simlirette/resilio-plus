@@ -120,6 +120,9 @@ class AppSessionSignal(BaseModel):
     flag_for_coach: bool = False
     rpe: Optional[int] = None
     notes: str = ""
+    # Finish sheet: "easy" | "right" | "hard", and body areas when the athlete reported pain (None = no pain).
+    feel: Optional[str] = None
+    pain_areas: Optional[list[str]] = None
 
 
 class AppMovedSession(BaseModel):
@@ -176,6 +179,17 @@ def fetch_moves(db: SupabaseRest, athlete_id: str) -> tuple[list[dict], list[dic
     return overrides, planned
 
 
+def _finish_fields(log: dict) -> dict:
+    """How it felt and where it hurt, from the app's Finish sheet (payload.feel / payload.pain)."""
+    payload = log.get("payload") or {}
+    feel = payload.get("feel")
+    pain = payload.get("pain")
+    return {
+        "feel": feel if feel in ("easy", "right", "hard") else None,
+        "pain_areas": [str(a) for a in pain] if isinstance(pain, list) else None,
+    }
+
+
 def week_signals(
     logs: list[dict], start: date, end: date, moved: Optional[list[AppMovedSession]] = None,
 ) -> AppWeekSignals:
@@ -190,7 +204,7 @@ def week_signals(
         sig = AppSessionSignal(
             log_id=log["id"], planned_session_id=log.get("planned_session_id"), date=d, kind=log.get("kind", ""),
             title=log.get("title") or "", status=log.get("status", ""), flag_for_coach=bool(log.get("flag_for_coach")),
-            rpe=log.get("rpe"), notes=(log.get("notes") or "").strip(),
+            rpe=log.get("rpe"), notes=(log.get("notes") or "").strip(), **_finish_fields(log),
         )
         pid = sig.planned_session_id
         if sig.status == "missed":

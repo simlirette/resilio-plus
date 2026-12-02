@@ -427,3 +427,16 @@ def test_week_signals_read_watch_logs_like_any_other_source():
 def test_watch_logs_never_become_lifting_workouts():
     from resilio.core.applink.logs import log_to_workout
     assert log_to_workout(_log(kind="hyrox", source="watch", payload={"v": 1, "steps": []})) is None
+
+
+def test_week_signals_carry_feel_and_pain_from_the_finish_sheet():
+    hard = _log(id="log_s_2", planned_session_id="s_2", date="2026-12-01", flag_for_coach=True, notes="",
+                payload={"feel": "hard", "auto_flag": True, "exercises": []})
+    pain = _log(id="log_s_3", planned_session_id="s_3", date="2026-12-02", flag_for_coach=True, notes="Twinge",
+                payload={"feel": "right", "pain": ["knee", "hip"], "exercises": []})
+    plain = _log(id="log_s_4", planned_session_id="s_4", date="2026-12-03", notes="", payload={"exercises": []})
+    sig = week_signals([hard, pain, plain], date(2026, 11, 30), date(2026, 12, 5))
+    assert [(s.log_id, s.feel, s.pain_areas) for s in sig.flagged] == [
+        ("log_s_2", "hard", None), ("log_s_3", "right", ["knee", "hip"])]
+    s4 = next(s for s in sig.done_planned_ids if s == "s_4")
+    assert s4 == "s_4"
