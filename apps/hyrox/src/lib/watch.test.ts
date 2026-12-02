@@ -66,7 +66,7 @@ describe("buildSteps", () => {
     expect(s.map((x) => x.k)).toEqual(["run", "stn", "rest", "stn", "rest", "run", "stn", "rest", "stn"]);
     expect(s[0]).toMatchObject({ n: "Run", dist: 1000, pace: 270, tt: 270 });
     expect(s[1]).toMatchObject({ n: "SkiErg", dist: 1000, tt: 250 });
-    expect(s[3]).toEqual({ k: "stn", n: "Wall Balls", reps: 50, load: 6 }); // no target given -> no tt
+    expect(s[3]).toEqual({ k: "stn", n: "Wall Balls", reps: 50, load: 6, rnd: 1 }); // no target given -> no tt
     expect(s[4]).toEqual({ k: "rest", n: "Rest", dur: 120 });
   });
   it("adds ls only for the same variant", () => {
@@ -223,11 +223,13 @@ describe("watch-log", () => {
     for (const [b, re] of [
       ["{nope", /JSON/], [[], /object/], [body({ v: 2 }), /v must be 1/], [body({ rid: "" }), /rid/], [body({ start: 5 }), /start/],
       [body({ end: 1 }), /end/], [body({ steps: "x" }), /steps must/], [body({ steps: [{ i: -1, k: "run", s: 1 }] }), /\.i/],
-      [body({ steps: [{ i: 0, k: "run", s: -4 }] }), /\.s/], [body({ rpe: 11 }), /rpe/], [body({ undo: -1 }), /undo/],
+      [body({ steps: [{ i: 0, k: "run", s: -4 }] }), /\.s/], [body({ rpe: 11 }), /rpe/], [body({ undo: -1 }), /undo/], [body({ done: 2 }), /done/], [body({ rid: "x".repeat(41) }), /rid/],
+      [body({ env: "treadmill-outdoor" }), /env/], [body({ steps: [{ i: 0, k: "amrap", s: 5, rounds: -1 }] }), /rounds/],
     ] as [unknown, RegExp][]) {
       const r = await post(b, deps);
       expect(r.status, JSON.stringify(b)).toBe(400);
-      expect((r.body as { message: string }).message).toMatch(re);
+      expect((r.body as { ok: boolean; error: string }).ok).toBe(false);
+      expect((r.body as { error: string }).error).toMatch(re);
     }
     expect(rows).toHaveLength(0);
   });
@@ -241,5 +243,52 @@ describe("watch-log", () => {
 
   it("validateBody accepts a null rpe and a missing sid", () => {
     expect(validateBody(body({ rpe: null, sid: undefined })).ok).toBe(true);
+  });
+});
+
+describe("contract update 2026-12-02 (emom / amrap, rounds, env, ended early)", () => {
+  it("never sends warm-up or cool-down; rnd on every step but rests; session carries rounds", async () => {
+    const row = hyrox("h1", "2026-12-02", { warmup: [{ title: "Jog", duration_seconds: 300 }], cooldown: [{ title: "Walk", duration_seconds: 300 }] });
+    const steps = buildSteps(row.payload as never);
+    expect(steps.some((x) => x.k === "work" || x.n === "Jog" || x.n === "Walk")).toBe(false);
+    expect(steps.filter((x) => x.k !== "rest").every((x) => typeof x.rnd === "number")).toBe(true);
+    expect(steps.filter((x) => x.k === "rest").every((x) => x.rnd === undefined)).toBe(true);
+    expect(steps.filter((x) => x.rnd === 2).length).toBe(3);
+    const { deps } = await planDeps([row]);
+    const doc = (await handlePlan(TOKEN, deps)).body as { sessions: { rounds?: number }[] };
+    expect(doc.sessions[0].rounds).toBe(2);
+  });
+  it("emom and amrap blocks, unknown keys ignored", () => {
+    const steps = buildSteps({ segments: [
+      { segment_type: "emom", station: "Burpees", duration_seconds: 600, reps: 12 },
+      { segment_type: "amrap", duration_seconds: 720, notes: "10 wall balls, 10 burpees" },
+    ] } as never);
+    expect(steps).toEqual([
+      { k: "emom", n: "Burpees", dur: 600, reps: 12, rnd: 1 },
+      { k: "amrap", n: "AMRAP", dur: 720, txt: "10 wall balls, 10 burpees", rnd: 1 },
+    ]);
+  });
+  it("watch-log: env, AMRAP rounds and a null rpe are stored as sent", async () => {
+    const { deps, rows } = await logDeps();
+    const b = body({ rpe: null, done: 1, env: "tm", steps: [{ i: 5, k: "amrap", n: "AMRAP", s: 720, rounds: 6, hr: 165, hrx: 179 }] });
+    expect((await post(b, deps)).status).toBe(200);
+    expect(rows[0].rpe).toBeNull();
+    expect(rows[0].flag_for_coach).toBe(false);
+    expect(rows[0].payload).toEqual(b);
+  });
+  it("done 0: still a done log, flagged, note 'ended early at step N' (last i + 1)", async () => {
+    const { deps, rows } = await logDeps();
+    await post(body({ done: 0, steps: [{ i: 0, k: "run", s: 200 }, { i: 3, k: "stn", s: 60 }] }), deps);
+    expect(rows[0]).toMatchObject({ status: "done", flag_for_coach: true, notes: "ended early at step 4" });
+  });
+  it("done 0 with no steps: step 1", async () => {
+    const { deps, rows } = await logDeps();
+    await post(body({ done: 0, steps: [] }), deps);
+    expect(rows[0]).toMatchObject({ flag_for_coach: true, notes: "ended early at step 1" });
+  });
+  it("errors read { ok: false, error: <reason> }", async () => {
+    const { deps } = await logDeps();
+    expect((await post(body({ v: 2 }), deps)).body).toMatchObject({ ok: false, error: "v must be 1" });
+    expect((await post(body(), deps, "n".repeat(40))).body).toMatchObject({ ok: false, error: expect.any(String) });
   });
 });

@@ -7,7 +7,7 @@ export const MAX_PLAN_BYTES = 4096;
 export const MAX_LOG_BYTES = 16384;
 
 export interface Result { status: number; body: unknown }
-const fail = (status: number, error: string, message: string): Result => ({ status, body: { ok: false, error, message } });
+const fail = (status: number, code: string, reason: string): Result => ({ status, body: { ok: false, error: reason, code } });
 
 // ---- token ----
 
@@ -66,10 +66,12 @@ const cap1 = (s: string) => s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperC
 
 // ---- steps ----
 
-export interface Step { k: string; n: string; dist?: number; dur?: number; reps?: number; load?: number; pace?: number; tt?: number; ls?: number }
+export interface Step {
+  k: string; n: string; dist?: number; dur?: number; reps?: number; load?: number; pace?: number; rnd?: number; tt?: number; ls?: number; txt?: string
+}
 
 interface Seg {
-  segment_type?: string; station?: string | null; distance_m?: number | null; reps?: number | null; duration_seconds?: number | null;
+  segment_type?: string; notes?: string | null; station?: string | null; distance_m?: number | null; reps?: number | null; duration_seconds?: number | null;
   load_kg?: number | null; pace_s_per_km?: number | null; split_s_per_500m?: number | null; rest_after_seconds?: number | null;
 }
 interface Prep { title?: string; duration_seconds?: number | null; distance_m?: number | null; reps?: number | null }
@@ -84,25 +86,34 @@ const int = (v: unknown): number | undefined => { const n = num(v); return n ===
 export const variantKey = (station: StationKey, dist?: number | null, reps?: number | null, load?: number | null): string =>
   `${station}|${int(dist) ?? ""}|${int(reps) ?? ""}|${num(load) ?? ""}`;
 
-const prepStep = (p: Prep): Step => ({
-  k: "work", n: clip(p.title?.trim() || "Prep", 14), dist: int(p.distance_m), dur: int(p.duration_seconds), reps: int(p.reps),
-});
+export const roundsOf = (h: HyroxPayload): number => Math.max(1, Math.min(20, Math.round(h.rounds ?? 1)));
 
-/** The coach's HYROX session as the watch's steps: warm-up, rounds (each segment, its rest), cool-down.
+/** The coach's HYROX session as the watch's steps: each round's segments with their rests. Never warm-up, cool-down
+ *  or strength. `rnd` = round number (not on rests). `emom` / `amrap` blocks when the plan has them.
  *  `tt` only from numbers the plan gives (run pace x distance, erg split x distance); never invented. */
 export function buildSteps(h: HyroxPayload, last: Record<string, number> = {}): Step[] {
   const out: Step[] = [];
-  for (const p of h.warmup ?? []) out.push(prepStep(p));
-  const rounds = Math.max(1, Math.min(20, Math.round(h.rounds ?? 1)));
+  const rounds = roundsOf(h);
   for (let r = 1; r <= rounds; r++) {
     for (const g of h.segments ?? []) {
+      if (g.segment_type === "emom" || g.segment_type === "amrap") {
+        const b: Step = {
+          k: g.segment_type, n: clip(String(g.station ?? "").trim() || g.segment_type.toUpperCase(), 14),
+          dur: int(g.duration_seconds), reps: g.segment_type === "emom" ? int(g.reps) : undefined, rnd: r,
+        };
+        if (g.segment_type === "amrap" && g.notes?.trim()) b.txt = clip(g.notes.trim(), 60);
+        out.push(b);
+        const rest = int(g.rest_after_seconds);
+        if (rest) out.push({ k: "rest", n: "Rest", dur: rest });
+        continue;
+      }
       const run = g.segment_type === "run";
       const key: StationKey = run ? "run" : stationKey(g.station);
       const dist = int(g.distance_m), reps = int(g.reps), load = num(g.load_kg);
       const s: Step = {
         k: run ? "run" : "stn",
         n: clip(run ? "Run" : SHORT[key] || cap1(String(g.station ?? "Station")), 14),
-        dist, dur: int(g.duration_seconds), reps, load, pace: run ? int(g.pace_s_per_km) : undefined,
+        dist, dur: int(g.duration_seconds), reps, load, pace: run ? int(g.pace_s_per_km) : undefined, rnd: r,
       };
       if (run && s.pace && dist) s.tt = Math.round((s.pace * dist) / 1000);
       else if (!run && num(g.split_s_per_500m) && dist) s.tt = Math.round((num(g.split_s_per_500m)! * dist) / 500);
@@ -115,7 +126,6 @@ export function buildSteps(h: HyroxPayload, last: Record<string, number> = {}): 
     const between = int(h.rest_between_rounds_seconds);
     if (between && r < rounds) out.push({ k: "rest", n: "Rest", dur: between });
   }
-  for (const p of h.cooldown ?? []) out.push(prepStep(p));
   return out;
 }
 
@@ -151,7 +161,7 @@ export function addDaysIso(iso: string, n: number): string {
 
 const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 
-interface WatchSession { id: string; d: string; t: string; k: string; steps?: Step[] }
+interface WatchSession { id: string; d: string; t: string; k: string; rounds?: number; steps?: Step[] }
 interface PlanDoc { v: 1; gen: string; sessions: WatchSession[] }
 
 /** Trim to the size budget in the agreed order: ls, then tt, then shorter names; last resort, whole later days. */
@@ -191,8 +201,9 @@ export async function handlePlan(token: string | null, deps: PlanDeps): Promise<
   const sessions: WatchSession[] = picked.map((r) => {
     const s: WatchSession = { id: r.id, d: day(r), t: clip(r.title, 16), k: r.kind };
     if (r.kind === "hyrox") {
-      const steps = buildSteps((r.payload ?? {}) as HyroxPayload, last);
-      if (steps.length) s.steps = steps;
+      const h = (r.payload ?? {}) as HyroxPayload;
+      const steps = buildSteps(h, last);
+      if (steps.length) { s.rounds = roundsOf(h); s.steps = steps; }
     }
     return s;
   });
@@ -223,9 +234,9 @@ export interface LogDeps extends TokenDeps {
 }
 
 export interface WatchLogBody {
-  v: 1; rid: string; sid?: string | null; start: number; end: number; steps: WatchStep[]; undo?: number; rpe?: number | null; done?: number;
+  v: 1; rid: string; sid?: string | null; start: number; end: number; steps: WatchStep[]; undo?: number; rpe?: number | null; done?: number; env?: string;
 }
-export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number }
+export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number; rounds?: number }
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -235,7 +246,7 @@ export function validateBody(raw: unknown): { ok: true; body: WatchLogBody } | {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return bad("body must be a JSON object");
   const b = raw as Record<string, unknown>;
   if (b.v !== 1) return bad("v must be 1");
-  if (typeof b.rid !== "string" || !/^[\w.:-]{1,64}$/.test(b.rid)) return bad("rid must be 1-64 characters (letters, digits, . _ : -)");
+  if (typeof b.rid !== "string" || !/^[\w.:-]{1,40}$/.test(b.rid)) return bad("rid must be 1-40 characters (letters, digits, . _ : -)");
   if (b.sid != null && (typeof b.sid !== "string" || b.sid.length === 0 || b.sid.length > 64)) return bad("sid must be a session id or null");
   if (!isNum(b.start) || b.start < 1_000_000_000) return bad("start must be unix seconds");
   if (!isNum(b.end) || b.end < b.start) return bad("end must be unix seconds, not before start");
@@ -249,9 +260,12 @@ export function validateBody(raw: unknown): { ok: true; body: WatchLogBody } | {
     if (typeof x.k !== "string" || x.k.length === 0 || x.k.length > 12) return bad(`steps[${n}].k must be a short string`);
     if (x.n != null && (typeof x.n !== "string" || x.n.length > 40)) return bad(`steps[${n}].n must be a string up to 40 characters`);
     if (!isNum(x.s) || x.s < 0 || x.s > 86_400) return bad(`steps[${n}].s must be seconds 0-86400`);
+    if (x.rounds != null && (!Number.isInteger(x.rounds) || (x.rounds as number) < 0 || (x.rounds as number) > 1000)) return bad(`steps[${n}].rounds must be an integer >= 0`);
     for (const f of ["dist", "hr", "hrx"] as const)
       if (x[f] != null && (!isNum(x[f]) || (x[f] as number) < 0 || (x[f] as number) > 100_000)) return bad(`steps[${n}].${f} must be a number >= 0`);
   }
+  if (b.done != null && b.done !== 0 && b.done !== 1) return bad("done must be 0 or 1");
+  if (b.env != null && (typeof b.env !== "string" || b.env.length > 8)) return bad("env must be a short string (tm or out)");
   if (b.undo != null && (!Number.isInteger(b.undo) || (b.undo as number) < 0)) return bad("undo must be an integer >= 0");
   if (b.rpe != null && (!Number.isInteger(b.rpe) || (b.rpe as number) < 1 || (b.rpe as number) > 10)) return bad("rpe must be 1-10 or null");
   return { ok: true, body: b as unknown as WatchLogBody };
@@ -277,11 +291,13 @@ export async function handleLog(token: string | null, bodyText: string, deps: Lo
   const id = own && !(await deps.existsById(athlete, own)) ? own : `watch_${body.rid}`;
   const tz = await deps.timezone(athlete);
   const now = new Date(deps.nowMs()).toISOString();
+  // Ended early (done = 0): still a done log, but the coach is told. N = the last entry's i + 1 (1 when there are no steps).
+  const endedEarly = body.done === 0;
   const row: LogRow = {
     athlete_id: athlete, id, planned_session_id: planned ? body.sid ?? null : null, date: localDate(body.start * 1000, tz),
     kind: "hyrox", title: planned?.title ?? "HYROX session (watch)", status: "done",
     started_at: new Date(body.start * 1000).toISOString(), ended_at: new Date(body.end * 1000).toISOString(),
-    rpe: body.rpe ?? null, notes: "", flag_for_coach: false, source: "watch", payload: body, deleted: false, updated_at: now, rid: body.rid,
+    rpe: body.rpe ?? null, notes: endedEarly ? `ended early at step ${(body.steps.at(-1)?.i ?? 0) + 1}` : "", flag_for_coach: endedEarly, source: "watch", payload: body, deleted: false, updated_at: now, rid: body.rid,
   };
   if (await deps.insert(row)) await deps.afterInsert?.(row);
   return ok;

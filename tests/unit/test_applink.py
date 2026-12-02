@@ -440,3 +440,13 @@ def test_week_signals_carry_feel_and_pain_from_the_finish_sheet():
         ("log_s_2", "hard", None), ("log_s_3", "right", ["knee", "hip"])]
     s4 = next(s for s in sig.done_planned_ids if s == "s_4")
     assert s4 == "s_4"
+
+
+def test_watch_session_ended_early_reaches_the_coach_flagged_with_its_note():
+    """watch-log: done = 0 is still a done log, flagged, note "ended early at step N" (no health word: it does not block)."""
+    early = _log(id="log_h_8", planned_session_id="h_8", date="2026-12-03", kind="hyrox", source="watch", status="done",
+                 flag_for_coach=True, notes="ended early at step 4", rpe=None,
+                 payload={"v": 1, "done": 0, "env": "tm", "steps": [{"i": 3, "k": "amrap", "s": 300, "rounds": 2}]})
+    sig = week_signals([early], date(2026, 11, 30), date(2026, 12, 5))
+    assert [(s.log_id, s.notes) for s in sig.flagged] == [("log_h_8", "ended early at step 4")]
+    assert sig.done_planned_ids == ["h_8"]

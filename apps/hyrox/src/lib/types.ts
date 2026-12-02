@@ -210,7 +210,7 @@ export interface LogPayload {
 
 export type Feel = "easy" | "right" | "hard";
 
-export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number }
+export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number; rounds?: number }
 
 export interface SessionLog {
   id: string;

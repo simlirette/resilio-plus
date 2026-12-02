@@ -58,7 +58,7 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
           {wsteps ? wsteps.map((x) => (
             <div key={x.i} className="did">
               <div className="r1"><span className="n">{x.n || x.k}</span><span className="p">{x.dist ? `${x.dist} m` : ""}</span></div>
-              <div className="ss"><span>{fmtS(x.s)}</span>{x.hr ? <span>{Math.round(x.hr)} bpm{x.hrx ? ` · max ${Math.round(x.hrx)}` : ""}</span> : null}</div>
+              <div className="ss"><span>{fmtS(x.s)}</span>{x.rounds != null ? <span>{x.rounds} round{x.rounds === 1 ? "" : "s"}</span> : null}{x.hr ? <span>{Math.round(x.hr)} bpm{x.hrx ? ` · max ${Math.round(x.hrx)}` : ""}</span> : null}</div>
             </div>
           )) : hyrox ? items.map((x, i) => (
             <div key={i}>
