@@ -21,6 +21,8 @@ import Plan, { type PlanUi } from "./screens/Plan";
 import Progress from "./screens/Progress";
 import SessionDetail from "./screens/SessionDetail";
 import Settings from "./screens/Settings";
+import StationHistory from "./screens/StationHistory";
+import type { BoardRow } from "./lib/stations";
 import SignIn from "./screens/SignIn";
 import Today from "./screens/Today";
 import { AppProvider, useApp } from "./state/AppState";
@@ -86,6 +88,7 @@ function Shell() {
   /** A logged session (08) or run (12), and one lift's history (11): full pages over the tabs. */
   const [logPage, setLogPage] = useState<{ id: string; from: string } | null>(null);
   const [liftPage, setLiftPage] = useState<string | null>(null);
+  const [stationPage, setStationPage] = useState<BoardRow | null>(null);
   const [missRef, setMissRef] = useState<SessionRef | null>(null);
   const [cancelRef, setCancelRef] = useState<SessionRef | null>(null);
   const [logRef, setLogRef] = useState<SessionRef | null>(null);
@@ -139,6 +142,7 @@ function Shell() {
     setDetail(null);
     setLogPage(null);
     setLiftPage(null);
+    setStationPage(null);
     setSettingsOpen(false);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     setView(v);
@@ -176,7 +180,7 @@ function Shell() {
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
       ) : view === "progress" ? (
-        <Progress today={today} onLift={setLiftPage} />
+        <Progress today={today} onLift={setLiftPage} onStation={setStationPage} />
       ) : (
         <LogList today={today} onOpen={(id) => viewLog(id, "Log")} />
       )}
@@ -186,6 +190,7 @@ function Shell() {
       {logPageLog && !openLog && (logPageLog.kind === "run"
         ? <LoggedRun l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />
         : <LoggedSession l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />)}
+      {stationPage && !openLog && <StationHistory row={stationPage} onBack={() => setStationPage(null)} />}
       {settingsOpen && !openLog && <Settings onBack={() => setSettingsOpen(false)} />}
       {liftPage && !openLog && <ExerciseHistory templateId={liftPage} today={today} onBack={() => setLiftPage(null)} />}
 

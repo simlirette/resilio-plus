@@ -1,7 +1,7 @@
 // GET /functions/v1/watch-plan: the next 3 days for the Garmin watch (docs/watch-api.md).
 // verify_jwt = false (config.jsonc): the watch sends X-Watch-Token, checked against watch_tokens.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { handlePlan, type PlanDeps, type PlannedRow } from "../_shared/watch.ts";
+import { handlePlan, lastBySteps, resultsFromLog, type HyroxPayload, type PlanDeps, type PlannedRow, type ResultLog } from "../_shared/watch.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -36,7 +36,19 @@ Deno.serve(async (req) => {
       const { data } = await db.from("session_overrides").select("planned_session_id,new_date").eq("athlete_id", a).eq("deleted", false);
       return data ?? [];
     },
-    async lastActuals() { return {}; }, // Phase I3: read from the station results
+    // `ls`: derived from the athlete's done HYROX logs (phone + watch), newest 60.
+    async lastActuals(a) {
+      const { data } = await db.from("session_logs").select("id,date,kind,status,deleted,source,started_at,payload,planned_session_id")
+        .eq("athlete_id", a).eq("kind", "hyrox").eq("status", "done").eq("deleted", false).order("date", { ascending: false }).limit(60);
+      const logs = (data ?? []) as (ResultLog & { planned_session_id: string | null })[];
+      const ids = [...new Set(logs.filter((l) => l.source === "watch" && l.planned_session_id).map((l) => l.planned_session_id!))];
+      const plans = new Map<string, HyroxPayload>();
+      if (ids.length) {
+        const { data: rows } = await db.from("plan_sessions").select("id,payload").eq("athlete_id", a).in("id", ids);
+        for (const r of (rows ?? []) as { id: string; payload: HyroxPayload }[]) plans.set(r.id, r.payload);
+      }
+      return lastBySteps(logs.flatMap((l) => resultsFromLog(l, l.planned_session_id ? plans.get(l.planned_session_id) : null)));
+    },
   };
   try {
     const out = await handlePlan(req.headers.get("x-watch-token"), deps);

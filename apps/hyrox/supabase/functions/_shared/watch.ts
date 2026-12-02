@@ -286,3 +286,71 @@ export async function handleLog(token: string | null, bodyText: string, deps: Lo
   if (await deps.insert(row)) await deps.afterInsert?.(row);
   return ok;
 }
+
+// ---- station results (Phase I3) ----
+// One source of truth: derived from `session_logs` (no second table to keep in step). The same function reads
+// the phone's logs (payload.items), the watch's (payload.steps) and, through `variantKey`, matches the plan's
+// steps. The app runs it over its local logs (works offline); `watch-plan` runs it for `ls`.
+
+export const stationName = (k: StationKey, raw?: string | null): string => SHORT[k] || cap1(String(raw ?? "Other"));
+
+export interface StationResult {
+  station: StationKey; label: string; dist: number | null; reps: number | null; load: number | null;
+  seconds: number; date: string; at: string; logId: string; source: string;
+}
+export interface ResultLog {
+  id: string; date: string; kind: string; status: string; deleted?: boolean; source: string; started_at?: string | null; payload: unknown;
+}
+interface PhoneItem {
+  section?: string; segment_type?: string; station?: string | null; label?: string; done?: boolean; duration_seconds?: number | null;
+  distance_meters?: number | null; reps?: number | null; weight_kg?: number | null;
+  ph?: { weight_kg?: number | null; reps?: number | null; distance_meters?: number | null } | null;
+}
+interface WatchLogStep { i: number; k: string; n?: string; s: number; dist?: number }
+
+const orNull = (v: unknown): number | null => num(v) ?? null;
+const planned = (v: unknown, actual: unknown) => orNull(v) ?? orNull(actual);
+
+/** The timed station / run results of one done HYROX log. `plannedSession` (the coach's session) gives a watch
+ *  step its planned distance / reps / load; without it the measured distance is used. */
+export function resultsFromLog(log: ResultLog, plannedSession?: HyroxPayload | null): StationResult[] {
+  if (log.kind !== "hyrox" || log.status !== "done" || log.deleted) return [];
+  const base = { date: log.date, at: log.started_at ?? log.date, logId: log.id, source: log.source };
+  const p = (log.payload ?? {}) as { items?: PhoneItem[]; steps?: WatchLogStep[] };
+  const out: StationResult[] = [];
+  for (const it of p.items ?? []) {
+    const secs = num(it.duration_seconds);
+    if (!it.done || !secs || it.section || it.segment_type === "prep") continue;
+    const run = it.segment_type === "run";
+    const station: StationKey = run ? "run" : stationKey(it.station ?? it.label);
+    out.push({
+      ...base, station, label: String(it.station ?? it.label ?? ""), seconds: Math.round(secs),
+      dist: planned(it.ph?.distance_meters, it.distance_meters), reps: run ? null : planned(it.ph?.reps, it.reps),
+      load: run ? null : planned(it.ph?.weight_kg, it.weight_kg),
+    });
+  }
+  const plan = plannedSession ? buildSteps(plannedSession) : [];
+  for (const st of p.steps ?? []) {
+    const secs = num(st.s);
+    if (!secs || !["run", "stn", "rox"].includes(st.k)) continue;
+    const station: StationKey = st.k === "run" ? "run" : st.k === "rox" ? "roxzone" : stationKey(st.n);
+    const ps = plan[st.i];
+    const same = ps && (ps.k === "run" ? "run" : stationKey(ps.n)) === station;
+    out.push({
+      ...base, station, label: st.n ?? "", seconds: Math.round(secs), dist: same ? ps.dist ?? null : orNull(st.dist),
+      reps: same ? ps.reps ?? null : null, load: same ? ps.load ?? null : null,
+    });
+  }
+  return out;
+}
+
+/** My newest actual seconds per variant (what `ls` carries). Results may come in any order. */
+export function lastBySteps(results: StationResult[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  const seen: Record<string, string> = {};
+  for (const r of results) {
+    const k = variantKey(r.station, r.dist, r.reps, r.load);
+    if (!(k in seen) || r.at > seen[k]) { seen[k] = r.at; out[k] = r.seconds; }
+  }
+  return out;
+}
