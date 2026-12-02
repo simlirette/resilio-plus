@@ -84,6 +84,17 @@ export function TimerButton({ state, seconds, label, big, onTap }: {
   );
 }
 
+/** Lifting set ✓ (same size as the timer button): dark with a grey ✓, orange outline on the current set,
+ *  orange ✓ once done. A done ✓ asks to undo. */
+export function CompleteButton({ done, current, label, onTap }: { done: boolean; current: boolean; label: string; onTap: () => void }) {
+  return (
+    <button className={`tb tick ${done ? "is-done" : current ? "cur" : ""}`} aria-label={done ? `${label} done, tap to undo` : `Complete ${label}`}
+      aria-pressed={done} onClick={onTap}>
+      <Icon name="check" size={24} color={done ? "var(--accent)" : "var(--text-3)"} />
+    </button>
+  );
+}
+
 /** ⓘ: the coach note stays hidden until tapped; the orange dot says a note exists. */
 export function CoachNote({ note, children }: { note: string | null | undefined; children: ReactNode }) {
   const [open, setOpen] = useState(false);

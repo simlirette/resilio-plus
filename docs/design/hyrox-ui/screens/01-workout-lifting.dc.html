@@ -45,12 +45,39 @@ input::placeholder{color:#6E6E74}
           <div style="width: 4px; height: 18px; background: #FF6B1A; border-radius: 2px"></div>
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.14em">WARM-UP</span>
         </div>
-        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 14px; color: #8D8D93">1 / 1</span>
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 14px; color: #8D8D93">{{ warmCount }}</span>
       </div>
+      <!-- Planned by duration: keeps the ▶ / ■ set timer (TIME column) -->
       <button style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A2A2E; background: #151517; color: #8D8D93; text-align: left; font-family: Inter, sans-serif; font-size: 15px">
         <span><span style="color: #C9C9CD; font-weight: 500">Air bike</span> · 4:00 easy</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Done" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Done" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
       </button>
+      <sc-if value="{{ bandOpen }}" hint-placeholder-val="{{ false }}">
+      <!-- Band exercise (name has "band", or planned 0 kg): no KG column. Target "1 × 15", last time reps only. -->
+      <div style="border-radius: 16px; background: #151517; border: 1px solid #3A3A3F; padding: 16px 14px 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; line-height: 1.05; letter-spacing: 0.02em">BAND PULL APARTS</span>
+          <span style="font-size: 15px; color: #F5F5F2">1 × 15</span>
+          <span style="font-size: 13px; color: #8D8D93">Last 4 Nov: 15</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) 92px; gap: 8px; align-items: center">
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">SET</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">REPS</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">COMPLETE</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #FF6B1A; text-align: center">1</span>
+          <label style="display: flex"><span style="position: absolute; left: -9999px">Band pull aparts set 1 reps</span><input placeholder="15" style="width: 100%; height: 56px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid #FF6B1A; background: #0A0A0B; color: #F5F5F2; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px"></label>
+          <button aria-label="Complete band pull aparts set 1" style="height: 56px; border-radius: 12px; border: 2px solid #FF6B1A; box-shadow: 0 0 0 4px rgba(255,107,26,0.18); background: #1E1E21; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+        </div>
+      </div>
+      </sc-if>
+      <sc-if value="{{ bandFolded }}" hint-placeholder-val="{{ true }}">
+      <!-- Band exercise done: reps only, never "BW × 15" -->
+      <button style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A2A2E; background: #151517; color: #8D8D93; text-align: left; font-family: Inter, sans-serif; font-size: 15px">
+        <span><span style="color: #C9C9CD; font-weight: 500">Band pull aparts</span> · 15 reps</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Done" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+      </button>
+      </sc-if>
     </section>
 
     <!-- WORKOUT -->
@@ -65,7 +92,7 @@ input::placeholder{color:#6E6E74}
 
       <button style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A2A2E; background: #151517; color: #8D8D93; text-align: left; font-family: Inter, sans-serif; font-size: 15px">
         <span><span style="color: #C9C9CD; font-weight: 500">Goblet squat</span> · 25 kg × 8, 8</span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Done" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Done" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
       </button>
 
       <!-- Current exercise -->
@@ -90,35 +117,29 @@ input::placeholder{color:#6E6E74}
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">SET</span>
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">KG</span>
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">REPS</span>
-          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">TIME</span>
+          <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: #8D8D93; text-align: center">COMPLETE</span>
 
           <!-- W set, done -->
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #6E6E74; text-align: center">W</span>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Warm-up kg</span><input value="15" style="width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #8D8D93; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 24px"></label>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Warm-up reps</span><input value="10" style="width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #8D8D93; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 24px"></label>
-          <button aria-label="Warm-up set done in 42 seconds, tap to undo" style="height: 52px; border-radius: 12px; border: 1px solid #2A2A2E; background: #1E1E21; color: #8D8D93; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; gap: 6px">
-            0:42</button>
+<button aria-label="Warm-up set done, tap to undo" style="height: 52px; border-radius: 12px; border: 1px solid #2A2A2E; background: #1E1E21; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
 
           <!-- Set 1, done -->
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #6E6E74; text-align: center">1</span>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Set 1 kg</span><input value="25" style="width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #8D8D93; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 24px"></label>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Set 1 reps</span><input value="10" style="width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1px solid #2A2A2E; background: #0A0A0B; color: #8D8D93; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 24px"></label>
-          <button aria-label="Set 1 done in 1 minute 34, tap to undo" style="height: 52px; border-radius: 12px; border: 1px solid #2A2A2E; background: #1E1E21; color: #8D8D93; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; gap: 6px">
-            1:34</button>
+<button aria-label="Set 1 done, tap to undo" style="height: 52px; border-radius: 12px; border: 1px solid #2A2A2E; background: #1E1E21; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
 
           <!-- Set 2, current -->
           <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; color: #FF6B1A; text-align: center">2</span>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Set 2 kg</span><input placeholder="25" style="width: 100%; height: 56px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid #FF6B1A; background: #0A0A0B; color: #F5F5F2; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px"></label>
           <label style="display: flex"><span style="position: absolute; left: -9999px">Set 2 reps</span><input placeholder="10" style="width: 100%; height: 56px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid #FF6B1A; background: #0A0A0B; color: #F5F5F2; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px"></label>
-          <sc-if value="{{ isRunning }}" hint-placeholder-val="{{ true }}">
-            <button aria-label="Stop set 2" style="height: 56px; border-radius: 12px; border: 0; background: #FF6B1A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5" fill="#0A0A0B"></rect></svg></button>
-          </sc-if>
-          <sc-if value="{{ notRunning }}" hint-placeholder-val="{{ false }}">
-            <button aria-label="Start set 2" style="height: 56px; border-radius: 12px; border: 2px solid #FF6B1A; background: transparent; color: #FF6B1A; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 4px rgba(255,107,26,0.18)">
-              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="#FF6B1A"></path></svg>
-            </button>
-          </sc-if>
+          <!-- Current set: orange outline, grey ✓. Tap ✓ = done (empty kg / reps take the plan) + rest starts. -->
+          <button aria-label="Complete set 2" style="height: 56px; border-radius: 12px; border: 2px solid #FF6B1A; box-shadow: 0 0 0 4px rgba(255,107,26,0.18); background: #1E1E21; display: flex; align-items: center; justify-content: center; padding: 0">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
         </div>
         <div style="display: flex; gap: 8px">
           <button style="flex: 1; height: 44px; border-radius: 10px; border: 1px dashed #3A3A3F; background: transparent; color: #8D8D93; font-family: Inter, sans-serif; font-size: 14px">+ Add set</button>
@@ -170,12 +191,13 @@ input::placeholder{color:#6E6E74}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["set running","resting","ready"],"default":"set running"},"$preview":{"width":390,"height":1380}}'>
+<script type="text/x-dc" data-dc-script data-props='{"state":{"editor":"enum","options":["ready","resting","band warm-up"],"default":"ready"},"$preview":{"width":390,"height":1380}}'>
 class Component extends DCLogic {
   renderVals() {
-    const s = this.props.state ?? 'set running';
+    const s = this.props.state ?? 'ready';
     const open = !!(this.state && this.state.noteOpen);
-    return { isRunning: s === 'set running', notRunning: s !== 'set running', isResting: s === 'resting', noteOpen: open, noteBg: open ? '#1E1E21' : 'transparent', noteBorder: open ? '#3A3A3F' : '#2A2A2E', toggleNote: () => this.setState({ noteOpen: !open }) };
+    const band = s === 'band warm-up';
+    return { isResting: s === 'resting', bandOpen: band, bandFolded: !band, warmCount: band ? '1 / 2' : '2 / 2', noteOpen: open, noteBg: open ? '#1E1E21' : 'transparent', noteBorder: open ? '#3A3A3F' : '#2A2A2E', toggleNote: () => this.setState({ noteOpen: !open }) };
   }
 }
 </script>

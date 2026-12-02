@@ -150,19 +150,47 @@ export function updateSet(log: SessionLog, ei: number, si: number, patch: Partia
   return edit(log, now, (l) => Object.assign(exOf(l)[ei].sets[si], patch));
 }
 
-/** The set timer is the done button: stopping it saves the time, marks the set done and fills
- *  empty kg / reps with the scheduled values (empty = "I did what was planned"). Bodyweight stays null. */
-export function stopSetTimer(log: SessionLog, ei: number, si: number, seconds: number, now: string): EditResult {
+/** Planned by duration (e.g. Air Bike 4:00): the set keeps its ▶ / ■ timer and saves its time. */
+export const isTimed = (e: Pick<LogExercise, "target" | "sets">): boolean =>
+  !!e.target?.duration_seconds || e.sets.some((s) => !!s.ph?.duration_seconds);
+
+/** Band work: no kg column. The name says band, or the coach planned 0 kg. Bodyweight exercises with
+ *  optional added weight (dips, pull-ups, Nordics) are not band work: they keep the kg box ("BW"). */
+export const isBand = (e: Pick<LogExercise, "title" | "target">): boolean =>
+  /\bband/i.test(e.title) || e.target?.load_kg === 0;
+
+/** ✓ (or ■ on a timed set): the set is done, empty kg / reps take the scheduled values (empty = "I did
+ *  what was planned"; bodyweight and band stay null). Only a timed exercise saves the set's time. */
+export function completeSet(log: SessionLog, ei: number, si: number, now: string, seconds: number | null = null): EditResult {
   let rest: number | null = null;
   const out = edit(log, now, (l) => {
     const e = exOf(l)[ei], x = e.sets[si];
-    x.duration_seconds = seconds;
+    x.duration_seconds = isTimed(e) ? seconds : null;
     x.done = true;
-    x.weight_kg ??= x.ph?.weight_kg ?? null;
+    if (!isBand(e)) x.weight_kg ??= x.ph?.weight_kg ?? null;
     x.reps ??= x.ph?.reps ?? null;
     rest = e.target?.rest_seconds || DEFAULT_REST;
   });
   return { log: out, rest };
+}
+
+export interface DroppedDuration { exercise: string; set: number; seconds: number }
+
+/** Per-set times on exercises not planned by duration (left by the old set timer) are dropped.
+ *  The whole-workout duration is kept. Returns what was removed, for the cleanup dry run. */
+export function dropSetDurations(log: SessionLog): { log: SessionLog; dropped: DroppedDuration[] } {
+  const dropped: DroppedDuration[] = [];
+  if (log.kind !== "strength" || !log.payload.exercises) return { log, dropped };
+  const l = structuredClone(log);
+  for (const e of l.payload.exercises!) {
+    if (isTimed(e)) continue;
+    e.sets.forEach((x, si) => {
+      if (x.duration_seconds == null) return;
+      dropped.push({ exercise: e.title, set: si + 1, seconds: x.duration_seconds });
+      x.duration_seconds = null;
+    });
+  }
+  return { log: dropped.length ? l : log, dropped };
 }
 
 /** "Undo this set?": back to not started. Typed kg / reps are kept (still editable). */
@@ -292,6 +320,7 @@ export function workoutSeconds(l: Pick<SessionLog, "started_at" | "ended_at">, n
 
 export function finishLog(log: SessionLog, now: string): SessionLog {
   return edit(log, now, (l) => {
+    if (l.kind === "strength") l.payload = dropSetDurations(l).log.payload;
     l.status = "done";
     l.ended_at ??= now;
     if (l.kind !== "run") l.payload.duration_seconds = workoutSeconds(l);
