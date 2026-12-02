@@ -123,6 +123,11 @@ class SupabaseRest:
         )
         return len(resp.json() or [])
 
+    def rpc(self, fn: str, args: dict[str, Any]) -> Any:
+        """Call a Postgres function (``/rest/v1/rpc/<fn>``); returns its JSON result."""
+        resp = self._request("POST", f"/rest/v1/rpc/{fn}", json=args)
+        return resp.json() if resp.content else None
+
     # ------------------------------------------------------------ identity
 
     def find_user_id(self, email: str) -> Optional[str]:

@@ -153,9 +153,11 @@ class StravaSecrets(BaseModel):
 
     client_id: str
     client_secret: str
-    access_token: str
-    refresh_token: str
-    token_expires_at: int  # Unix timestamp
+    # The tokens live in the shared store (resilio/core/strava_tokens.py); these old fields only
+    # seed it once and are then emptied.
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    token_expires_at: Optional[int] = None  # Unix timestamp
 
 
 class Secrets(BaseModel):

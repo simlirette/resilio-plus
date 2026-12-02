@@ -26,6 +26,10 @@ If `resilio` is not available, use the **complete-setup** skill (macOS-only in c
 
 - If `config/secrets.local.yaml` is missing or `strava.client_id` / `strava.client_secret` are empty, ask the athlete to paste them (from https://www.strava.com/settings/api).
 - Save them locally in `config/secrets.local.yaml`, then proceed with `resilio auth` flow.
+- The Strava tokens are not kept in the yaml: they live in one shared row (`strava_tokens` in the
+  HYROX app's Supabase, service role only), used by `resilio sync` and the app's `strava` Edge
+  Function; a refresh takes a short lock and writes the new token back for both
+  (`resilio/core/strava_tokens.py`). `resilio auth exchange` writes there; `resilio auth status` reads there.
 
 ---
 

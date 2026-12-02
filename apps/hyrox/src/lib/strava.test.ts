@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { handle, isRun, lapsOf, summarize, type Deps, type StravaActivity, type TokenRow } from "../../supabase/functions/strava/lib";
+import { handle, isRun, lapsOf, summarize, type Deps, type StravaActivity, type TokenRow, type TokenStore } from "../../supabase/functions/strava/lib";
 import { PLAN, log } from "./fixtures";
 import { stravaLog } from "./logs";
 import { runSplits, runStats } from "./logview";
@@ -13,8 +13,21 @@ const act = (over: Partial<StravaActivity> = {}): StravaActivity => ({
 });
 const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
+/** Same lock rules as the SQL functions (claim when free or own; save only with the lock). */
+function memTokens(row: TokenRow | null, lockedBy: string | null = null) {
+  const st = { row, lock: lockedBy, saved: [] as TokenRow[], released: 0 };
+  const store: TokenStore = {
+    read: async () => (st.row ? { ...st.row } : null),
+    claim: async (owner) => { if (!st.row || (st.lock && st.lock !== owner)) return null; st.lock = owner; return { ...st.row }; },
+    save: async (owner, t) => { if (st.lock !== owner) return false; st.row = { ...t }; st.saved.push(t); st.lock = null; return true; },
+    release: async (owner) => { if (st.lock === owner) { st.lock = null; st.released++; } },
+  };
+  return { st, store };
+}
+
 function deps(over: Partial<Deps> = {}, token: TokenRow | null = { refresh_token: "r1", access_token: "a1", expires_at: NOW + 3600 }) {
-  const saved: TokenRow[] = [];
+  const mem = memTokens(token);
+  const saved = mem.st.saved;
   const calls: string[] = [];
   const d: Deps = {
     fetch: vi.fn(async (url: string | URL | Request) => {
@@ -31,10 +44,10 @@ function deps(over: Partial<Deps> = {}, token: TokenRow | null = { refresh_token
       return res(404, {});
     }) as unknown as typeof fetch,
     nowS: () => NOW, clientId: "id", clientSecret: "secret",
-    getToken: async () => token, saveToken: async (t) => { saved.push(t); }, attached: async () => ({}),
+    tokens: mem.store, owner: "edge", sleep: async () => {}, attached: async () => ({}),
     ...over,
   };
-  return { d, saved, calls };
+  return { d, saved, calls, mem };
 }
 
 describe("strava function core", () => {
@@ -53,6 +66,28 @@ describe("strava function core", () => {
     await handle({ action: "runs" }, d);
     expect(calls[0]).toContain("/oauth/token");
     expect(saved).toEqual([{ refresh_token: "r2", access_token: "a2", expires_at: NOW + 21600 }]);
+  });
+
+  it("waits for the CLI's refresh instead of refreshing too (one refresh at a time)", async () => {
+    const mem = memTokens({ refresh_token: "r1", access_token: "old", expires_at: NOW - 10 }, "cli");
+    let slept = 0;
+    const { d, calls } = deps({ tokens: mem.store, sleep: async () => {
+      if (++slept === 2) { mem.st.row = { refresh_token: "rC", access_token: "aC", expires_at: NOW + 21600 }; mem.st.lock = null; }
+    } });
+    expect((await handle({ action: "runs" }, d)).status).toBe(200);
+    expect(calls.some((u) => u.includes("/oauth/token"))).toBe(false);
+    expect(mem.st.row?.refresh_token).toBe("rC");
+  });
+
+  it("a refused refresh drops the lock; a lock never freed → strava_busy", async () => {
+    const mem = memTokens({ refresh_token: "r1", access_token: null, expires_at: null });
+    const bad = deps({ tokens: mem.store, fetch: (async () => res(400, {})) as unknown as typeof fetch });
+    expect(await handle({ action: "runs" }, bad.d)).toMatchObject({ status: 502, body: { error: "strava_auth" } });
+    expect(mem.st.lock).toBeNull();
+    let t = NOW;
+    const stuck = memTokens({ refresh_token: "r1", access_token: null, expires_at: null }, "cli");
+    const busy = deps({ tokens: stuck.store, nowS: () => (t += 5) });
+    expect(await handle({ action: "runs" }, busy.d)).toMatchObject({ status: 503, body: { error: "strava_busy" } });
   });
 
   it("no token → strava_not_configured; refresh refused → strava_auth", async () => {

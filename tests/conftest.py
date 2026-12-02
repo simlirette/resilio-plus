@@ -109,3 +109,15 @@ def db_session(db_engine, _seed_db):
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_strava_token_store(monkeypatch):
+    """Tests never reach the shared Strava token store (a hosted Supabase row): a test that needs
+    one patches resilio.core.strava_tokens.token_store with an in-memory store."""
+    from resilio.core import strava_tokens
+
+    def _blocked(repo_root=None):
+        raise strava_tokens.StravaTokenError("shared token store is not available in tests")
+
+    monkeypatch.setattr(strava_tokens, "token_store", _blocked)

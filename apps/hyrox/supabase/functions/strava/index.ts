@@ -1,6 +1,7 @@
-// `strava` Edge Function: the app's only way to Strava. Secrets (Supabase function secrets):
-// STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET, STRAVA_REFRESH_TOKEN (seed; the rotated token lives in
-// public.strava_tokens, service role only). The caller must be signed in and linked to an athlete.
+// `strava` Edge Function: the app's only way to Strava. Function secrets: STRAVA_CLIENT_ID,
+// STRAVA_CLIENT_SECRET. The tokens are NOT secrets: they live in public.strava_tokens (service role
+// only), shared with the coach CLI (`resilio sync`), refreshed under the row's lock (strava_token_*
+// functions). The caller must be signed in and linked to an athlete.
 //
 //   POST { action: "runs", days: 3 }              → { runs: RunSummary[] }
 //   POST { action: "run", id, log_id? }           → { run: RunDetail }   (409 when attached elsewhere)
@@ -32,7 +33,6 @@ Deno.serve(async (req) => {
 
   const clientId = Deno.env.get("STRAVA_CLIENT_ID") ?? "";
   const clientSecret = Deno.env.get("STRAVA_CLIENT_SECRET") ?? "";
-  const seed = Deno.env.get("STRAVA_REFRESH_TOKEN") ?? "";
   if (!clientId || !clientSecret) return json(503, { error: "strava_not_configured", message: "Strava is not set up on the server yet." });
 
   let body: StravaRequest;
@@ -40,14 +40,26 @@ Deno.serve(async (req) => {
 
   const out = await handle(body, {
     fetch, nowS: () => Math.floor(Date.now() / 1000), clientId, clientSecret,
-    async getToken() {
-      const { data } = await admin.from("strava_tokens").select("refresh_token,access_token,expires_at").eq("athlete_id", athleteId).maybeSingle();
-      if (data) return data as TokenRow;
-      return seed ? { refresh_token: seed, access_token: null, expires_at: null } : null;
-    },
-    async saveToken(t) {
-      const { error } = await admin.from("strava_tokens").upsert({ athlete_id: athleteId, ...t, updated_at: new Date().toISOString() });
-      if (error) throw new Error(`save token: ${error.message}`);
+    tokens: {
+      async read() {
+        const { data, error } = await admin.from("strava_tokens").select("refresh_token,access_token,expires_at").eq("athlete_id", athleteId).maybeSingle();
+        if (error) throw new Error(`read token: ${error.message}`);
+        return (data as TokenRow | null) ?? null;
+      },
+      async claim(owner, seconds) {
+        const { data, error } = await admin.rpc("strava_token_claim", { p_athlete: athleteId, p_owner: owner, p_seconds: seconds });
+        if (error) throw new Error(`claim token: ${error.message}`);
+        return ((data as TokenRow[] | null) ?? [])[0] ?? null;
+      },
+      async save(owner, t) {
+        const { data, error } = await admin.rpc("strava_token_save",
+          { p_athlete: athleteId, p_owner: owner, p_refresh: t.refresh_token, p_access: t.access_token, p_expires: t.expires_at });
+        if (error) throw new Error(`save token: ${error.message}`);
+        return data === true;
+      },
+      async release(owner) {
+        await admin.rpc("strava_token_release", { p_athlete: athleteId, p_owner: owner });
+      },
     },
     async attached() {
       const { data } = await user.from("session_logs").select("id,payload->>strava_id").eq("source", "strava").eq("deleted", false);

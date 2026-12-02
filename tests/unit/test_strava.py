@@ -144,36 +144,33 @@ class TestOAuth:
 
         assert tokens["access_token"] == "refreshed_token"
 
-    @patch("resilio.core.strava.store_tokens")
     @patch("resilio.core.strava.httpx.Client")
-    def test_token_refresh_on_expiration(self, mock_client_class, mock_store_tokens, mock_config):
-        """Should refresh token when it expires soon."""
-        # Set token to expire in 2 minutes
-        mock_config.secrets.strava.token_expires_at = int(
-            (datetime.now(timezone.utc) + timedelta(minutes=2)).timestamp()
-        )
+    def test_token_refresh_on_expiration(self, mock_client_class, mock_config, monkeypatch):
+        """Should refresh the shared token when it expires soon and write the new one back."""
+        from resilio.core import strava_tokens
+        from tests.unit.test_strava_tokens import Clock, MemoryStore
 
-        # Mock refresh response
+        soon = int((datetime.now(timezone.utc) + timedelta(minutes=2)).timestamp())
+        store = MemoryStore(Clock(datetime.now(timezone.utc).timestamp()),
+                            strava_tokens.StravaTokens(refresh_token="old_refresh", access_token="old", expires_at=soon))
+        monkeypatch.setattr(strava_tokens, "token_store", lambda repo_root=None: store)
+
         mock_response = Mock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
             "access_token": "refreshed_token",
             "refresh_token": "new_refresh_token",
-            "expires_at": int(
-                (datetime.now(timezone.utc) + timedelta(hours=6)).timestamp()
-            ),
+            "expires_at": int((datetime.now(timezone.utc) + timedelta(hours=6)).timestamp()),
         }
-
         mock_client = MagicMock()
         mock_client.__enter__.return_value.post.return_value = mock_response
         mock_client_class.return_value = mock_client
 
         token = get_valid_token(mock_config)
 
-        # Should have refreshed and returned new token
         assert token == "refreshed_token"
-        # Should have called store_tokens
-        assert mock_store_tokens.called
+        assert store.row.refresh_token == "new_refresh_token"
+        assert mock_client.__enter__.return_value.post.call_args.kwargs["data"]["refresh_token"] == "old_refresh"
 
 
 # ============================================================

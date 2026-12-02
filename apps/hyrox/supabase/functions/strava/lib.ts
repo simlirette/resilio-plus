@@ -28,13 +28,25 @@ export interface RunDetail extends RunSummary { laps: RunLap[]; splits: RunLap[]
 
 export interface TokenRow { refresh_token: string; access_token: string | null; expires_at: number | null }
 
+/** The shared token row (public.strava_tokens), also used by the coach CLI (`resilio sync`).
+ *  A refresh takes the row's lock: claim → refresh → save (or release on failure). */
+export interface TokenStore {
+  read: () => Promise<TokenRow | null>;
+  /** The row when this caller now holds the lock; null when another client holds it. */
+  claim: (owner: string, seconds: number) => Promise<TokenRow | null>;
+  /** Writes the tokens and drops the lock; false when the lock was lost. */
+  save: (owner: string, t: TokenRow) => Promise<boolean>;
+  release: (owner: string) => Promise<void>;
+}
+
 export interface Deps {
   fetch: typeof fetch;
   nowS: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  owner?: string;
   clientId: string;
   clientSecret: string;
-  getToken: () => Promise<TokenRow | null>;
-  saveToken: (t: TokenRow) => Promise<void>;
+  tokens: TokenStore;
   /** Strava id → log id of every non-deleted log attached from Strava. */
   attached: () => Promise<Record<string, string>>;
 }
@@ -67,20 +79,45 @@ export class StravaFail extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 
-/** A valid access token: the stored one, else refreshed (the rotated refresh token is saved). */
-export async function accessToken(d: Deps): Promise<string> {
-  const t = await d.getToken();
-  if (!t) throw new StravaFail(503, "strava_not_configured", "Strava is not connected (no refresh token).");
-  if (t.access_token && t.expires_at && t.expires_at - 120 > d.nowS()) return t.access_token;
-  const res = await d.fetch(STRAVA_TOKEN_URL, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: d.clientId, client_secret: d.clientSecret, grant_type: "refresh_token", refresh_token: t.refresh_token }),
-  });
-  if (!res.ok) throw new StravaFail(502, "strava_auth", `Strava refused the token refresh (${res.status}). Reconnect Strava.`);
-  const j = await res.json() as { access_token: string; refresh_token: string; expires_at: number };
-  const next = { refresh_token: j.refresh_token || t.refresh_token, access_token: j.access_token, expires_at: j.expires_at };
-  await d.saveToken(next);
-  return next.access_token;
+export const REFRESH_MARGIN_S = 300;
+export const LOCK_SECONDS = 60;
+const valid = (t: TokenRow | null, now: number): t is TokenRow & { access_token: string } =>
+  !!t?.access_token && !!t.expires_at && t.expires_at - REFRESH_MARGIN_S > now;
+
+/** A valid access token from the shared row. When it is about to expire: take the lock, refresh with
+ *  Strava, write back what Strava returns. When another client holds the lock, wait for its token. */
+export async function accessToken(d: Deps, waitS = 20): Promise<string> {
+  const t = await d.tokens.read();
+  if (!t) throw new StravaFail(503, "strava_not_configured", "Strava is not connected (no shared token).");
+  if (valid(t, d.nowS())) return t.access_token;
+  const owner = d.owner ?? `edge-${crypto.randomUUID()}`;
+  const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const deadline = d.nowS() + waitS;
+  for (;;) {
+    const got = await d.tokens.claim(owner, LOCK_SECONDS);
+    if (got) {
+      if (valid(got, d.nowS())) { await d.tokens.release(owner); return got.access_token; }
+      let res: globalThis.Response;
+      try {
+        res = await d.fetch(STRAVA_TOKEN_URL, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ client_id: d.clientId, client_secret: d.clientSecret, grant_type: "refresh_token", refresh_token: got.refresh_token }),
+        });
+      } catch (e) { await d.tokens.release(owner); throw e; }
+      if (!res.ok) {
+        await d.tokens.release(owner);
+        throw new StravaFail(502, "strava_auth", `Strava refused the token refresh (${res.status}). Reconnect Strava.`);
+      }
+      const j = await res.json() as { access_token: string; refresh_token?: string; expires_at: number };
+      const next = { refresh_token: j.refresh_token || got.refresh_token, access_token: j.access_token, expires_at: j.expires_at };
+      await d.tokens.save(owner, next); // false = lock lost meanwhile: this token still works
+      return next.access_token;
+    }
+    if (d.nowS() >= deadline) throw new StravaFail(503, "strava_busy", "Strava token refresh in progress. Try again in a minute.");
+    await sleep(1000);
+    const again = await d.tokens.read();
+    if (valid(again, d.nowS())) return again.access_token;
+  }
 }
 
 async function api<T>(d: Deps, token: string, path: string): Promise<T> {
