@@ -407,3 +407,46 @@ def test_fetch_moves_reads_overrides_then_only_their_plan_rows():
     assert [p["id"] for p in planned] == ["w_1"]
     assert db.calls[0][1]["deleted"] == "is.false" and db.calls[1][1]["id"] == 'in.("w_1")'
     assert fetch_moves(_MoveDb([]), AID) == ([], [])
+
+
+def test_week_signals_read_watch_logs_like_any_other_source():
+    """A HYROX session logged by the Garmin watch (source=watch, payload = the watch body) counts as done on
+    its planned id, and its notes / flag are read like an app log's."""
+    watch = _log(
+        id="log_h_7", planned_session_id="h_7", date="2026-12-02", kind="hyrox", title="HYROX intervals", source="watch",
+        notes="", rpe=8, payload={"v": 1, "rid": "w-1", "steps": [{"i": 0, "k": "run", "n": "Run", "s": 262}]},
+    )
+    extra = _log(id="watch_w-2", planned_session_id="h_7", date="2026-12-02", kind="hyrox", source="watch", notes="",
+                 payload={"v": 1, "rid": "w-2", "steps": []})
+    sig = week_signals([watch, extra], date(2026, 11, 30), date(2026, 12, 5))
+    assert sig.done_planned_ids == ["h_7", "h_7"]
+    assert sig.missed == [] and sig.flagged == [] and sig.notes == []
+    assert sig.model_dump(mode="json")["done_planned_ids"]  # serialises for `resilio app signals` / the gate
+
+
+def test_watch_logs_never_become_lifting_workouts():
+    from resilio.core.applink.logs import log_to_workout
+    assert log_to_workout(_log(kind="hyrox", source="watch", payload={"v": 1, "steps": []})) is None
+
+
+def test_week_signals_carry_feel_and_pain_from_the_finish_sheet():
+    hard = _log(id="log_s_2", planned_session_id="s_2", date="2026-12-01", flag_for_coach=True, notes="",
+                payload={"feel": "hard", "auto_flag": True, "exercises": []})
+    pain = _log(id="log_s_3", planned_session_id="s_3", date="2026-12-02", flag_for_coach=True, notes="Twinge",
+                payload={"feel": "right", "pain": ["knee", "hip"], "exercises": []})
+    plain = _log(id="log_s_4", planned_session_id="s_4", date="2026-12-03", notes="", payload={"exercises": []})
+    sig = week_signals([hard, pain, plain], date(2026, 11, 30), date(2026, 12, 5))
+    assert [(s.log_id, s.feel, s.pain_areas) for s in sig.flagged] == [
+        ("log_s_2", "hard", None), ("log_s_3", "right", ["knee", "hip"])]
+    s4 = next(s for s in sig.done_planned_ids if s == "s_4")
+    assert s4 == "s_4"
+
+
+def test_watch_session_ended_early_reaches_the_coach_flagged_with_its_note():
+    """watch-log: done = 0 is still a done log, flagged, note "ended early at step N" (no health word: it does not block)."""
+    early = _log(id="log_h_8", planned_session_id="h_8", date="2026-12-03", kind="hyrox", source="watch", status="done",
+                 flag_for_coach=True, notes="ended early at step 4", rpe=None,
+                 payload={"v": 1, "done": 0, "env": "tm", "steps": [{"i": 3, "k": "amrap", "s": 300, "rounds": 2}]})
+    sig = week_signals([early], date(2026, 11, 30), date(2026, 12, 5))
+    assert [(s.log_id, s.notes) for s in sig.flagged] == [("log_h_8", "ended early at step 4")]
+    assert sig.done_planned_ids == ["h_8"]

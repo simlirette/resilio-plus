@@ -15,7 +15,7 @@ export const noun = (s: SessionRef) => (s.kind === "run" ? "run" : "session");
 
 export interface PlannedActionHandlers { onCancel: (s: SessionRef) => void; onLog: (s: SessionRef) => void; onMove: (s: SessionRef) => void }
 
-/** The three buttons, left to right: CANCEL (outlined) · LOG (orange) · MOVE (outlined). */
+/** The three buttons, left to right: CANCEL (outlined) · LOG (yellow) · MOVE (outlined). */
 export function ActionBar({ s, onCancel, onLog, onMove }: { s: SessionRef } & PlannedActionHandlers) {
   return (
     <div className="act3" role="group" aria-label={`${s.title}: actions`}>

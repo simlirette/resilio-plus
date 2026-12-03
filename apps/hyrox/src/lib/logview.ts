@@ -38,6 +38,10 @@ export function logMeta(l: SessionLog): string {
     return [min, d && km ? `${fmtS(d / km)} /km` : ""].filter(Boolean).join(" · ") || "—";
   }
   const rpe = l.rpe ? `RPE ${l.rpe}` : "";
+  if (l.kind === "hyrox" && l.source === "watch") {
+    const n = l.payload.steps?.length ?? 0;
+    return [min, `${n} step${n === 1 ? "" : "s"}`, rpe].filter(Boolean).join(" · ");
+  }
   if (l.kind === "hyrox") {
     const items = l.payload.items ?? [];
     return [min, `${items.filter((x) => x.done).length} / ${items.length} stations`, rpe].filter(Boolean).join(" · ");
@@ -95,7 +99,7 @@ export function runSplits(l: SessionLog): { km: string; pace: string; avg: strin
 
 export type LogFilter = "all" | Kind;
 
-export interface LogRow { id: string; day: string; num: number; kind: Kind; title: string; fromHevy: boolean; meta: string; note: string }
+export interface LogRow { id: string; day: string; num: number; kind: Kind; title: string; fromHevy: boolean; fromWatch: boolean; meta: string; note: string }
 
 function weekTitle(start: string, today: string): string {
   const end = addDays(start, 6);
@@ -115,7 +119,7 @@ export function weekGroups(logs: LogMap, today: string, filter: LogFilter) {
     if (!g) groups.push((g = { start, title: weekTitle(start, today), summary: "", rows: [] }));
     g.rows.push({
       id: l.id, day: DOW[(parseIso(l.date).getDay() + 6) % 7], num: parseIso(l.date).getDate(), kind: l.kind, title: l.title,
-      fromHevy: l.source === "hevy", meta: logMeta(l), note: (l.notes ?? "").split("\n")[0].trim(),
+      fromHevy: l.source === "hevy", fromWatch: l.source === "watch", meta: logMeta(l), note: (l.notes ?? "").split("\n")[0].trim(),
     });
   }
   for (const g of groups) {

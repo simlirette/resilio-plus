@@ -1,5 +1,5 @@
 /* v2 race-day palette (docs/design/hyrox-ui/README.md). Dark only. The only place colours are defined.
-   Orange = only "what to do now". Done is quiet grey, never green. */
+   Yellow = only "what to do now". Done is quiet grey, never green. */
 :root {
   color-scheme: dark;
   --bg: #0A0A0B;
@@ -11,10 +11,13 @@
   --text-2: #C9C9CD;
   --text-3: #8D8D93;
   --text-4: #6E6E74;
-  --accent: #FF6B1A;
+  --accent: #FFD60A;
+  /* Station times only (athlete's request 2026-12-02): faster / slower than before. */
+  --gain: #34D17A;
+  --loss: #FF4D4F;
   --on-accent: #0A0A0B;
   --scrim: #050506;
-  --accent-glow: rgba(255, 107, 26, 0.18);
+  --accent-glow: rgba(255, 214, 10, 0.18);
   --on-accent-line: rgba(10, 10, 11, 0.35);
 
   /* V1 names, kept so the screens not redesigned yet use the new palette. */

@@ -303,3 +303,17 @@ def test_activity_note_reporting_pain_blocks_and_no_pain_does_not(env):
     assert any("Health note (activity" in b for b in _precheck(env)["blockers"])
     env["activities"] = [{"id": "a2", "date": "2026-12-03", "description": "", "private_note": "Felt good, no pain"}]
     assert not any("Health" in b for b in _precheck(env)["blockers"])
+
+
+def test_flagged_pain_chips_block_even_without_a_note(env):
+    """The Finish sheet's pain toggle + body areas count as a health word; 'Too hard' alone does not block."""
+    pain = _sig("log_s_2", "2026-12-01", "Push", "done", "", flag=True, pid="s_2") | {"feel": "right", "pain_areas": ["knee"]}
+    env["signals"] = _signals() | {"flagged": [pain], "notes": []}
+    ctx = _precheck(env)
+    assert any("Flagged for the coach" in b and "pain (knee)" in b for b in ctx["blockers"])
+
+
+def test_flagged_too_hard_alone_does_not_block(env):
+    hard = _sig("log_s_2", "2026-12-01", "Push", "done", "", flag=True, pid="s_2") | {"feel": "hard", "pain_areas": None}
+    env["signals"] = _signals() | {"flagged": [hard], "notes": []}
+    assert not any("Flagged" in b or "pain" in b for b in _precheck(env)["blockers"])

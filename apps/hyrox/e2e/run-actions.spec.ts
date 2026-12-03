@@ -49,8 +49,8 @@ test("the run card has CANCEL · LOG · MOVE; CANCEL with a note → missed, fla
   await signIn(page);
   const b = bar(page);
   await expect(b.getByRole("button")).toHaveText(["CANCEL", "LOG", "MOVE"]);
-  // LOG is the orange primary; CANCEL and MOVE outlined.
-  expect(await b.getByRole("button", { name: "LOG" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 107, 26)");
+  // LOG is the yellow primary; CANCEL and MOVE outlined.
+  expect(await b.getByRole("button", { name: "LOG" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 214, 10)");
   expect(await b.getByRole("button", { name: "CANCEL" }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   // Lifting keeps START SESSION (no actions on it for now).
   await expect(page.getByRole("group", { name: "Push: actions" })).toHaveCount(0);

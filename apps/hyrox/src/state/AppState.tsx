@@ -2,7 +2,7 @@
 // then refreshes from Supabase; every edit is cached + queued and pushed when online.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyOverrides } from "../lib/overrides";
-import { openStore } from "../lib/store";
+import { openStore, type OutboxEntry } from "../lib/store";
 import { supabase, supabaseRemote } from "../lib/supabase";
 import { createSync, mergeRemote, type SyncStatus } from "../lib/sync";
 import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride } from "../lib/types";
@@ -21,6 +21,9 @@ interface AppCtx {
   saveOverride: (o: SessionOverride) => void;
   feedback: (text: string, screen: string) => void;
   refresh: () => Promise<void>;
+  /** Writes waiting for the network (the sync badge). */
+  pending: OutboxEntry[];
+  syncNow: () => Promise<void>;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -35,6 +38,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<LogMap>({});
   const [sync, setSync] = useState<SyncStatus>("ok");
   const [loaded, setLoaded] = useState(false);
+  const [pending, setPending] = useState<OutboxEntry[]>([]);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -94,25 +98,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [phase, refresh, engine]);
 
+  const refreshPending = useCallback(() => { void store.outbox().then(setPending); }, []);
+  useEffect(refreshPending, [sync, refreshPending]);
+  const syncNow = useCallback(async () => { await engine.push(); await refresh(); refreshPending(); }, [engine, refresh, refreshPending]);
+
   const save = useCallback((log: SessionLog) => {
     setLogs((m) => ({ ...m, [log.id]: log }));
     setSync(navigator.onLine ? "saving" : "offline");
-    void store.saveLog(log).then(() => engine.schedule(700));
-  }, [engine]);
+    void store.saveLog(log).then(() => { engine.schedule(700); refreshPending(); });
+  }, [engine, refreshPending]);
 
   const saveOverride = useCallback((o: SessionOverride) => {
     setOverrides((m) => ({ ...m, [o.planned_session_id]: o }));
     setSync(navigator.onLine ? "saving" : "offline");
-    void store.saveOverride(o).then(() => engine.schedule(700));
-  }, [engine]);
+    void store.saveOverride(o).then(() => { engine.schedule(700); refreshPending(); });
+  }, [engine, refreshPending]);
 
   const feedback = useCallback((text: string, screen: string) => {
     void store.saveFeedback({ id: crypto.randomUUID(), text, screen, created_at: new Date().toISOString() })
-      .then(() => engine.schedule(0));
-  }, [engine]);
+      .then(() => { engine.schedule(0); refreshPending(); });
+  }, [engine, refreshPending]);
 
-  const value = useMemo(() => ({ phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh }),
-    [phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh]);
+  const value = useMemo(() => ({ phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh, pending, syncNow }),
+    [phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh, pending, syncNow]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

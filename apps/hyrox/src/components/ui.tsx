@@ -1,5 +1,6 @@
 // Small shared pieces: header with sync dot, bottom sheet, number input, RPE row.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { rpeBand } from "../lib/rpe";
 import type { SyncStatus } from "../lib/sync";
 import { useApp } from "../state/AppState";
 
@@ -56,10 +57,14 @@ export function NumInput({ value, placeholder, onCommit, decimal = true, classNa
 
 export function Rpe({ value, onPick }: { value: number | null; onPick: (n: number) => void }) {
   return (
-    <div className="rpe">
-      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-        <button key={n} className={value === n ? "on" : ""} onClick={() => onPick(n)} aria-pressed={value === n}>{n}</button>
-      ))}
-    </div>
+    <>
+      <div className="rpe">
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <button key={n} data-band={rpeBand(n)!.band} className={value === n ? "on" : ""} onClick={() => onPick(n)} aria-pressed={value === n}
+            aria-label={`RPE ${n}, ${rpeBand(n)!.word}`}>{n}</button>
+        ))}
+      </div>
+      <div className="mute" style={{ marginTop: 4 }}>{rpeBand(value)?.word ?? "Easy 1–3 · Moderate 4–6 · Hard 7–8 · All out 9–10"}</div>
+    </>
   );
 }

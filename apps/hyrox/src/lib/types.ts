@@ -135,7 +135,7 @@ export interface Plan {
 // ---- logs ----
 
 export type LogStatus = "in_progress" | "done" | "missed";
-export type LogSource = "app" | "hevy" | "strava";
+export type LogSource = "app" | "hevy" | "strava" | "watch";
 
 /** Hevy field names (weight_kg, reps, duration_seconds, distance_meters) + app extras. */
 export interface LogSet {
@@ -200,7 +200,17 @@ export interface LogPayload {
   max_hr?: number | null;
   laps?: RunLap[];
   splits?: RunLap[];
+  /** Per-step results from the watch (source = watch): i = step index, s = seconds. */
+  steps?: WatchStep[];
+  /** Finish sheet: how it felt, body areas when there was pain (undefined = no pain), and whether the flag was set for the athlete. */
+  feel?: Feel;
+  pain?: string[];
+  auto_flag?: boolean;
 }
+
+export type Feel = "easy" | "right" | "hard";
+
+export interface WatchStep { i: number; k: string; n?: string; s: number; dist?: number; hr?: number; hrx?: number; rounds?: number }
 
 export interface SessionLog {
   id: string;

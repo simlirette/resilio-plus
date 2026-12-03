@@ -242,6 +242,9 @@ def app_signals(start: date, run_date: date) -> dict[str, Any]:
     for key in ("notes", "flagged", "missed"):
         for sig in data.get(key) or []:
             sig["health_words"] = health_hits(sig.get("notes", ""))
+            # Pain reported on the Finish sheet is a health word in its own right (the chips are the athlete saying it).
+            if sig.get("pain_areas") is not None:
+                sig["health_words"] += ["pain" + (f" ({', '.join(sig['pain_areas'])})" if sig["pain_areas"] else "")]
     return {"ok": True, "message": res["message"], **data}
 
 
@@ -733,7 +736,8 @@ def app_report_lines(app: Optional[dict]) -> list[str]:
     for sig in app.get("missed") or []:
         out.append(f"  - missed {sig['date']} {sig['title']}" + (f": {sig['notes']}" if sig.get("notes") else ""))
     for sig in app.get("flagged") or []:
-        out.append(f"  - flagged {sig['date']} {sig['title']}: {sig.get('notes') or '(no note)'}")
+        felt = f" [felt {sig['feel']}]" if sig.get("feel") else ""
+        out.append(f"  - flagged {sig['date']} {sig['title']}{felt}: {sig.get('notes') or '(no note)'}")
     for sig in app.get("notes") or []:
         if sig.get("status") != "missed" and not sig.get("flag_for_coach"):
             words = f" [health words: {', '.join(sig['health_words'])}]" if sig.get("health_words") else ""

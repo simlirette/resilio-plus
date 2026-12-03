@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { rest, shot, signIn } from "./stack";
 
 type SavedLog = { payload: { exercises: { title: string; sets: { done: boolean; weight_kg: number | null; duration_seconds: number | null }[] }[] } };
-const ORANGE = "rgb(255, 107, 26)", GREY = "rgb(141, 141, 147)";
+const ACCENT = "rgb(255, 214, 10)", GREY = "rgb(141, 141, 147)";
 const stroke = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name }).locator("svg").first().evaluate((el) => getComputedStyle(el).stroke);
 
@@ -28,7 +28,7 @@ test.beforeEach(async () => {
   await rest("session_logs?source=eq.app", { method: "DELETE" });
 });
 
-test("lifting: ✓ per set + undo, timed Air Bike, orange folded ✓, ⓘ, fold/unfold, rest bar, minimise, app note, finish sheet", async ({ page }) => {
+test("lifting: ✓ per set + undo, timed Air Bike, yellow folded ✓, ⓘ, fold/unfold, rest bar, minimise, app note, finish sheet", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-11-30T17:00:00"));
   await signIn(page);
   await page.getByRole("button", { name: "START SESSION" }).click();
@@ -57,30 +57,30 @@ test("lifting: ✓ per set + undo, timed Air Bike, orange folded ✓, ⓘ, fold/
   await shot(page, "01-workout-timed-running");
   await page.waitForTimeout(1100);
   await stop.click();
-  // Exercise done → folds to one line with an orange ✓; the next one opens.
+  // Exercise done → folds to one line with an yellow ✓; the next one opens.
   const bikeRow = page.getByRole("button", { name: /^Air Bike · 0:0\d Done$/ });
   await expect(bikeRow).toBeVisible();
-  expect(await bikeRow.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe(ORANGE);
+  expect(await bikeRow.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe(ACCENT);
   await expect(page.getByRole("heading", { name: "Goblet Squat" })).toBeVisible();
   await expect(page.getByRole("timer", { name: "Rest" })).toContainText("REST · NEXT GOBLET SQUAT");
   await page.getByRole("button", { name: "SKIP" }).click();
 
-  // Lifting sets: COMPLETE column, ✓ per set, no timer. Not done = grey ✓; the current set keeps the orange outline.
+  // Lifting sets: COMPLETE column, ✓ per set, no timer. Not done = grey ✓; the current set keeps the yellow outline.
   await expect(page.getByText("COMPLETE", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Start Goblet Squat/ })).toHaveCount(0);
   const gw = page.getByRole("button", { name: "Complete Goblet Squat warm-up set", exact: true });
   expect(await stroke(page, "Complete Goblet Squat warm-up set")).toBe(GREY);
   expect(await gw.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(30, 30, 33)");
-  expect(await gw.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(ORANGE);
+  expect(await gw.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(ACCENT);
   expect(await page.getByRole("button", { name: "Complete Goblet Squat set 1", exact: true })
-    .evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(ORANGE);
-  // Tap ✓: done, empty kg / reps take the plan, rest starts, ✓ turns orange, no time saved.
+    .evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(ACCENT);
+  // Tap ✓: done, empty kg / reps take the plan, rest starts, ✓ turns yellow, no time saved.
   await gw.click();
   await expect(page.getByRole("timer", { name: "Rest" })).toContainText("REST · NEXT SET 1");
   await page.getByRole("button", { name: "SKIP" }).click();
   const gwDone = page.getByRole("button", { name: "Goblet Squat warm-up set done, tap to undo", exact: true });
   await expect(gwDone).toHaveAttribute("aria-pressed", "true");
-  expect(await stroke(page, "Goblet Squat warm-up set done, tap to undo")).toBe(ORANGE);
+  expect(await stroke(page, "Goblet Squat warm-up set done, tap to undo")).toBe(ACCENT);
   expect(await gwDone.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(30, 30, 33)"); // stays dark
   await expect(page.getByLabel("Goblet Squat warm-up set kg")).toHaveValue("15");
   for (const s of ["Goblet Squat set 1", "Goblet Squat set 2"]) await tick(page, s);
@@ -102,7 +102,7 @@ test("lifting: ✓ per set + undo, timed Air Bike, orange folded ✓, ⓘ, fold/
 
   // Fold / unfold: tap a done exercise → it opens, the current one folds; tap it back.
   const gobletRow = page.getByRole("button", { name: /^Goblet Squat · 25 kg × 8, 8 Done$/ });
-  expect(await gobletRow.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe(ORANGE);
+  expect(await gobletRow.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe(ACCENT);
   await gobletRow.click();
   await expect(page.getByRole("heading", { name: "Goblet Squat" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bulgarian Split Squat (Dumbbell)" })).toHaveCount(0);
@@ -223,7 +223,7 @@ test("a session without a planned warm-up still shows WARM-UP, empty, to log one
   await shot(page, "01-workout-lifting-push-warmup");
 });
 
-test("band warm-up: no KG column, reps only; dips keep the BW kg box; done rows fold with an orange ✓", async ({ page }) => {
+test("band warm-up: no KG column, reps only; dips keep the BW kg box; done rows fold with an yellow ✓", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-12-01T17:00:00"));
   await signIn(page);
   await page.getByRole("button", { name: "START SESSION" }).click();
@@ -254,11 +254,11 @@ test("band warm-up: no KG column, reps only; dips keep the BW kg box; done rows 
   await page.getByLabel("Overhead Band set 1 reps").blur();
   for (const s of ["Overhead Band set 1", "Overhead Band set 2"]) await tick(page, s);
 
-  // Folded band rows: "15, 15 reps", not "BW × 15"; ✓ orange.
+  // Folded band rows: "15, 15 reps", not "BW × 15"; ✓ yellow.
   const bpa = warm.getByRole("button", { name: "Band Pullaparts · 15, 15 reps Done", exact: true });
   await expect(bpa).toBeVisible();
   await expect(warm.getByRole("button", { name: "Overhead Band · 12, 15 reps Done", exact: true })).toBeVisible();
-  expect(await bpa.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(255, 107, 26)");
+  expect(await bpa.getByRole("img", { name: "Done" }).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(255, 214, 10)");
 
   // Chest Dip (bodyweight with optional added weight) keeps the kg box with the BW placeholder.
   await expect(page.getByRole("heading", { name: "Chest Dip" })).toBeVisible();

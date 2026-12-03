@@ -88,7 +88,7 @@ describe("weeks and months", () => {
     expect(weekSummary(PLAN, 1, {}).generated).toBe(false);
   });
 
-  it("block strip: one bar per week, current week tall and orange, its phase lighter", () => {
+  it("block strip: one bar per week, current week tall and yellow, its phase lighter", () => {
     const s = blockStrip(PLAN, "2026-12-08");
     expect(s.bars.map((b) => b.state)).toEqual(["phase", "current"]); // the fixture has two week rows
     expect(s.labels).toEqual([{ label: "BASE", weeks: 2, current: true }]);

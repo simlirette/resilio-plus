@@ -4,7 +4,7 @@ import { cap, roundKg } from "./dates";
 import { prepTarget, segmentTarget } from "./plan";
 import type { RunDetail } from "../../supabase/functions/strava/lib";
 import type {
-  HyroxItem, HyroxPrep, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
+  Feel, HyroxItem, HyroxPrep, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
 } from "./types";
 
 // ---- sections (Warm-up / Workout / Cool-down) ----
@@ -316,6 +316,35 @@ export function workoutSeconds(l: Pick<SessionLog, "started_at" | "ended_at">, n
   if (!l.started_at) return null;
   const end = l.ended_at ? Date.parse(l.ended_at) : nowMs;
   return Math.max(0, Math.round((end - Date.parse(l.started_at)) / 1000));
+}
+
+export const PAIN_AREAS = ["knee", "hip", "back", "shoulder", "ankle", "other"] as const;
+
+/** "Too hard" or any pain flags the session for the coach on its own. Taking it back removes only a flag
+ *  that was set automatically; one the athlete set by hand stays. */
+function reflag(l: SessionLog): void {
+  const need = l.payload.feel === "hard" || l.payload.pain !== undefined;
+  if (need) {
+    if (!l.flag_for_coach) { l.flag_for_coach = true; l.payload.auto_flag = true; }
+  } else if (l.payload.auto_flag) {
+    l.flag_for_coach = false;
+    delete l.payload.auto_flag;
+  }
+}
+
+export function setFeel(log: SessionLog, feel: Feel | undefined, now: string): SessionLog {
+  return edit(log, now, (l) => {
+    if (feel) l.payload.feel = feel; else delete l.payload.feel;
+    reflag(l);
+  });
+}
+
+/** `null` = no pain; an array (even empty) = pain, with the body areas picked so far. */
+export function setPain(log: SessionLog, areas: string[] | null, now: string): SessionLog {
+  return edit(log, now, (l) => {
+    if (areas) l.payload.pain = areas; else delete l.payload.pain;
+    reflag(l);
+  });
 }
 
 export function finishLog(log: SessionLog, now: string): SessionLog {
