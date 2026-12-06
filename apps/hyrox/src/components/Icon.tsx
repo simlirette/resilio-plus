@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 
 export type IconName =
   | "dumbbell" | "shoe" | "chevron-down" | "chevron-up" | "chevron-right" | "chevron-left"
-  | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch";
+  | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch" | "swap";
 
 const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean; circle?: boolean }>> = {
   dumbbell: { d: ["M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"], w: 2 },
@@ -18,6 +18,7 @@ const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean;
   lines: { d: ["M5 6h14M5 12h14M5 18h9"], w: 2 },
   bars: { d: ["M5 20v-6M10 20V9M15 20v-9M20 20V5"], w: 2 },
   watch: { d: ["M12 10v3l2 2M9 3h6"], w: 2, circle: true },
+  swap: { d: ["M7 4L3 8l4 4", "M3 8h13", "M17 20l4-4-4-4", "M21 16H8"], w: 2, join: true },
 };
 
 export function Icon({ name, size = 20, color = "currentColor", strokeWidth, style, label }: {

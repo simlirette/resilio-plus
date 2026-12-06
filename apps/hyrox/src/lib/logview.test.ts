@@ -40,6 +40,15 @@ describe("one logged session", () => {
     ]);
   });
 
+  it("an exercise swapped in the workout names the planned one", () => {
+    const swapped = lift("log_s_9", "2026-12-04", [
+      { ...ex("Dumbbell Curl", [set(12, 10)]), replaces: { template_id: "EZ", title: "EZ Bar Curl" } },
+    ]);
+    expect(loggedExercises(swapped)).toEqual([
+      { name: "Dumbbell Curl", plan: "", sets: ["12 × 10"], skipped: false, replaces: "EZ Bar Curl" },
+    ]);
+  });
+
   it("run: distance, time, pace; missing values are —", () => {
     const r = log({ kind: "run", title: "Run · 1.9 km", payload: { distance_km: 1.9, duration_seconds: 823 } });
     expect(runStats(r)).toEqual({ distance: "1.9 km", time: "13:43", pace: "7:13", hr: "—" });
