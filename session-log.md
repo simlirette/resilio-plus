@@ -421,3 +421,180 @@ Rejected:
 - Week fixtures that ignore validator advice; the e2e plans the way the skills instruct (H8 timing, target from estimate).
 Open:
 - Calibrate HYROX multipliers and the H5/limiter cut-offs with real data.
+
+## 2026-11-30 12:05 [saved] — Weekly automation built (PR #12)
+Goal: Unattended Sunday run that plans next week within standing-approval limits.
+Decisions:
+- Limits, stop conditions, approval and rollback enforced in weekly_gate.py; model only designs the week.
+- claude -p runs dontAsk with a repo allowlist, project settings only, no MCP; live adds approve + populate.
+- Blocked runs create one idempotent Calendar alert (resilio_alert property), never touched by plan sync.
+Rejected:
+- --bare (needs ANTHROPIC_API_KEY); calling venv Scripts/resilio (not a Win32 exe).
+- Trusting 'auth status' for Strava: stale expiry while sync refreshes fine.
+Open:
+- Register task after user OK; user must redo resilio calendar auth.
+
+## 2026-11-30 16:30 [saved] — HYROX app V1 built (PR #13, draft)
+Goal: PWA replacing Hevy + Calendar: coach plan view and offline session logging.
+Decisions:
+- Email OTP code typed in-app, not magic link: iOS home-screen apps don't share Safari's login.
+- Deterministic log ids + client updated_at LWW, enforced by a DB trigger; soft delete via outbox.
+- Offline boot trusts the stored session in localStorage; supabase-js emits SIGNED_OUT if it is dead.
+- Seed is Node (apps/hyrox/scripts), so V1 touches no Python.
+- Production = promote the branch preview; never vercel deploy from repo root (uploads data/).
+Rejected:
+- Literal Supabase keys in tests: GitHub push protection blocks them, even local demo ones.
+- Trusting git push output here: the filter prints ok on rejection.
+Open:
+- User: Supabase project + secrets block + Vercel import, then deploy + iPhone gate.
+
+## 2026-11-30 19:30 [saved] — HYROX app V1 hosted (Supabase + Vercel)
+Goal: Put V1 live for the athlete's iPhone gate.
+Decisions:
+- Supabase project hyrox (ca-central-1) created via CLI; secrets hyrox_app holds project_ref + db_password, not db_url.
+- Migrations via linked CLI with SUPABASE_DB_PASSWORD; RLS smoke via supabase db query --remote.
+- Auth sign-ups off + code template set by hand in dashboard: config push would also change MFA/storage/SMS.
+- Vercel project hyrox: first git build became production (hyrox-theta.vercel.app); prod branch stays main.
+Rejected:
+- supabase projects api-keys without --reveal: secret key comes back masked.
+- Vercel MCP for this account: wrong scope (404); use vercel api via CLI.
+Open:
+- Athlete: two dashboard settings, iPhone gate, then OK to mark PR #13 ready.
+
+## 2026-11-30 21:30 [saved] — HYROX app: athlete's v0 workout review applied
+Goal: Apply the athlete's real-workout UX verdict to V1 before the iPhone gate.
+Decisions:
+- Sections inferred (mobility/"Warm-up" notes, cooldown/"Cool-down"); coach emits explicit section in V2.
+- Set timer is the done button; stop fills empty kg/reps with plan; done-set tap asks to undo.
+- Workout clock from started_at; Start tap creates the log, previews start at first action.
+- v0 import rules: empty = planned, kg equal to unrounded placeholder → 0.5 kg, stopwatch < 3 s dropped.
+- Production updated with `vercel promote <branch preview>`; prod branch stays main.
+Rejected:
+- Running local supabase while linked: CLI pins hosted PostgREST v17.1 (no image); move supabase/.temp aside.
+Open:
+- Athlete: Supabase sign-ups off + code template, iPhone gate, then mark PR #13 ready.
+
+## 2026-11-30 22:30 [saved] — HYROX app sign-in switched to password
+Goal: Unblock the athlete's sign-in on the hosted app.
+Decisions:
+- Email + password instead of email code: Supabase template edits need custom SMTP; default email is link-only.
+- Password set via `pnpm --filter @resilio/hyrox set-password` (hidden prompt, admin API); never in chat.
+Rejected:
+- Gmail/Outlook SMTP just to edit the template (more setup; Outlook personal SMTP usually blocked).
+- Pushing auth config with `supabase config push` (also changes MFA/storage/SMS).
+Open:
+- Athlete: run set-password, sign-ups off, iPhone gate, then mark PR #13 ready.
+
+## 2026-11-30 23:30 [saved] — HYROX app UI: design system + in-workout log (PR #14) [superseded by 2026-12-01]
+Goal: Race-day dark UI; redesign the log; other screens only get tokens.
+Decisions:
+- PR #13 merged on the athlete's OK; feat/hyrox-ui from main.
+- Tokens in styles/tokens.css with V1 aliases (--card, --ink, --acc…) so old screens recolour for free.
+- One exercise open: picked ?? current (first unfinished set in block order); picked resets when current moves.
+- HYROX ✓ tick replaced by the strength timer button + "Undo this?" (undoItem).
+- ✎ app note moves into the workout meta row (fab overlapped set rows); fab hidden in workout mode.
+- Wake lock lives in App while any log is open (full or minimised).
+Rejected:
+- Substring role selectors for tabs: coach note text ("history") matched; use exact: true.
+Open:
+- Athlete: iPhone review of the log; status bar may need re-adding to home screen. Then merge #14.
+
+## 2026-12-01 22:00 [saved] — HYROX app v2 UI rebuilt from the approved design (PR #15)
+Goal: Match docs/design/hyrox-ui screens exactly; rejected PR #14 attempt discarded.
+Decisions:
+- New branch feat/hyrox-ui-v2 + draft PR #15; force-push over #14 refused, so #14 closed with history kept.
+- View logic in pure tested libs (workout, planview, logview); screens only render them.
+- Never invent data: no race name, race pace, Strava runs/splits/HR yet → "—" or empty states.
+- Run wording until Strava sync: "Record it on your Forerunner." + LOG RUN (spec V3 has the switch).
+- Preview builds need VITE_SUPABASE_* scoped to the preview branch; prod values are sensitive, copy from the prod bundle.
+Rejected:
+- Force-pushing over an open PR branch; use a new branch instead.
+- Git Bash heredocs with quotes for big files; use Write tool or a script file.
+Open:
+- Athlete: UI3 iPhone check, key-lifts rule, promote UI3, mark PR #15 ready.
+
+## 2026-12-01 12:20 [saved] — HYROX app V2 coach link (branch feat/hyrox-app-v2)
+Goal: Coach writes plan to the app, reads app logs; week 2 must land Sunday 6 Dec.
+Decisions:
+- Branch stacked on open PRs #12 + #15 (user thought merged; not merged by me).
+- `resilio app push` (core/applink) + `app signals`; lift sync = app logs, Hevy behind lifting.hevy_enabled=false.
+- Gate: only flagged + health word blocks; unflagged notes go to coach ("No pain" would false-block).
+- HYROX warmup/cooldown = prep items {title,duration,intensity...}, not segments; app renders them.
+- Race run pace only for Singles goal (no Doubles pace data).
+- Live: app push --all done; lift sync done; staging login staging@resilio-hyrox.invalid seeded.
+Rejected:
+- Keyword blocker on all app notes; pushing an unapproved week 2 to the real athlete for the demo.
+Open:
+- Full pytest result unseen; dry run coach hit usage limit (re-run with RESILIO_APP_STAGING_EMAIL).
+- Sunday blockers: task not registered, Google calendar auth, "pain" memory, coach flags volume unsafe.
+- Bugs: export-week drops strength/HYROX; guardrails suggest-weekly-target TypeError. No PR opened yet.
+- Full pytest (2026-12-01 12:30): 5 failed / 4328 passed. All mine: 4 skill/CLAUDE.md contract tests
+  (lifting + HYROX wording, .agents/skills references must match .claude/skills) and
+  test_no_regression_running_lifting (likely new section/cool-down warnings). Fix these first next session.
+
+## 2026-12-01 17:30 [saved] — Coach: 5-week Prague base block replaces 20-week HYROX plan
+Goal: Base 30 Nov 2026 to 3 Jan 2027, general fitness, no race.
+Decisions:
+- Run km 14/16/18/13/16; load AU 340/345/360/250/310; wk 4 recovery. Wk 1 kept (ids intact).
+- No wall ball/air bike in Prague: wall balls = DB thruster pattern, no load_kg.
+- Macro + wk 2 approved, applied, app push --all done. Old plan in data/plans/archive.
+Rejected:
+- Old 220 AU scale for wks 2-5 (inconsistent with wk 1).
+Open:
+- Next session Sat 5 Dec after 5 km test: update VDOT, re-pace Fri 11 Dec tempo, re-push wk 2.
+- Bugs: hyrox blocks set needs race taper (H18); fill-targets always fills race load.
+
+## 2026-12-02 12:00 [saved]
+Goal: Run actions (CANCEL·LOG·MOVE) and one shared Strava token, PR #18.
+Decisions:
+- Moves stored in session_overrides, never plan_sessions, so the coach's weekly push never overwrites them.
+- Strava tokens only in strava_tokens; CLI and Edge Function refresh under a Postgres lock with server time.
+- Yaml keeps Strava client id/secret only; empty token fields are expected after the one-time seed.
+- LOG attaches a Strava run once (function 409 + app check); manual km + time is the fallback.
+Rejected:
+- Strava refresh token as a function secret (two copies invalidate each other).
+- A DB unique index for strava_id (a rejected upsert would jam the outbox).
+Open:
+- Athlete phone test, then promote preview and mark PR #18 ready.
+
+## 2026-12-02 [saved] — Research upgrades I1 (watch backend) built; branch feat/hyrox-research-upgrades
+Goal: Backend + app side for the Garmin watch link (I1), then I2 logging wins, I3 station board; STOP after each.
+Decisions:
+- Pure shared logic in functions/_shared/watch.ts behind injected deps (same pattern as strava/lib.ts): vitest, no Deno needed.
+- Code made in the app (32 random bytes, SHA-256 in the phone), inserted straight into watch_tokens: no function for create/revoke; column grants hide token_hash from the app.
+- Watch log id `log_<sid>` if free, else `watch_<rid>`; idempotency = unique (athlete_id, rid) + pre-check.
+- Athlete zone in athletes.timezone (default Europe/Prague, assumption): functions cannot see the phone's zone.
+- tt only computed from the coach's own numbers (run pace x dist, erg split x dist).
+Conflicts with the brief: `resilio app flags` does not exist, the command is `app signals`; watch session-format.md lacks hrx/rid/done (the watch session must add them).
+Rejected:
+- Reading secrets with cat (blocked); a create-code Edge Function (client insert is enough).
+Open:
+- Athlete: create a real code in Settings (gear on Today) on the preview, phone test, OK for I2.
+
+## 2026-12-02 [saved] — I1 phone-tested OK; I2 logging wins built
+Decisions:
+- Feel/pain live in the log payload (feel, pain[], auto_flag): no schema change. Auto flag removed only if it was automatic.
+- PR = heavier at >= reps, or more reps at same weight, vs all earlier working sets (other sessions, Hevy, this session); no history = no badge.
+- Design canvas says no green: sync check grey, RPE bands grey -> orange. Brief asked for colours/green: conflict, recorded decision wins.
+- Pain chips count as a health word in the Sunday gate (flag + pain blocks); Too hard alone does not.
+Rejected:
+- Wrapping new CSS in @layer components (unlayered wins over layered; kept unlayered on purpose).
+Open: phone test of I2.
+
+## 2026-12-02 [saved] — I3 station board + consistency built
+Decisions:
+- One source of truth = derived from session_logs by one pure function (phone items, watch steps, plan-matched variants), not a table: no write path to keep in step, backfill is free, app works offline, watch-plan `ls` uses the same code.
+- Variant = station + planned distance/reps/load; watch steps get theirs from the planned step index.
+- Target = tt from the plan's own run pace / erg split (never invented), next planned session first.
+- Streak: week met at >= 60 % of planned sessions (3 if unplanned); week in progress never breaks it.
+- Muscle sets by primary muscle from a generated template->muscle map; unknown exercises left out.
+Rejected: SQL view (would duplicate the name mapping that three clients share).
+Open: phone test of I3; PR base decision.
+
+## 2026-12-02 [saved] — Watch contract update applied (commit after 4021e4b)
+Decisions:
+- Source of truth = hyrox-watch/docs/watch-api.md (copied to docs/watch-api.md); the paste had only a placeholder.
+- Warm-up / cool-down are never sent (the earlier version sent them as `work` steps): step indices changed, results and ls still use the same buildSteps.
+- emom/amrap supported when a plan segment has that type; the coach schema has none yet, so none are produced today.
+- Errors are { ok:false, error:<reason> } (+ additive `code`). done 0 = done log + flag + note "ended early at step N".
+- App is a preview/prod promote away for the AMRAP rounds display; functions deployed.
