@@ -302,7 +302,7 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
       })}
       {drag && dragged && (
         <>
-          <div className="drop-line" style={{ position: "fixed", left: 16, right: 16, top: drag.line, margin: 0, zIndex: 39 }} aria-hidden="true" />
+          <div className="drop-line" style={{ position: "fixed", left: 16, right: 16, top: drag.line, margin: 0, zIndex: 41 }} aria-hidden="true" />
           <div className="wrow next drag-ghost" style={{ top: drag.y }} role="status" aria-label={`Moving ${dragged.title}`}>
             <span className="nm"><Title title={dragged.title} /></span>
           </div>
