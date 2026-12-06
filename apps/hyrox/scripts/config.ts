@@ -10,8 +10,8 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..",
 
 export interface Config { url: string; serviceKey: string; email: string; name: string }
 
-export function loadConfig(): Config {
-  const file = join(ROOT, "config", "secrets.local.yaml");
+export function loadConfig(path?: string): Config {
+  const file = path ?? join(ROOT, "config", "secrets.local.yaml");
   const y = existsSync(file) ? (parseYaml(readFileSync(file, "utf8"))?.hyrox_app ?? {}) : {};
   const cfg = {
     url: process.env.HYROX_SUPABASE_URL ?? y.supabase_url,
