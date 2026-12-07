@@ -235,6 +235,7 @@ data/*
 !data/classify_intent_eval.jsonl
 data_samples/
 config/secrets.local.yaml
+config/polar_token.local.yaml
 *.bak
 *.backup
 *.backup2
