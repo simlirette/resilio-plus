@@ -47,12 +47,13 @@ def test_bad_date_is_skipped():
 
 
 def test_sync_polar_writes_raw_store(root, monkeypatch):
-    payloads = {"/users/sleep": _fixture("sleep"), "/users/nightly-recharge": _fixture("nightly_recharge")}
+    payloads = {"/users/sleep": _fixture("sleep"), "/users/nightly-recharge": _fixture("nightly_recharge"),
+                "/users/activities": _fixture("activities")}
     monkeypatch.setattr(polar, "get", lambda path, params=None: payloads[path])
     report = polar_wellness.sync_polar(now=NOW)
     assert report == {"days": 2, "oldest": "2030-01-02", "newest": "2030-01-03"}
     day = wellness_store.read_source("polar")["2030-01-02"]
-    assert set(day) == {"sleep", "nightly_recharge"}
+    assert set(day) == {"sleep", "nightly_recharge", "activity"}
     assert day["sleep"]["fetched_at"] == NOW.isoformat()
 
 
@@ -67,3 +68,24 @@ def test_unexpected_shape_is_schema_error(root, monkeypatch):
         polar_wellness.sync_polar(now=NOW)
     assert err.value.error_type == "schema"
     assert not (root / "data/wellness/sources/polar").exists()
+
+
+def test_normalize_activities_keys_by_start_date_and_maps_steps():
+    days = polar_wellness.normalize_activities(_fixture("activities"), "t")
+    assert days["2030-01-02"]["activity"]["values"] == {"steps": 9100, "activeKcal": 610}
+    assert days["2030-01-03"]["activity"]["values"] == {"steps": 0, "activeKcal": 120}  # 0 is kept raw; resolver rejects it
+    assert set(days) == {"2030-01-02", "2030-01-03"}
+
+
+def test_activities_endpoint_returns_a_bare_list(root, monkeypatch):
+    payloads = {"/users/sleep": None, "/users/nightly-recharge": None, "/users/activities": _fixture("activities")}
+    monkeypatch.setattr(polar, "get", lambda path, params=None: payloads[path])
+    assert polar_wellness.sync_polar(now=NOW)["days"] == 2
+
+
+def test_activities_wrong_shape_is_schema_error(root, monkeypatch):
+    payloads = {"/users/sleep": None, "/users/nightly-recharge": None, "/users/activities": {"oops": 1}}
+    monkeypatch.setattr(polar, "get", lambda path, params=None: payloads[path])
+    with pytest.raises(polar.PolarError) as err:
+        polar_wellness.sync_polar(now=NOW)
+    assert err.value.error_type == "schema"

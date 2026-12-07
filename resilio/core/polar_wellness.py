@@ -1,4 +1,4 @@
-"""Polar AccessLink sleep + Nightly Recharge -> raw wellness records (data/wellness/sources/polar/)."""
+"""Polar AccessLink sleep, Nightly Recharge, daily activity -> raw wellness records (data/wellness/sources/polar/)."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -67,20 +67,45 @@ def normalize_recharges(rows: list[dict], fetched_at: str) -> dict[str, dict]:
     return out
 
 
-def _list(path: str, key: str) -> list[dict]:
+ACTIVITY_FIELDS = {"steps": "steps", "active_calories": "activeKcal"}
+
+
+def normalize_activities(rows: list[dict], fetched_at: str) -> dict[str, dict]:
+    """Daily activity: keyed by the local calendar date of `start_time` (no wake-up shift).
+
+    Polar's /users/activities returns a bare list with no `date` field (checked 2026-12-07).
+    """
+    out: dict[str, dict] = {}
+    for row in rows:
+        try:
+            day = date.fromisoformat(str(row.get("start_time"))[:10]).isoformat()
+        except ValueError:
+            continue
+        values = _pick(row, ACTIVITY_FIELDS)
+        if values:
+            out[day] = {"activity": {"id": f"activity:{day}", "fetched_at": fetched_at, "values": values}}
+    return out
+
+
+def _list(path: str, key: Optional[str]) -> list[dict]:
+    """Rows of a list resource. key=None: the endpoint returns a bare JSON list."""
     data = polar.get(path)
     if data is None:
         return []
-    rows = data.get(key) if isinstance(data, dict) else None
+    if key is None:
+        rows = data if isinstance(data, list) else None
+    else:
+        rows = data.get(key) if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise polar.PolarError("schema", f"Polar returned an unexpected shape for {path}.")
     return [r for r in rows if isinstance(r, dict)]
 
 
-#: (path, list key, normaliser). Task 6 may append the activity entry.
-RESOURCES: list[tuple[str, str, Callable[[list[dict], str], dict[str, dict]]]] = [
+#: (path, list key or None for a bare list, normaliser).
+RESOURCES: list[tuple[str, Optional[str], Callable[[list[dict], str], dict[str, dict]]]] = [
     ("/users/sleep", "nights", normalize_nights),
     ("/users/nightly-recharge", "recharges", normalize_recharges),
+    ("/users/activities", None, normalize_activities),
 ]
 
 
