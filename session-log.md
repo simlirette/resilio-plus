@@ -613,3 +613,19 @@ Rejected:
 Open:
 - Athlete phone test of preview, then OK to merge PR #21.
 - Pre-existing e2e failures on main: Progress station text, finish-sheet RPE "7".
+
+## 2026-12-07 [saved] — Athlete platform idea → Polar wellness sync design
+Goal: Turn ChatGPT "Hybrid Athlete OS" idea into a first resilio slice.
+Decisions:
+- Extend resilio-plus; ~70% of the idea already exists, real gap is recovery data.
+- Polar AccessLink direct is primary (Loop 24/7 + Garmin by day; Intervals merges sources without provenance).
+- Intervals.icu kept for Polar history (Nov 2025-Jun 2026) and Garmin-only fields; raw per source + resolved view.
+- Polar sleeping HR fills avgSleepingHR, not restingHR (restingHR stays Garmin via Intervals).
+- Nights keyed by local wake-up date; probe must match Polar vs Intervals per day.
+Rejected:
+- varmi5/fitnesstrackr as central store (public 2026-12-07, AGPL, third data store).
+- Importing Polar exercises (duplicates Strava runs and app sessions).
+- Copying NOOP code (PolyForm Noncommercial); ideas only.
+Open:
+- Spec review by athlete, then writing-plans; first task = AccessLink probe.
+- Slice 2: baselines, confidence tiers, explainable readiness.
