@@ -101,7 +101,7 @@ def load_token() -> dict:
     except yaml.YAMLError:
         raise PolarError("config", "config/polar_token.local.yaml is not valid YAML.") from None
     if not isinstance(data, dict) or not data.get("access_token"):
-        raise PolarError("auth", f"Polar isn't connected. {RECONNECT}")
+        raise PolarError("config", f"Polar isn't connected. {RECONNECT}")
     return data
 
 

@@ -135,10 +135,10 @@ def test_get_network_failure_is_typed(root, monkeypatch):
     assert err.value.error_type == "network" and TOKEN not in str(err.value)
 
 
-def test_get_without_token_is_auth_error(root):
+def test_get_without_token_is_config_error(root):
     with pytest.raises(polar.PolarError) as err:
         polar.get("/users/sleep")
-    assert err.value.error_type == "auth"
+    assert err.value.error_type == "config" and "isn't connected" in err.value.message
 
 
 def test_status_reports_connection(root):
