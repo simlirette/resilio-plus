@@ -346,3 +346,11 @@ def test_precheck_wellness_partial_and_stale_are_notes(env, monkeypatch):
     assert "Wellness source polar failed (not a blocker): Polar rejected the token." in ctx["notes"]
     assert any(n.startswith("Wellness: Polar last synced 22 days") for n in ctx["notes"])
     assert not any("ellness" in b for b in ctx["blockers"])
+
+
+def test_precheck_wellness_odd_shapes_never_crash(env, monkeypatch):
+    data = {"sources": {"polar": None}, "warnings": [None, "ok text"]}
+    _with_wellness(monkeypatch, {"rc": 0, "ok": True, "message": "Wellness synced", "data": data})
+    ctx = _precheck(env)
+    assert not any("ellness" in b for b in ctx["blockers"])
+    assert "Wellness: ok text" in ctx["notes"]

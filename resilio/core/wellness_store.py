@@ -73,6 +73,10 @@ def write_resolved(days: dict[str, dict]) -> None:
         for path in folder.glob("[0-9]*.yaml"):
             if path.stem not in months and _load(path).get("view") == VIEW_MARK:
                 path.unlink()
+    for month in months:
+        target = folder / f"{month}.yaml"
+        if target.exists() and _load(target).get("view") != VIEW_MARK:
+            raise RuntimeError(f"{target.name} is an unmigrated legacy wellness file; run migrate_legacy() first")
     for month, rows in months.items():
         _dump(folder / f"{month}.yaml", {"view": VIEW_MARK, "days": rows})
 
@@ -106,10 +110,11 @@ def migrate_legacy() -> int:
         data = _load(path)
         if data.get("view") == VIEW_MARK:
             continue
+        existing = read_source("intervals")
         days = {
             str(day): {"wellness": {"fetched_at": None, "values": dict(values)}}
             for day, values in (data.get("days") or {}).items()
-            if values
+            if values and str(day) not in existing
         }
         if days:
             upsert_source("intervals", days)

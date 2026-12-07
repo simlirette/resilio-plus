@@ -68,3 +68,23 @@ def test_record_sync_keeps_dashboard_last_sync(root):
     state = store.read_state()
     assert state["last_sync_at"] == now.isoformat()
     assert state["sources"]["intervals"]["last_success_at"] == now.isoformat()
+
+
+def test_write_resolved_refuses_unmigrated_legacy_month(root):
+    legacy = root / "data/wellness/2030-01.yaml"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(yaml.safe_dump({"days": {"2030-01-02": {"hrv": 70.0}}}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="migrate_legacy"):
+        store.write_resolved({"2030-01-02": {"hrv": 60.0}})
+    assert _y(legacy)["days"]["2030-01-02"]["hrv"] == 70.0
+
+
+def test_remigration_does_not_clobber_newer_data(root):
+    store.upsert_source("intervals", {"2030-03-02": {"wellness": {"fetched_at": "t", "values": {"hrv": 80.0}}}})
+    legacy = root / "data/wellness/2030-03.yaml"
+    legacy.write_text(yaml.safe_dump({"days": {"2030-03-02": {"hrv": 72.0}, "2030-03-03": {"hrv": 71.0}}}), encoding="utf-8")
+    assert store.migrate_legacy() == 1
+    days = store.read_source("intervals")
+    assert days["2030-03-02"]["wellness"]["values"]["hrv"] == 80.0
+    assert days["2030-03-03"]["wellness"]["values"]["hrv"] == 71.0
+    assert not legacy.exists()

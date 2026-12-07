@@ -64,3 +64,24 @@ def test_load_priority_overrides_and_validates():
     assert load_priority({}) == DEFAULT_PRIORITY
     with pytest.raises(ValueError):
         load_priority({"wellness": {"source_priority": {"hrv": ["garmin"]}}})
+
+
+def test_priority_must_be_mapping():
+    with pytest.raises(ValueError):
+        load_priority({"wellness": {"source_priority": ["polar"]}})
+
+
+def test_priority_empty_list_rejected():
+    with pytest.raises(ValueError):
+        load_priority({"wellness": {"source_priority": {"hrv": []}}})
+
+
+def test_nan_is_rejected():
+    raw = {"polar": {}, "intervals": {"2030-01-02": rec(hrv=float("nan"))}}
+    day = resolve(raw)["2030-01-02"]
+    assert "hrv" not in day and day["_rejected"]["hrv"][0]["reason"] == "not a number"
+
+
+def test_documented_ranges_enforced():
+    raw = {"polar": {"2030-01-02": rec(ansCharge=15)}, "intervals": {}}
+    assert resolve(raw)["2030-01-02"]["_rejected"]["ansCharge"][0]["reason"].startswith("outside")

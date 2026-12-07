@@ -374,9 +374,11 @@ def cmd_precheck(args: argparse.Namespace) -> int:
     wdata = wellness.get("data") if isinstance(wellness.get("data"), dict) else {}
     if wellness["ok"]:
         for name, source in (wdata.get("sources") or {}).items():
-            if not source.get("ok"):
+            if isinstance(source, dict) and not source.get("ok"):
                 notes.append(f"Wellness source {name} failed (not a blocker): {source.get('message')}")
     for warning in wdata.get("warnings") or []:
+        if not isinstance(warning, str):
+            continue
         notes.append(f"Wellness: {warning}")
 
     google = google_auth_check()

@@ -1,6 +1,7 @@
 """Pick one value per wellness field per day from the raw sources. Pure: no I/O."""
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping, Optional
 
 SOURCES = ("polar", "intervals")
@@ -43,6 +44,8 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "sleepScore": (0, 100),
     "steps": (1, 100000),
     "vo2max": (20, 90),
+    "ansCharge": (-10, 10),
+    "rechargeStatus": (1, 6),
 }
 
 
@@ -59,6 +62,8 @@ def flatten(day_record: Mapping[str, Any]) -> dict[str, Any]:
 
 def _reason(field: str, value: Any, bounds: Mapping[str, tuple[float, float]]) -> Optional[str]:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "not a number"
+    if isinstance(value, float) and math.isnan(value):
         return "not a number"
     limits = bounds.get(field)
     if limits and not (limits[0] <= value <= limits[1]):
@@ -102,9 +107,11 @@ def resolve(
 def load_priority(settings: Optional[Mapping[str, Any]]) -> dict[str, list[str]]:
     """DEFAULT_PRIORITY with overrides from settings.yaml `wellness.source_priority`."""
     overrides = ((settings or {}).get("wellness") or {}).get("source_priority") or {}
+    if not isinstance(overrides, Mapping):
+        raise ValueError("wellness.source_priority must be a mapping of field to source list")
     merged = {field: list(order) for field, order in DEFAULT_PRIORITY.items()}
     for field, order in overrides.items():
-        if field not in FIELDS or not isinstance(order, list) or not all(s in SOURCES for s in order):
+        if field not in FIELDS or not isinstance(order, list) or not order or not all(s in SOURCES for s in order):
             raise ValueError(f"wellness.source_priority.{field} must list sources from {SOURCES}")
         merged[field] = list(order)
     return merged
