@@ -642,3 +642,15 @@ Rejected:
 Open:
 - Probe on/after 2026-12-10 (>=3 Loop nights); athlete registers AccessLink client.
 - Execution mode choice: subagent-driven vs inline.
+
+## 2026-12-07 [saved] — Polar wellness slice built (pre-probe)
+Goal: Execute Polar wellness plan tasks that don't need the probe.
+Decisions:
+- Built Tasks 1,3,4,5,7,8,9 + docs via parallel subagents; 3 review rounds, all fixes applied.
+- Missing Polar token = config error ("isn't connected"); API rejection = auth.
+- sync_all never ends in a traceback: per-source catch-all + rebuild failure becomes a warning.
+- Task 5 uses documented AccessLink names; re-check after the probe.
+Rejected:
+- Running the live first sync before merge (main's old sync would mix layouts in data/wellness).
+Open:
+- Probe on/after 2026-12-10; back up data/wellness/ before the first live sync.
