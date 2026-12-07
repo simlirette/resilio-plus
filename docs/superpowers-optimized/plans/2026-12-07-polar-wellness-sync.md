@@ -484,7 +484,7 @@ git commit -m "feat(polar): AccessLink auth client and polar auth CLI"
 
 **Does NOT cover:** anything older than Polar's API window or than the registration date.
 
-- [ ] **Step 1: Athlete registers the client (manual, ~5 min)**
+- [x] **Step 1: Athlete registers the client (manual, ~5 min)**
   1. Sign in at https://admin.polaraccesslink.com with the Polar Flow account, create a client, redirect URL `http://localhost`, data access: all.
   2. Add to `config/secrets.local.yaml` (edit by hand, never paste into chat):
      ```yaml
@@ -591,7 +591,7 @@ if __name__ == "__main__":
 Run: `poetry run resilio wellness sync` (fresh Intervals values for the comparison), then `poetry run python scripts/polar_probe.py`
 Expected: JSON report with `endpoints.sleep.rows >= 3` and `endpoints.nightly_recharge.rows >= 3`.
 
-- [ ] **Step 4: Decide and record (append to the spec under "## Probe findings")**
+- [x] **Step 4: Decide and record (append to the spec under "## Probe findings")**
   - Row keys for sleep / nightly_recharge. If they differ from `SLEEP_FIELDS` / `RECHARGE_FIELDS` in Task 5, write the real names there before Task 5.
   - **Day attribution:** for each row, does `intervals_same_day.hrv` equal `polar_hrv`, and does `sleep_end_time[:10]` equal `polar_date`? Equal → `DATE_SHIFT_DAYS = 0`. Intervals matches Polar on the next day → `DATE_SHIFT_DAYS = 1`.
   - Does `polar_sleep_total` equal `intervals_same_day.sleepSecs`? If not, record Polar's own total-sleep field (if any) and use it for `sleepSecs` in Task 5.
@@ -1299,13 +1299,13 @@ git commit -m "feat(polar): normalise sleep and Nightly Recharge into the raw we
 
 **Does NOT cover:** the transactional activity API; partial-wear days (slice 2).
 
-- [ ] **Step 1: Synthetic fixture** (key names from the probe; below are the expected ones)
+- [x] **Step 1: Synthetic fixture** (key names from the probe; below are the expected ones)
 
 ```json
 {"activities": [{"date": "2030-01-02", "steps": 9100, "active_calories": 610}]}
 ```
 
-- [ ] **Step 2: Failing test** (append to `tests/unit/test_polar_wellness.py`)
+- [x] **Step 2: Failing test** (append to `tests/unit/test_polar_wellness.py`)
 
 ```python
 def test_normalize_activities_maps_steps():
@@ -1319,12 +1319,12 @@ def test_activity_is_a_synced_resource():
 
 Also change `payloads` in `test_sync_polar_writes_raw_store` to include `"/users/activities": _fixture("activities")` and the expected `set(day)` to `{"sleep", "nightly_recharge", "activity"}`.
 
-- [ ] **Step 3: Run to verify failure**
+- [x] **Step 3: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_polar_wellness.py -q`
 Expected: FAIL with `AttributeError: module 'resilio.core.polar_wellness' has no attribute 'normalize_activities'`
 
-- [ ] **Step 4: Implement** (in `resilio/core/polar_wellness.py`, before `RESOURCES`, then add the entry)
+- [x] **Step 4: Implement** (in `resilio/core/polar_wellness.py`, before `RESOURCES`, then add the entry)
 
 ```python
 ACTIVITY_FIELDS = {"steps": "steps", "active_calories": "activeKcal"}
@@ -1352,12 +1352,12 @@ RESOURCES: list[tuple[str, str, Callable[[list[dict], str], dict[str, dict]]]] =
 ]
 ```
 
-- [ ] **Step 5: Run to verify pass**
+- [x] **Step 5: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_polar_wellness.py -q`
 Expected: PASS (9 tests)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add resilio/core/polar_wellness.py tests/fixtures/polar/activities.json tests/unit/test_polar_wellness.py

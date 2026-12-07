@@ -158,3 +158,21 @@ rebuilt files (same glob `[0-9]*.yaml`, same field names).
 - AccessLink coverage for the Loop (stages, breathing rate, daily activity) is unverified until the probe.
 - History window 28 vs 90 days unresolved; design assumes 28.
 - `data/wellness/` sits in a Resilio-Sync-watched folder; verify migrated files survive a sync cycle.
+
+## Probe findings (2026-12-07, live, 1 night)
+
+- Auth: client registered at admin.polaraccesslink.com, redirect `http://localhost`; token `expires_in`
+  ~10 years (expires 2036-12-04), no refresh flow needed.
+- `/users/sleep` → `{"nights": [...]}`, `/users/nightly-recharge` → `{"recharges": [...]}`: field names as
+  documented (light/deep/rem_sleep, sleep_score, total_interruption_duration, heart_rate_variability_avg,
+  heart_rate_avg, breathing_rate_avg).
+- **Day attribution confirmed:** Polar `date` = `sleep_end_time[:10]` = Intervals.icu day; total sleep
+  (light+deep+REM), HRV, sleeping HR and sleep score equal Intervals.icu's values → `DATE_SHIFT_DAYS = 0`.
+- `ans_charge` / `nightly_recharge_status` absent on night 1 (likely need a baseline); re-check after
+  3+ nights. Missing stays missing.
+- `/users/activities` exists, non-transactional, returns a **bare list** keyed by `start_time` (local,
+  no `date`), with `steps`, `active_calories` → Task 6 done with that shape.
+- No resting-HR field from Polar → `restingHR` stays Intervals.icu (Garmin).
+- Known limitation: the first wear day is partial (Loop on from 18:05 on 2026-12-06: 3,224 Polar steps vs
+  Garmin's full-day count), and Polar wins by priority. Completeness/wear-time is slice 2.
+- History window still to confirm (only nights since registration so far).
