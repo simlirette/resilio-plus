@@ -629,3 +629,16 @@ Rejected:
 Open:
 - Spec review by athlete, then writing-plans; first task = AccessLink probe.
 - Slice 2: baselines, confidence tiers, explainable readiness.
+
+## 2026-12-07 [saved] — Polar wellness sync plan written
+Goal: Executable plan for Polar wellness slice 1 (docs/superpowers-optimized/plans/2026-12-07-polar-wellness-sync.md).
+Decisions:
+- Polar token in config/polar_token.local.yaml; never rewrite hand-edited secrets.local.yaml.
+- Legacy wellness migration runs at every sync/rebuild, so rebuild can't overwrite unmigrated months.
+- Repo is public: probe output gitignored (data/wellness/probe/), test fixtures synthetic.
+Rejected:
+- Committing anonymised real Polar responses as fixtures.
+- Transactional Polar activity API in slice 1; steps fall back to Intervals.
+Open:
+- Probe on/after 2026-12-10 (>=3 Loop nights); athlete registers AccessLink client.
+- Execution mode choice: subagent-driven vs inline.
