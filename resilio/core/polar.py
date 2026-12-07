@@ -1,13 +1,9 @@
-"""Polar AccessLink client (read-only): OAuth, user registration, GET.
-
-Client id/secret: config/secrets.local.yaml -> polar. Token: config/polar_token.local.yaml
-(gitignored). Error messages never contain the token or the client secret.
-"""
+"""Polar AccessLink OAuth. The token lives in Supabase (public.polar_tokens, service role only), read by the `wellness` Edge Function. Error messages never contain the token or the client secret."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
 from urllib.parse import urlencode
 
 import requests
@@ -35,10 +31,6 @@ class PolarError(Exception):
 
 def _config_dir() -> Path:
     return get_repo_root() / "config"
-
-
-def _token_path() -> Path:
-    return _config_dir() / "polar_token.local.yaml"
 
 
 def client_credentials() -> tuple[str, str]:
@@ -87,30 +79,51 @@ def _post(url: str, **kwargs: Any) -> Any:
         raise PolarError("network", "Couldn't reach Polar.") from None
 
 
-def _save_token(record: dict) -> None:
-    path = _token_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+LEGACY_TOKEN_FILE = "polar_token.local.yaml"
+
+
+class TokenStore(Protocol):
+    def save(self, record: dict) -> None: ...
+    def load(self) -> Optional[dict]: ...
+
+
+class SupabaseTokenStore:
+    """public.polar_tokens through the service-role REST client (resilio.core.applink.client.SupabaseRest)."""
+
+    def __init__(self, db: Any, athlete_id: str) -> None:
+        self.db = db
+        self.athlete_id = athlete_id
+
+    def save(self, record: dict) -> None:
+        self.db.upsert(
+            "polar_tokens",
+            [{
+                "athlete_id": self.athlete_id,
+                "access_token": record["access_token"],
+                "polar_user_id": record["user_id"],
+                "obtained_at": record["obtained_at"],
+                "expires_at": record.get("expires_at"),
+            }],
+            on_conflict="athlete_id",
+        )
+
+    def load(self) -> Optional[dict]:
+        rows = self.db.select("polar_tokens", {"select": "polar_user_id,obtained_at,expires_at", "athlete_id": f"eq.{self.athlete_id}"})
+        return rows[0] if rows else None
+
+
+def _expires_at(obtained: datetime, expires_in: Any) -> Optional[str]:
+    return (obtained + timedelta(seconds=expires_in)).isoformat() if isinstance(expires_in, (int, float)) else None
+
+
+def _save(store: TokenStore, record: dict) -> None:
     try:
-        tmp.write_text(yaml.safe_dump(record, sort_keys=True), encoding="utf-8")
-        tmp.replace(path)
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise PolarError("config", "Couldn't save the Polar token.") from None
+        store.save(record)
+    except Exception as exc:  # AppLinkError or network: never echo the token
+        raise PolarError("config", f"Couldn't save the Polar token to Supabase ({type(exc).__name__}).") from None
 
 
-def load_token() -> dict:
-    path = _token_path()
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
-    except yaml.YAMLError:
-        raise PolarError("config", "config/polar_token.local.yaml is not valid YAML.") from None
-    if not isinstance(data, dict) or not data.get("access_token"):
-        raise PolarError("config", f"Polar isn't connected. {RECONNECT}")
-    return data
-
-
-def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
+def exchange_code(code: str, store: TokenStore, now: Optional[datetime] = None) -> dict:
     client_id, client_secret = client_credentials()
     response = _post(
         TOKEN_URL,
@@ -129,12 +142,6 @@ def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
     user_id = body.get("x_user_id")
     if not token or user_id is None:
         raise PolarError("schema", "Polar's token response has no access token or user id.")
-    record = {
-        "access_token": token,
-        "user_id": str(user_id),
-        "obtained_at": (now or datetime.now(timezone.utc)).isoformat(),
-        "expires_in": body.get("expires_in"),
-    }
     registration = _post(f"{API_URL}/users", json={"member-id": MEMBER_ID}, headers=_headers(token))
     if registration.status_code in (200, 201):
         registered = "new"
@@ -144,36 +151,36 @@ def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
         raise PolarError("auth", f"Polar refused the user registration. {RECONNECT}")
     else:
         raise PolarError("network", f"Polar returned {registration.status_code} when registering the user. {RECONNECT}")
-    _save_token(record)
-    return {"user_id": record["user_id"], "registered": registered, "expires_in": record["expires_in"]}
+    obtained = now or datetime.now(timezone.utc)
+    record = {"access_token": token, "user_id": str(user_id), "obtained_at": obtained.isoformat(),
+              "expires_at": _expires_at(obtained, body.get("expires_in"))}
+    _save(store, record)
+    return {"user_id": record["user_id"], "registered": registered, "expires_at": record["expires_at"]}
 
 
-def token_status() -> dict:
+def token_status(store: TokenStore) -> dict:
     try:
-        record = load_token()
-    except PolarError:
+        row = store.load()
+    except Exception as exc:
+        raise PolarError("config", f"Couldn't read the Polar connection from Supabase ({type(exc).__name__}).") from None
+    if not row:
         return {"connected": False}
-    obtained = record.get("obtained_at")
-    expires_in = record.get("expires_in")
-    expires_at = None
-    if obtained and isinstance(expires_in, (int, float)):
-        expires_at = (datetime.fromisoformat(obtained) + timedelta(seconds=expires_in)).isoformat()
-    return {"connected": True, "user_id": record.get("user_id"), "obtained_at": obtained, "expires_at": expires_at}
+    return {"connected": True, "user_id": row.get("polar_user_id"), "obtained_at": row.get("obtained_at"),
+            "expires_at": row.get("expires_at")}
 
 
-def get(path: str, params: Optional[dict] = None) -> Any:
-    """GET an AccessLink path. 204/404 mean "no data" and return None."""
-    token = load_token()["access_token"]
+def move_legacy_token(store: TokenStore) -> dict:
+    """One-time: config/polar_token.local.yaml (slice 1) → Supabase, then delete the file."""
+    path = _config_dir() / LEGACY_TOKEN_FILE
     try:
-        response = requests.get(f"{API_URL}{path}", params=params, headers=_headers(token), timeout=TIMEOUT)
-    except requests.RequestException:
-        raise PolarError("network", "Couldn't reach Polar.") from None
-    if response.status_code in (204, 404):
-        return None
-    if response.status_code in (401, 403):
-        raise PolarError("auth", f"Polar rejected the token. {RECONNECT}")
-    if response.status_code == 429:
-        raise PolarError("rate_limit", "Polar rate limit reached. Try again in 15 minutes.")
-    if response.status_code != 200:
-        raise PolarError("network", f"Polar returned {response.status_code}.")
-    return _json(response)
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
+    except yaml.YAMLError:
+        raise PolarError("config", f"config/{LEGACY_TOKEN_FILE} is not valid YAML.") from None
+    if not isinstance(data, dict) or not data.get("access_token") or not data.get("user_id"):
+        raise PolarError("config", f"No local Polar token to move (config/{LEGACY_TOKEN_FILE}).")
+    obtained_text = str(data.get("obtained_at") or datetime.now(timezone.utc).isoformat())
+    record = {"access_token": data["access_token"], "user_id": str(data["user_id"]), "obtained_at": obtained_text,
+              "expires_at": _expires_at(datetime.fromisoformat(obtained_text), data.get("expires_in"))}
+    _save(store, record)
+    path.unlink()
+    return {"moved": True, "user_id": record["user_id"]}
