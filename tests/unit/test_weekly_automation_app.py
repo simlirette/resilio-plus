@@ -317,3 +317,32 @@ def test_flagged_too_hard_alone_does_not_block(env):
     hard = _sig("log_s_2", "2026-12-01", "Push", "done", "", flag=True, pid="s_2") | {"feel": "hard", "pain_areas": None}
     env["signals"] = _signals() | {"flagged": [hard], "notes": []}
     assert not any("Flagged" in b or "pain" in b for b in _precheck(env)["blockers"])
+
+
+def _with_wellness(monkeypatch, result):
+    inner = gate.run_cli
+
+    def fake(args, timeout=900, env=None):
+        if tuple(args[:2]) == ("wellness", "sync"):
+            return result
+        return inner(args, timeout=timeout, env=env)
+
+    monkeypatch.setattr(gate, "run_cli", fake)
+
+
+def test_precheck_wellness_failure_is_a_note_not_a_blocker(env, monkeypatch):
+    _with_wellness(monkeypatch, {"rc": 1, "ok": False, "message": "Wellness sync failed (polar failed, intervals failed).", "data": None})
+    ctx = _precheck(env)
+    assert ctx["sync"]["wellness"]["ok"] is False
+    assert not any("ellness" in b for b in ctx["blockers"])
+    assert any(n.startswith("Wellness sync failed (not a blocker)") for n in ctx["notes"])
+
+
+def test_precheck_wellness_partial_and_stale_are_notes(env, monkeypatch):
+    data = {"sources": {"polar": {"ok": False, "message": "Polar rejected the token."}, "intervals": {"ok": True}},
+            "warnings": ["Polar last synced 22 days ago; nights older than ~28 days drop out of Polar's API."]}
+    _with_wellness(monkeypatch, {"rc": 0, "ok": True, "message": "Wellness synced", "data": data})
+    ctx = _precheck(env)
+    assert "Wellness source polar failed (not a blocker): Polar rejected the token." in ctx["notes"]
+    assert any(n.startswith("Wellness: Polar last synced 22 days") for n in ctx["notes"])
+    assert not any("ellness" in b for b in ctx["blockers"])
