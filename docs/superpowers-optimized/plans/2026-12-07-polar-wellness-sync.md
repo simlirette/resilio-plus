@@ -61,7 +61,7 @@ Run every test command from the repo root. Tests chdir into `tmp_path` with a `.
 
 **Does NOT cover:** refresh tokens (assumed long-lived); 404 on `get()` is treated as "no data" (returns `None`), so a wrong path looks like an empty result; the probe prints which paths returned nothing.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 # tests/unit/test_polar.py
@@ -224,12 +224,12 @@ def test_cli_auth_url_and_status(root):
     assert result.exit_code == 0 and '"connected": false' in result.stdout
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `poetry run pytest tests/unit/test_polar.py -q`
 Expected: FAIL with `ImportError: cannot import name 'polar' from 'resilio.core'`
 
-- [ ] **Step 3: Implement the client**
+- [x] **Step 3: Implement the client**
 
 ```python
 # resilio/core/polar.py
@@ -462,12 +462,12 @@ In `.gitignore`, after `config/secrets.local.yaml` (line 237):
 config/polar_token.local.yaml
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `poetry run pytest tests/unit/test_polar.py -q`
 Expected: PASS (16 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/polar.py resilio/cli/commands/polar.py resilio/cli/__init__.py .gitignore tests/unit/test_polar.py
@@ -617,7 +617,7 @@ git commit -m "feat(polar): AccessLink probe script and recorded findings"
 
 **Does NOT cover:** fields not in the priority map (ignored on purpose); wear-time completeness (slice 2).
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 # tests/unit/test_wellness_resolve.py
@@ -689,12 +689,12 @@ def test_load_priority_overrides_and_validates():
         load_priority({"wellness": {"source_priority": {"hrv": ["garmin"]}}})
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `poetry run pytest tests/unit/test_wellness_resolve.py -q`
 Expected: FAIL with `ModuleNotFoundError: No module named 'resilio.core.wellness_resolve'`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```python
 # resilio/core/wellness_resolve.py
@@ -810,12 +810,12 @@ def load_priority(settings: Optional[Mapping[str, Any]]) -> dict[str, list[str]]
     return merged
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `poetry run pytest tests/unit/test_wellness_resolve.py -q`
 Expected: PASS (10 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/wellness_resolve.py tests/unit/test_wellness_resolve.py
@@ -832,7 +832,7 @@ git commit -m "feat(wellness): pure resolver with source priority and plausibili
 
 **Does NOT cover:** deleting raw days (upsert only); a legacy month file is migrated only if it has no `view: resolved` marker.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 # tests/unit/test_wellness_store.py
@@ -908,12 +908,12 @@ def test_record_sync_keeps_dashboard_last_sync(root):
     assert state["sources"]["intervals"]["last_success_at"] == now.isoformat()
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `poetry run pytest tests/unit/test_wellness_store.py -q`
 Expected: FAIL with `ImportError: cannot import name 'wellness_store'`
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```python
 # resilio/core/wellness_store.py
@@ -1037,12 +1037,12 @@ def migrate_legacy() -> int:
     return moved
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `poetry run pytest tests/unit/test_wellness_store.py -q`
 Expected: PASS (6 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/wellness_store.py tests/unit/test_wellness_store.py
@@ -1053,6 +1053,8 @@ git commit -m "feat(wellness): raw-per-source store, resolved view, sync state, 
 
 ### Task 5: Polar sleep + Nightly Recharge normalisation and sync
 
+> Done 2026-12-07 with the documented AccessLink names, before the probe. After Task 2: re-check SLEEP_FIELDS / RECHARGE_FIELDS / DATE_SHIFT_DAYS and the fixtures against the probe report.
+
 **Files:**
 - Create: `resilio/core/polar_wellness.py`
 - Create: `tests/fixtures/polar/sleep.json`, `tests/fixtures/polar/nightly_recharge.json` (synthetic)
@@ -1062,7 +1064,7 @@ git commit -m "feat(wellness): raw-per-source store, resolved view, sync state, 
 
 **Does NOT cover:** a night without `date` or with an unparsable date (skipped); stage totals when any stage is missing (`sleepSecs` absent, never 0).
 
-- [ ] **Step 1: Write the synthetic fixtures (made-up values, real key names from the probe)**
+- [x] **Step 1: Write the synthetic fixtures (made-up values, real key names from the probe)**
 
 ```json
 // tests/fixtures/polar/sleep.json
@@ -1088,7 +1090,7 @@ git commit -m "feat(wellness): raw-per-source store, resolved view, sync state, 
 
 (Write them without the `//` header lines; JSON has no comments.)
 
-- [ ] **Step 2: Write failing tests**
+- [x] **Step 2: Write failing tests**
 
 ```python
 # tests/unit/test_polar_wellness.py
@@ -1163,12 +1165,12 @@ def test_unexpected_shape_is_schema_error(root, monkeypatch):
     assert not (root / "data/wellness/sources/polar").exists()
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Run tests to verify they fail**
 
 Run: `poetry run pytest tests/unit/test_polar_wellness.py -q`
 Expected: FAIL with `ImportError: cannot import name 'polar_wellness'`
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 ```python
 # resilio/core/polar_wellness.py
@@ -1272,12 +1274,12 @@ def sync_polar(now: Optional[datetime] = None) -> dict:
 
 (All resources are fetched before anything is written, so a schema error on one leaves the store untouched.)
 
-- [ ] **Step 5: Run tests to verify they pass**
+- [x] **Step 5: Run tests to verify they pass**
 
 Run: `poetry run pytest tests/unit/test_polar_wellness.py -q`
 Expected: PASS (7 tests)
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add resilio/core/polar_wellness.py tests/fixtures/polar tests/unit/test_polar_wellness.py
@@ -1372,7 +1374,7 @@ git commit -m "feat(polar): daily steps and active energy from AccessLink"
 
 **Does NOT cover:** sync state (moves to the orchestrator in Task 8).
 
-- [ ] **Step 1: Update tests to the new layout** — in `tests/unit/test_intervals.py` replace the three file-layout tests:
+- [x] **Step 1: Update tests to the new layout** — in `tests/unit/test_intervals.py` replace the three file-layout tests:
 
 ```python
 def test_sync_writes_raw_records_with_only_kept_fields(root, monkeypatch):
@@ -1413,12 +1415,12 @@ def test_unexpected_payload_writes_nothing(root, monkeypatch):
 
 (Delete the old `test_sync_writes_month_files_with_only_kept_fields` and `test_unexpected_payload_does_not_mark_synced`; keep the other tests unchanged.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_intervals.py -q`
 Expected: FAIL (files written to `data/wellness/2030-01.yaml`, not `sources/intervals/`)
 
-- [ ] **Step 3: Implement** — in `resilio/core/intervals.py` delete `_wellness_dir`, `_dump`, `_store`; import the store; replace `sync_wellness`:
+- [x] **Step 3: Implement** — in `resilio/core/intervals.py` delete `_wellness_dir`, `_dump`, `_store`; import the store; replace `sync_wellness`:
 
 ```python
 from resilio.core import wellness_store
@@ -1448,12 +1450,12 @@ def sync_wellness(today: Optional[date] = None, full: bool = False) -> dict:
 
 Remove the now-unused `Path` and `yaml` imports and `get_repo_root` if nothing else uses them. Update the module docstring: `"""Read wellness data from Intervals.icu into data/wellness/sources/intervals/. Read-only."""`
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_intervals.py -q`
 Expected: PASS (all tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/intervals.py tests/unit/test_intervals.py
@@ -1471,7 +1473,7 @@ git commit -m "refactor(wellness): Intervals.icu writes raw records through the 
 
 **Does NOT cover:** a stale warning when Polar has never succeeded (the per-source failure already says why); exceptions other than `PolarError` / `IntervalsError` (they propagate as bugs).
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 # tests/unit/test_wellness_sync.py
@@ -1577,12 +1579,12 @@ def test_cli_rebuild(root):
     assert result.exit_code == 0 and '"resolved_days": 1' in result.stdout
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_wellness_sync.py -q`
 Expected: FAIL with `ImportError: cannot import name 'wellness_sync'`
 
-- [ ] **Step 3: Implement the orchestrator**
+- [x] **Step 3: Implement the orchestrator**
 
 ```python
 # resilio/core/wellness_sync.py
@@ -1651,7 +1653,7 @@ def sync_all(today: Optional[date] = None, full: bool = False, now: Optional[dat
     }
 ```
 
-- [ ] **Step 4: Replace the CLI** (`resilio/cli/commands/wellness.py`)
+- [x] **Step 4: Replace the CLI** (`resilio/cli/commands/wellness.py`)
 
 ```python
 """resilio wellness - Polar + Intervals.icu wellness into data/wellness/."""
@@ -1707,12 +1709,12 @@ wellness:
   source_priority: {}
 ```
 
-- [ ] **Step 5: Run to verify pass**
+- [x] **Step 5: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_wellness_sync.py tests/unit/test_intervals.py tests/unit/test_wellness_store.py tests/unit/test_wellness_resolve.py -q`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add resilio/core/wellness_sync.py resilio/cli/commands/wellness.py resilio/cli/__init__.py config/settings.yaml tests/unit/test_wellness_sync.py
@@ -1729,7 +1731,7 @@ git commit -m "feat(wellness): sync Polar + Intervals.icu and rebuild the combin
 
 **Does NOT cover:** any blocker from wellness (by design: nothing plans on wellness yet).
 
-- [ ] **Step 1: Failing tests** (append to `tests/unit/test_weekly_automation_app.py`)
+- [x] **Step 1: Failing tests** (append to `tests/unit/test_weekly_automation_app.py`)
 
 ```python
 def _with_wellness(monkeypatch, result):
@@ -1761,12 +1763,12 @@ def test_precheck_wellness_partial_and_stale_are_notes(env, monkeypatch):
     assert not any("ellness" in b for b in ctx["blockers"])
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_weekly_automation_app.py -q`
 Expected: FAIL with `KeyError: 'wellness'`
 
-- [ ] **Step 3: Implement** — in `cmd_precheck`, right after the lifting block (before `google = google_auth_check()`):
+- [x] **Step 3: Implement** — in `cmd_precheck`, right after the lifting block (before `google = google_auth_check()`):
 
 ```python
     # Wellness (Polar + Intervals.icu): notes only; no planning decision reads wellness yet.
@@ -1783,12 +1785,12 @@ Expected: FAIL with `KeyError: 'wellness'`
         notes.append(f"Wellness: {warning}")
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_weekly_automation_app.py tests/unit/test_weekly_automation.py -q`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add scripts/automation/weekly_gate.py tests/unit/test_weekly_automation_app.py
@@ -1803,7 +1805,7 @@ git commit -m "feat(automation): weekly precheck syncs wellness as notes, never 
 - Create: `docs/coaching/cli/cli_wellness.md`
 - Modify: `docs/coaching/cli/index.md`, `CLAUDE.md`
 
-- [ ] **Step 1: CLI reference** — `docs/coaching/cli/cli_wellness.md`:
+- [x] **Step 1: CLI reference** — `docs/coaching/cli/cli_wellness.md`:
 
 ```markdown
 # Wellness and Polar commands
@@ -1834,7 +1836,7 @@ Add to `docs/coaching/cli/index.md` next to the other command-group links:
 - [Wellness and Polar](cli_wellness.md) — `resilio wellness sync|rebuild`, `resilio polar auth url|exchange|status`
 ```
 
-- [ ] **Step 2: CLAUDE.md** — in "Automation (weekly, unattended)", the Precheck bullet: after `` `resilio lift sync` `` (HYROX app logs), insert `` `resilio wellness sync` `` (Polar + Intervals.icu; failures and a stale-Polar warning are notes, never a stop), ``. In "CLI Essentials → Common coaching commands" add:
+- [x] **Step 2: CLAUDE.md** — in "Automation (weekly, unattended)", the Precheck bullet: after `` `resilio lift sync` `` (HYROX app logs), insert `` `resilio wellness sync` `` (Polar + Intervals.icu; failures and a stale-Polar warning are notes, never a stop), ``. In "CLI Essentials → Common coaching commands" add:
 
 ```bash
 resilio wellness sync                    # Polar (primary) + Intervals.icu -> data/wellness/ (combined view)
@@ -1858,7 +1860,7 @@ Expected: `"ok": true`, `sources.intervals.ok` true, `sources.polar.ok` true (or
 Run: `poetry run resilio dashboard --help` to find the build/serve command, run it, and check the Sleep / HRV / Resting HR rings show values for recent days.
 Expected: rings present; Sources table shows the wellness last sync.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add docs/coaching/cli/cli_wellness.md docs/coaching/cli/index.md CLAUDE.md
