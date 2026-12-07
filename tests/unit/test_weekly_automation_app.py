@@ -354,3 +354,11 @@ def test_precheck_wellness_odd_shapes_never_crash(env, monkeypatch):
     ctx = _precheck(env)
     assert not any("ellness" in b for b in ctx["blockers"])
     assert "Wellness: ok text" in ctx["notes"]
+
+
+def test_precheck_wellness_wrong_container_types_never_crash(env, monkeypatch):
+    data = {"sources": "oops", "warnings": "a string"}
+    _with_wellness(monkeypatch, {"rc": 0, "ok": True, "message": "Wellness synced", "data": data})
+    ctx = _precheck(env)
+    assert not any("ellness" in b for b in ctx["blockers"])
+    assert not any(n.startswith("Wellness") for n in ctx["notes"])

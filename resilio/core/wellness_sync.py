@@ -20,7 +20,10 @@ def _settings() -> dict:
     path = get_repo_root() / "config" / "settings.yaml"
     if not path.exists():
         return {}
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeDecodeError) as exc:
+        raise yaml.YAMLError(type(exc).__name__) from None
     return data if isinstance(data, dict) else {}
 
 
@@ -80,8 +83,13 @@ def sync_all(today: Optional[date] = None, full: bool = False, now: Optional[dat
             sources[name] = {"ok": False, "error_type": "internal", "message": label}
             wellness_store.record_sync(name, ok=False, error=f"internal: {label}", now=now)
     priority, bad_priority = _priority()
-    days = _rebuild(priority)
     warnings = stale_warnings(wellness_store.read_state(), now)
+    days: Optional[int]
+    try:
+        days = _rebuild(priority)
+    except Exception as exc:  # noqa: BLE001 - sources are already stored; only the class name is safe to show
+        days = None
+        warnings.append(f"Combined wellness view not rebuilt ({type(exc).__name__}); run `resilio wellness rebuild`.")
     if bad_priority:
         warnings.append(bad_priority)
     return {

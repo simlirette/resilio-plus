@@ -88,3 +88,13 @@ def test_remigration_does_not_clobber_newer_data(root):
     assert days["2030-03-02"]["wellness"]["values"]["hrv"] == 80.0
     assert days["2030-03-03"]["wellness"]["values"]["hrv"] == 71.0
     assert not legacy.exists()
+
+
+def test_write_resolved_guard_runs_before_any_unlink(root):
+    store.write_resolved({"2030-02-02": {"hrv": 61.0}})
+    stale = root / "data/wellness/2030-02.yaml"
+    legacy = root / "data/wellness/2030-01.yaml"
+    legacy.write_text(yaml.safe_dump({"days": {"2030-01-02": {"hrv": 70.0}}}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="migrate_legacy"):
+        store.write_resolved({"2030-01-02": {"hrv": 60.0}})
+    assert stale.exists()

@@ -170,3 +170,29 @@ def test_cli_network_error_wins_over_polar_not_connected(root, monkeypatch):
     result = CliRunner().invoke(app, ["wellness", "sync"])
     assert result.exit_code != 0
     assert '"error_type": "network"' in result.stdout and "isn't connected" in result.stdout
+
+
+def test_rebuild_failure_is_a_warning_not_a_crash(root, monkeypatch):
+    monkeypatch.setattr(polar_wellness, "sync_polar", _polar_ok)
+    monkeypatch.setattr(intervals, "sync_wellness", _intervals_ok)
+
+    def boom(days):
+        raise OSError("disk secret-path")
+
+    monkeypatch.setattr(wellness_store, "write_resolved", boom)
+    report = wellness_sync.sync_all(now=NOW)
+    assert report["ok"] is True and report["resolved_days"] is None
+    assert any("OSError" in w and "resilio wellness rebuild" in w for w in report["warnings"])
+    assert "secret-path" not in str(report)
+    result = CliRunner().invoke(app, ["wellness", "sync"])
+    assert result.exit_code == 0 and "resolved_days" in result.stdout
+
+
+def test_unreadable_settings_uses_defaults_with_warning(root, monkeypatch):
+    (root / "config").mkdir()
+    (root / "config/settings.yaml").write_bytes(b"\xff\xfe\x00bad: \x80")
+    monkeypatch.setattr(polar_wellness, "sync_polar", _polar_ok)
+    monkeypatch.setattr(intervals, "sync_wellness", _intervals_ok)
+    report = wellness_sync.sync_all(now=NOW)
+    assert report["ok"] and report["resolved_days"] == 1
+    assert len(report["warnings"]) == 1 and "default wellness priority used" in report["warnings"][0]

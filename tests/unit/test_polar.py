@@ -215,3 +215,11 @@ def test_cli_exchange_error_path_leaks_nothing(root, monkeypatch):
     assert result.exit_code != 0
     assert '"error_type": "auth"' in result.stdout
     assert SECRET not in result.stdout
+
+
+@pytest.mark.parametrize("content", ["- a\n- b\n", "polar: [1, 2]\n", "polar: oops\n"])
+def test_secrets_wrong_shape_is_config_error(root, content):
+    (root / "config" / "secrets.local.yaml").write_text(content, encoding="utf-8")
+    with pytest.raises(polar.PolarError) as err:
+        polar.authorization_url()
+    assert err.value.error_type == "config"

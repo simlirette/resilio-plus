@@ -47,7 +47,12 @@ def client_credentials() -> tuple[str, str]:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
     except yaml.YAMLError:
         raise PolarError("config", "config/secrets.local.yaml is not valid YAML.") from None
-    section = (data or {}).get("polar") or {}
+    data = data or {}
+    if not isinstance(data, dict):
+        raise PolarError("config", "config/secrets.local.yaml must be a mapping with a polar section.")
+    section = data.get("polar") or {}
+    if not isinstance(section, dict):
+        raise PolarError("config", "config/secrets.local.yaml must be a mapping with a polar section.")
     client_id = str(section.get("client_id") or "").strip()
     client_secret = str(section.get("client_secret") or "").strip()
     if not client_id or not client_secret:

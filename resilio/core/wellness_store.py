@@ -69,14 +69,14 @@ def upsert_source(source: str, days: dict[str, dict]) -> None:
 def write_resolved(days: dict[str, dict]) -> None:
     months = _by_month(days)
     folder = wellness_dir()
-    if folder.exists():
-        for path in folder.glob("[0-9]*.yaml"):
-            if path.stem not in months and _load(path).get("view") == VIEW_MARK:
-                path.unlink()
     for month in months:
         target = folder / f"{month}.yaml"
         if target.exists() and _load(target).get("view") != VIEW_MARK:
             raise RuntimeError(f"{target.name} is an unmigrated legacy wellness file; run migrate_legacy() first")
+    if folder.exists():
+        for path in folder.glob("[0-9]*.yaml"):
+            if path.stem not in months and _load(path).get("view") == VIEW_MARK:
+                path.unlink()
     for month, rows in months.items():
         _dump(folder / f"{month}.yaml", {"view": VIEW_MARK, "days": rows})
 
