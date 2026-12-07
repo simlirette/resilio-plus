@@ -6,7 +6,7 @@ import yaml
 from typer.testing import CliRunner
 
 from resilio.cli import app
-from resilio.core import intervals
+from resilio.core import intervals, wellness_store
 
 SECRET = "super-secret-value"
 
@@ -17,6 +17,8 @@ class FakeResponse:
         self._payload = payload
 
     def json(self):
+        if isinstance(self._payload, Exception):
+            raise self._payload
         return self._payload
 
 
@@ -109,3 +111,16 @@ def test_unexpected_payload_writes_nothing(root, monkeypatch):
         intervals.sync_wellness(today=date(2030, 1, 16))
     assert err.value.error_type == "network"
     assert not (root / "data/wellness/sources").exists()
+
+
+def test_non_json_200_is_network_error_and_writes_nothing(root, monkeypatch):
+    monkeypatch.setattr(intervals.requests, "get", fake_get(ValueError("no json")))
+    with pytest.raises(intervals.IntervalsError) as err:
+        intervals.sync_wellness(today=date(2030, 2, 1), full=True)
+    assert err.value.error_type == "network" and "not JSON" in err.value.message
+    assert not wellness_store.source_dir("intervals").exists()
+
+
+def test_normalize_skips_non_dict_rows():
+    out = intervals.normalize_rows(["x", None, {"id": "2030-01-01", "restingHR": 50}], "t")
+    assert list(out) == ["2030-01-01"]

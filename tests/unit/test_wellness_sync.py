@@ -98,7 +98,7 @@ def test_settings_override_priority(root, monkeypatch):
 def test_cli_rebuild(root):
     wellness_store.upsert_source("intervals", {"2030-01-09": {"wellness": {"values": {"hrv": 50.0}}}})
     result = CliRunner().invoke(app, ["wellness", "rebuild"])
-    assert result.exit_code == 0 and '"resolved_days": 1' in result.stdout
+    assert result.exit_code == 0 and '"resolved_days": 1' in result.stdout and '"warnings": []' in result.stdout
 
 
 def test_invalid_priority_settings_warn_and_use_defaults(root, monkeypatch):
@@ -114,4 +114,59 @@ def test_invalid_priority_settings_warn_and_use_defaults(root, monkeypatch):
     assert report["warnings"][0].endswith("defaults used")
     view = yaml.safe_load((root / "data/wellness/2030-01.yaml").read_text(encoding="utf-8"))
     assert view["days"]["2030-01-09"]["hrv"] == 60.0
-    assert wellness_sync.rebuild() == 1
+    days, warnings = wellness_sync.rebuild()
+    assert days == 1 and len(warnings) == 1
+
+
+def test_cli_rebuild_surfaces_priority_warning(root):
+    (root / "config").mkdir()
+    (root / "config/settings.yaml").write_text(
+        yaml.safe_dump({"wellness": {"source_priority": {"hrv": ["bogus"]}}}), encoding="utf-8")
+    wellness_store.upsert_source("intervals", {"2030-01-09": {"wellness": {"values": {"hrv": 50.0}}}})
+    result = CliRunner().invoke(app, ["wellness", "rebuild"])
+    assert result.exit_code == 0 and "defaults used" in result.stdout
+
+
+def test_malformed_settings_yaml_uses_defaults_with_warning(root, monkeypatch):
+    (root / "config").mkdir()
+    (root / "config/settings.yaml").write_text("a: [", encoding="utf-8")
+    monkeypatch.setattr(polar_wellness, "sync_polar", _polar_ok)
+    monkeypatch.setattr(intervals, "sync_wellness", _intervals_ok)
+    report = wellness_sync.sync_all(now=NOW)
+    assert report["ok"] and report["resolved_days"] == 1
+    assert report["warnings"] == ["config/settings.yaml is not valid YAML; default wellness priority used"]
+
+
+def test_unexpected_source_exception_still_rebuilds(root, monkeypatch):
+    legacy = root / "data/wellness/2029-12.yaml"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(yaml.safe_dump({"days": {"2029-12-01": {"hrv": 70.0}}}), encoding="utf-8")
+
+    def boom(today=None, full=False):
+        raise RuntimeError("secret-token-123")
+
+    monkeypatch.setattr(polar_wellness, "sync_polar", _polar_ok)
+    monkeypatch.setattr(intervals, "sync_wellness", boom)
+    report = wellness_sync.sync_all(now=NOW)
+    assert report["ok"] is True
+    assert report["sources"]["intervals"] == {"ok": False, "error_type": "internal", "message": "RuntimeError"}
+    assert "secret-token-123" not in str(wellness_store.read_state())
+    view = yaml.safe_load(legacy.read_text(encoding="utf-8"))
+    assert view["view"] == "resolved" and view["days"]["2029-12-01"]["hrv"] == 70.0
+
+
+def test_unexpected_failures_everywhere_cli_gives_envelope(root, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(polar_wellness, "sync_polar", boom)
+    monkeypatch.setattr(intervals, "sync_wellness", boom)
+    result = CliRunner().invoke(app, ["wellness", "sync"])
+    assert result.exit_code != 0 and '"error_type": "internal"' in result.stdout
+
+
+def test_cli_network_error_wins_over_polar_not_connected(root, monkeypatch):
+    monkeypatch.setattr(intervals, "sync_wellness", _intervals_fail)
+    result = CliRunner().invoke(app, ["wellness", "sync"])
+    assert result.exit_code != 0
+    assert '"error_type": "network"' in result.stdout and "isn't connected" in result.stdout

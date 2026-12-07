@@ -53,7 +53,10 @@ def _fetch(oldest: date, newest: date) -> list[dict]:
         raise IntervalsError("rate_limit", "Rate limited. Try again in 15 minutes.")
     if response.status_code != 200:
         raise IntervalsError("network", f"Intervals.icu returned {response.status_code}.")
-    rows = response.json()
+    try:
+        rows = response.json()
+    except ValueError:
+        raise IntervalsError("network", "Intervals.icu returned a response that is not JSON.") from None
     if not isinstance(rows, list):
         raise IntervalsError("network", "Intervals.icu returned an unexpected response.")
     return rows
@@ -62,6 +65,8 @@ def _fetch(oldest: date, newest: date) -> list[dict]:
 def normalize_rows(rows: list[dict], fetched_at: str) -> dict[str, dict]:
     out: dict[str, dict] = {}
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         values = {f: row[f] for f in KEPT_FIELDS if row.get(f) is not None}
         if values:
             out[str(row.get("id"))] = {"wellness": {"fetched_at": fetched_at, "values": values}}

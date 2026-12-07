@@ -18,13 +18,19 @@ STALE_DAYS = 21
 
 def _settings() -> dict:
     path = get_repo_root() / "config" / "settings.yaml"
-    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+    if not path.exists():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return data if isinstance(data, dict) else {}
 
 
 def _priority() -> tuple[dict[str, list[str]], Optional[str]]:
     """Priority from settings, or the defaults plus a warning when the settings are invalid."""
     try:
         return load_priority(_settings()), None
+    except yaml.YAMLError:
+        warning = "config/settings.yaml is not valid YAML; default wellness priority used"
+        return {field: list(order) for field, order in DEFAULT_PRIORITY.items()}, warning
     except ValueError as exc:
         warning = f"wellness.source_priority in config/settings.yaml is invalid: {exc}; defaults used"
         return {field: list(order) for field, order in DEFAULT_PRIORITY.items()}, warning
@@ -38,9 +44,10 @@ def _rebuild(priority: dict[str, list[str]]) -> int:
     return len(resolved)
 
 
-def rebuild() -> int:
-    priority, _warning = _priority()
-    return _rebuild(priority)
+def rebuild() -> tuple[int, list[str]]:
+    """Rebuild the view; returns (days, warnings) so callers can surface a bad priority config."""
+    priority, warning = _priority()
+    return _rebuild(priority), ([warning] if warning else [])
 
 
 def stale_warnings(state: dict, now: datetime) -> list[str]:
@@ -68,6 +75,10 @@ def sync_all(today: Optional[date] = None, full: bool = False, now: Optional[dat
         except (PolarError, IntervalsError) as exc:
             sources[name] = {"ok": False, "error_type": exc.error_type, "message": exc.message}
             wellness_store.record_sync(name, ok=False, error=f"{exc.error_type}: {exc.message}", now=now)
+        except Exception as exc:  # noqa: BLE001 - keep the report well-formed; only the class name is safe to show
+            label = type(exc).__name__
+            sources[name] = {"ok": False, "error_type": "internal", "message": label}
+            wellness_store.record_sync(name, ok=False, error=f"internal: {label}", now=now)
     priority, bad_priority = _priority()
     days = _rebuild(priority)
     warnings = stale_warnings(wellness_store.read_state(), now)
