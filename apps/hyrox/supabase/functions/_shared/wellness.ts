@@ -185,3 +185,125 @@ export function hrvNormal(days: { day: string; hrv?: number | null }[], onDay: s
   const median = prior.length % 2 ? prior[mid] : (prior[mid - 1] + prior[mid]) / 2;
   return { state: "ready", nights: prior.length, median, today, delta: today === null ? null : Math.round((today - median) * 10) / 10 };
 }
+
+// ---------------------------------------------------------------- handler
+
+export const POLAR_API = "https://www.polaraccesslink.com/v3";
+export const INTERVALS_API = "https://intervals.icu/api/v1";
+export const THROTTLE_MS = 15 * 60e3;
+const INTERVALS_DAYS = 14;
+const RECONNECT = "reconnect with `resilio polar auth url`";
+
+export interface StateRow { source: Source; last_attempt_at: string | null; last_success_at: string | null; last_error: string | null }
+export interface DayRow { day: string; vals: Vals; src: Record<string, Source>; rejected: Record<string, Rejection[]>; resolved_at: string }
+export interface WellnessStore {
+  polarToken: () => Promise<string | null>;
+  state: () => Promise<StateRow[]>;
+  upsertRaw: (rows: RawRow[]) => Promise<void>;
+  rawFor: (days: string[] | "all") => Promise<RawRow[]>;
+  upsertDays: (rows: DayRow[]) => Promise<void>;
+  saveState: (row: StateRow) => Promise<void>;
+}
+export interface WellnessDeps {
+  fetch: typeof fetch;
+  now: () => Date;
+  store: WellnessStore;
+  /** Intervals.icu API key + athlete id (function secrets); null when not set up. */
+  intervals: { key: string; athleteId: string } | null;
+}
+export interface WellnessRequest { force?: boolean; rebuild?: "all" }
+export interface SourceResult { ok: boolean; days: number; error?: string }
+
+class SourceError extends Error {
+  constructor(readonly kind: string, message: string) { super(message); }
+}
+
+async function getJson(deps: WellnessDeps, url: string, headers: Record<string, string>): Promise<unknown | null> {
+  let res: Response;
+  try {
+    res = await deps.fetch(url, { headers: { Accept: "application/json", ...headers } });
+  } catch {
+    throw new SourceError("network", "provider unreachable");
+  }
+  if (res.status === 204 || res.status === 404) return null;
+  if (res.status === 401 || res.status === 403) throw new SourceError("auth", "token rejected");
+  if (res.status === 429) throw new SourceError("rate_limit", "rate limited, retry later");
+  if (res.status !== 200) throw new SourceError("network", `provider returned ${res.status}`);
+  try { return await res.json(); } catch { throw new SourceError("schema", "response is not JSON"); }
+}
+
+function listOf(data: unknown, key: string | null): unknown[] {
+  if (data === null) return [];
+  const rows = key === null ? data : isObj(data) ? data[key] : undefined;
+  if (!Array.isArray(rows)) throw new SourceError("schema", `unexpected shape${key ? ` (${key})` : ""}`);
+  return rows;
+}
+
+async function fetchPolar(deps: WellnessDeps, fetchedAt: string): Promise<RawRow[]> {
+  const token = await deps.store.polarToken();
+  if (!token) throw new SourceError("config", `Polar isn't connected: ${RECONNECT}`);
+  const h = { Authorization: `Bearer ${token}` };
+  try {
+    const nights = listOf(await getJson(deps, `${POLAR_API}/users/sleep`, h), "nights");
+    const recharges = listOf(await getJson(deps, `${POLAR_API}/users/nightly-recharge`, h), "recharges");
+    const acts = listOf(await getJson(deps, `${POLAR_API}/users/activities`, h), null);
+    return [...normalizePolarNights(nights, fetchedAt), ...normalizePolarRecharges(recharges, fetchedAt),
+      ...normalizePolarActivities(acts, fetchedAt)];
+  } catch (e) {
+    if (e instanceof SourceError && e.kind === "auth") throw new SourceError("auth", `Polar token rejected: ${RECONNECT}`);
+    throw e;
+  }
+}
+
+async function fetchIntervals(deps: WellnessDeps, fetchedAt: string): Promise<RawRow[]> {
+  if (!deps.intervals) throw new SourceError("config", "Intervals.icu is not set up on the server");
+  const newest = fetchedAt.slice(0, 10);
+  const oldest = new Date(Date.parse(`${newest}T00:00:00Z`) - INTERVALS_DAYS * 864e5).toISOString().slice(0, 10);
+  const auth = `Basic ${btoa(`API_KEY:${deps.intervals.key}`)}`;
+  const url = `${INTERVALS_API}/athlete/${encodeURIComponent(deps.intervals.athleteId)}/wellness?oldest=${oldest}&newest=${newest}`;
+  return normalizeIntervals(listOf(await getJson(deps, url, { Authorization: auth }), null), fetchedAt);
+}
+
+/** Fetch + resolve. `privileged`: cron secret or service role (no throttle, may rebuild all). */
+export async function runWellness(req: WellnessRequest, deps: WellnessDeps, opts: { privileged: boolean }): Promise<{ status: number; body: unknown }> {
+  if (req.rebuild === "all" && !opts.privileged) return { status: 403, body: { error: "forbidden", message: "Rebuild is server-only." } };
+  const now = deps.now();
+  const stamp = now.toISOString();
+  if (!opts.privileged && !req.force) {
+    const state = await deps.store.state();
+    const fresh = SOURCES.every((s) => {
+      const at = state.find((x) => x.source === s)?.last_attempt_at;
+      return at ? now.getTime() - Date.parse(at) < THROTTLE_MS : false;
+    });
+    if (fresh) return { status: 200, body: { throttled: true, state } };
+  }
+  const sources: Record<string, SourceResult> = {};
+  const touched = new Set<string>();
+  for (const [name, fetcher] of [["polar", fetchPolar], ["intervals", fetchIntervals]] as const) {
+    let row: StateRow;
+    try {
+      const rows = await fetcher(deps, stamp);
+      if (rows.length) await deps.store.upsertRaw(rows);
+      rows.forEach((r) => touched.add(r.day));
+      sources[name] = { ok: true, days: new Set(rows.map((r) => r.day)).size };
+      row = { source: name, last_attempt_at: stamp, last_success_at: stamp, last_error: null };
+    } catch (e) {
+      const kind = e instanceof SourceError ? e.kind : "internal";
+      const msg = e instanceof SourceError ? e.message : (e as Error)?.constructor?.name ?? "Error";
+      sources[name] = { ok: false, days: 0, error: `${kind}: ${msg}` };
+      const prev = (await deps.store.state()).find((x) => x.source === name);
+      row = { source: name, last_attempt_at: stamp, last_success_at: prev?.last_success_at ?? null, last_error: `${kind}: ${msg}` };
+    }
+    await deps.store.saveState(row);
+  }
+  const raw = await deps.store.rawFor(req.rebuild === "all" ? "all" : [...touched]);
+  const byDay = new Map<string, RawRow[]>();
+  for (const r of raw) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
+  const dayRows: DayRow[] = [];
+  for (const [day, rows] of byDay) {
+    const res = resolveDay(rows);
+    if (res) dayRows.push({ day, ...res, resolved_at: stamp });
+  }
+  if (dayRows.length) await deps.store.upsertDays(dayRows);
+  return { status: 200, body: { sources, resolved_days: dayRows.length, synced_at: stamp } };
+}
