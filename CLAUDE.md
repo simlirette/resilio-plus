@@ -143,8 +143,8 @@ resilio goal set --type 10k --date 2026-06-01 --time 00:45:00
 resilio approvals status
 resilio weather week --start YYYY-MM-DD  # Weekly forecast; use before any scheduling decision
 resilio calendar sync                    # Push plan to Google Calendar (runs + gym)
-resilio wellness sync                    # Polar (primary) + Intervals.icu -> data/wellness/ (combined view)
 resilio calendar sync --dry-run          # Preview sync without calling API
+resilio wellness sync                    # Polar (primary) + Intervals.icu -> data/wellness/ (combined view)
 ```
 
 **Lap data analysis** (workout verification):
