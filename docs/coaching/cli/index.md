@@ -41,6 +41,7 @@ resilio plan week --next     # Next week's plan → [Planning Commands](cli_plan
 - [**Approvals**](cli_planning.md#resilio-approvals-status) - Approval state for plan apply (`resilio approvals`)
 - [**VDOT & Pacing**](cli_vdot.md) - Calculate, predict, adjust paces (`resilio vdot`)
 - [**HYROX**](cli_hyrox.md) - HYROX profile, goal check, results, blocks, session targets, adherence (`resilio hyrox`)
+- [**Wellness and Polar**](cli_wellness.md) - Sleep/HRV/recovery sync from Polar + Intervals.icu (`resilio wellness sync|rebuild`, `resilio polar auth url|exchange|status`)
 
 ### Safety & Validation
 - [**Risk Assessment**](cli_risk.md) - Injury risk, forecasting, taper status (`resilio risk`)

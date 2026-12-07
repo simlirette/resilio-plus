@@ -143,6 +143,7 @@ resilio goal set --type 10k --date 2026-06-01 --time 00:45:00
 resilio approvals status
 resilio weather week --start YYYY-MM-DD  # Weekly forecast; use before any scheduling decision
 resilio calendar sync                    # Push plan to Google Calendar (runs + gym)
+resilio wellness sync                    # Polar (primary) + Intervals.icu -> data/wellness/ (combined view)
 resilio calendar sync --dry-run          # Preview sync without calling API
 ```
 
@@ -584,7 +585,8 @@ as soon as possible after a missed start; only while the user is logged on). It 
 (Monday-Sunday) from the approved macro plan with a standing approval, inside fixed limits.
 
 - **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`
-  (HYROX app logs), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
+  (HYROX app logs), `resilio wellness sync` (Polar + Intervals.icu; failures and a stale-Polar
+  warning are notes, never a stop), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
   notes, in `context.json` → `app` for the coach prompt; app done/missed marks win in the missed-sessions
   count), stop conditions -> `data/plans/auto_runs/<date>/context.json`.
 - **Coach** (`claude -p`, prompt `scripts/automation/weekly_adjust_prompt.md`, permissions
