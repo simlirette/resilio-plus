@@ -94,6 +94,6 @@ app.add_typer(calendar.app, name="calendar", help="Sync training plan to Google 
 app.add_typer(lift.app, name="lift", help="Lifting: sync (HYROX app; Hevy behind a flag), analysis, prescription")
 app.add_typer(app_cmd.app, name="app", help="HYROX app: push the plan, read app logs")
 app.add_typer(hyrox.app, name="hyrox", help="HYROX: profile, benchmarks, goal check, results, analysis")
-app.add_typer(wellness.app, name="wellness", help="Wellness: Polar (primary) + Intervals.icu")
+app.add_typer(wellness.app, name="wellness", help="Wellness: cloud copy (Polar + Intervals.icu)")
 app.add_typer(polar.app, name="polar", help="Polar AccessLink: connect the Polar Loop")
 app.add_typer(dashboard.app, name="dashboard", help="Personal dashboard")
