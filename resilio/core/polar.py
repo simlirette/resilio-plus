@@ -43,7 +43,10 @@ def _token_path() -> Path:
 
 def client_credentials() -> tuple[str, str]:
     path = _config_dir() / "secrets.local.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except yaml.YAMLError:
+        raise PolarError("config", "config/secrets.local.yaml is not valid YAML.") from None
     section = (data or {}).get("polar") or {}
     client_id = str(section.get("client_id") or "").strip()
     client_secret = str(section.get("client_secret") or "").strip()
@@ -83,14 +86,21 @@ def _save_token(record: dict) -> None:
     path = _token_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(yaml.safe_dump(record, sort_keys=True), encoding="utf-8")
-    tmp.replace(path)
+    try:
+        tmp.write_text(yaml.safe_dump(record, sort_keys=True), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise PolarError("config", "Couldn't save the Polar token.") from None
 
 
 def load_token() -> dict:
     path = _token_path()
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
-    if not data or not data.get("access_token"):
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None
+    except yaml.YAMLError:
+        raise PolarError("config", "config/polar_token.local.yaml is not valid YAML.") from None
+    if not isinstance(data, dict) or not data.get("access_token"):
         raise PolarError("auth", f"Polar isn't connected. {RECONNECT}")
     return data
 
@@ -108,8 +118,10 @@ def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
     if response.status_code != 200:
         raise PolarError("network", f"Polar returned {response.status_code} for the token request.")
     body = _json(response)
-    token = (body or {}).get("access_token")
-    user_id = (body or {}).get("x_user_id")
+    if not isinstance(body, dict):
+        raise PolarError("schema", "Polar's token response is not a JSON object.")
+    token = body.get("access_token")
+    user_id = body.get("x_user_id")
     if not token or user_id is None:
         raise PolarError("schema", "Polar's token response has no access token or user id.")
     record = {
@@ -118,7 +130,6 @@ def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
         "obtained_at": (now or datetime.now(timezone.utc)).isoformat(),
         "expires_in": body.get("expires_in"),
     }
-    _save_token(record)
     registration = _post(f"{API_URL}/users", json={"member-id": MEMBER_ID}, headers=_headers(token))
     if registration.status_code in (200, 201):
         registered = "new"
@@ -127,7 +138,8 @@ def exchange_code(code: str, now: Optional[datetime] = None) -> dict:
     elif registration.status_code in (401, 403):
         raise PolarError("auth", f"Polar refused the user registration. {RECONNECT}")
     else:
-        raise PolarError("network", f"Polar returned {registration.status_code} when registering the user.")
+        raise PolarError("network", f"Polar returned {registration.status_code} when registering the user. {RECONNECT}")
+    _save_token(record)
     return {"user_id": record["user_id"], "registered": registered, "expires_in": record["expires_in"]}
 
 

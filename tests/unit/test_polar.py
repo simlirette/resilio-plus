@@ -155,3 +155,63 @@ def test_cli_auth_url_and_status(root):
     assert result.exit_code == 0 and "client_id=cid" in result.stdout and SECRET not in result.stdout
     result = runner.invoke(app, ["polar", "auth", "status"])
     assert result.exit_code == 0 and '"connected": false' in result.stdout
+
+
+def _token_ok_post(registration_status):
+    def fake_post(url, timeout=None, **kwargs):
+        if url == polar.TOKEN_URL:
+            return FakeResponse(200, {"access_token": TOKEN, "x_user_id": 42, "expires_in": 1})
+        return FakeResponse(registration_status, {})
+
+    return fake_post
+
+
+def test_save_failure_is_config_error_and_leaves_no_tmp(root, monkeypatch):
+    monkeypatch.setattr(polar.requests, "post", _token_ok_post(201))
+
+    def boom(self, target):
+        raise PermissionError(f"denied {TOKEN}")
+
+    monkeypatch.setattr(polar.Path, "replace", boom)
+    with pytest.raises(polar.PolarError) as err:
+        polar.exchange_code("abc")
+    assert err.value.error_type == "config" and TOKEN not in str(err.value)
+    assert not list((root / "config").glob("polar_token.local.*"))
+
+
+def test_bad_secrets_yaml_does_not_echo_secret(root):
+    (root / "config" / "secrets.local.yaml").write_text("polar:\n  client_secret: SUPERSECRET: bad\n", encoding="utf-8")
+    with pytest.raises(polar.PolarError) as err:
+        polar.authorization_url()
+    assert err.value.error_type == "config" and "SUPERSECRET" not in str(err.value)
+
+
+def test_bad_token_yaml_is_config_error(root):
+    (root / "config" / "polar_token.local.yaml").write_text("access_token: SUPERSECRET: bad\n", encoding="utf-8")
+    with pytest.raises(polar.PolarError) as err:
+        polar.load_token()
+    assert err.value.error_type == "config" and "SUPERSECRET" not in str(err.value)
+
+
+def test_registration_failure_saves_no_token(root, monkeypatch):
+    monkeypatch.setattr(polar.requests, "post", _token_ok_post(500))
+    with pytest.raises(polar.PolarError) as err:
+        polar.exchange_code("abc")
+    assert polar.RECONNECT in str(err.value)
+    assert not (root / "config" / "polar_token.local.yaml").exists()
+    assert polar.token_status()["connected"] is False
+
+
+def test_token_response_not_an_object_is_schema_error(root, monkeypatch):
+    monkeypatch.setattr(polar.requests, "post", lambda url, timeout=None, **kw: FakeResponse(200, ["x"]))
+    with pytest.raises(polar.PolarError) as err:
+        polar.exchange_code("abc")
+    assert err.value.error_type == "schema"
+
+
+def test_cli_exchange_error_path_leaks_nothing(root, monkeypatch):
+    monkeypatch.setattr(polar.requests, "post", lambda url, timeout=None, **kw: FakeResponse(400, {}))
+    result = CliRunner().invoke(app, ["polar", "auth", "exchange", "--code", "x"])
+    assert result.exit_code != 0
+    assert '"error_type": "auth"' in result.stdout
+    assert SECRET not in result.stdout
