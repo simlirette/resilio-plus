@@ -121,3 +121,19 @@ def migrate_legacy() -> int:
         path.unlink()
         moved += 1
     return moved
+
+
+def replace_source(source: str, days: dict[str, dict]) -> None:
+    """Rewrite a source's month files from a complete set of days (the cloud mirror)."""
+    months = _by_month(days)
+    folder = source_dir(source)
+    if folder.exists():
+        for path in folder.glob("[0-9]*.yaml"):
+            if path.stem not in months:
+                path.unlink()
+    for month, rows in months.items():
+        _dump(folder / f"{month}.yaml", {"source": source, "days": rows})
+
+
+def write_state(state: dict) -> None:
+    _dump(wellness_dir() / "sync_state.yaml", state)
