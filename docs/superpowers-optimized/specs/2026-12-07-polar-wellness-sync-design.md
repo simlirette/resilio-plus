@@ -30,8 +30,9 @@ missing kept as missing.
    `exchange` also registers the Polar user (required by AccessLink). Credentials (client id/secret,
    access token, Polar user id) in `config/secrets.local.yaml` under `polar:` (gitignored; only resilio
    uses them, so no Supabase row).
-2. **Probe first** — after auth, fetch one week, save anonymised responses as test fixtures and record
-   what the Loop actually returns. The field list below is confirmed or trimmed by the probe; nothing is
+2. **Probe first** — after auth, fetch one week, keep raw responses locally (`data/wellness/probe/`, gitignored:
+   the repo is public) and record what the Loop actually returns. Test fixtures are synthetic, with the
+   probe's key names. The field list below is confirmed or trimmed by the probe; nothing is
    implemented for a field the probe does not show.
 3. **Raw store per source** — `data/wellness/sources/polar/YYYY-MM.yaml` and
    `data/wellness/sources/intervals/YYYY-MM.yaml`. Never overwritten by the resolver.
@@ -141,7 +142,7 @@ rebuilt files (same glob `[0-9]*.yaml`, same field names).
 
 ## Testing
 
-- Fixtures: anonymised Polar responses captured by the probe.
+- Fixtures: synthetic Polar responses using the key names the probe recorded (public repo: no real data).
 - Resolver unit tests: priority order, fallback when the first source is missing, bounds → `_rejected`,
   missing stays absent, `_src` correct, day with nothing → no entry.
 - Polar client tests with mocked HTTP: each error type, no secrets in messages, transaction commit only
