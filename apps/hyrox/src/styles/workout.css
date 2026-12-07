@@ -73,6 +73,7 @@
   .ex-card { border-radius: 16px; background: var(--surface); border: 1px solid var(--line-strong); padding: 16px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
   .ex-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .ex-head > div { display: flex; flex-direction: column; gap: 4px; }
+  .ex-acts { flex: none; display: flex; gap: 8px; }
   .ex-name { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1.05; letter-spacing: 0.02em; text-transform: uppercase; }
   .ex-name .equip { font-weight: 600; font-size: 18px; letter-spacing: 0.02em; text-transform: none; color: var(--text-3); white-space: nowrap; }
   .wrow .equip { font-size: 13px; color: var(--text-3); font-weight: 400; }
@@ -121,6 +122,18 @@
     color: var(--text-3); font-family: var(--font-body); font-size: 14px; padding: 0 12px;
   }
   .dashed.lg { height: 52px; border-radius: 12px; font-size: 15px; width: 100%; }
+  /* reorder (long-press + drag) and replace */
+  .wrow, .ex-head h3 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .wrow.lifted { opacity: 0.35; }
+  .drop-line { height: 3px; margin: -6px 0; border-radius: 2px; background: var(--accent); }
+  .wrow.drag-ghost {
+    position: fixed; left: 16px; right: 16px; width: auto; z-index: 40; pointer-events: none; transform: translateY(-50%);
+    border-color: var(--accent); background: var(--surface-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .sh-input {
+    width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid var(--accent); background: var(--bg);
+    color: var(--text); padding: 0 12px; font-family: var(--font-body); font-size: 16px; text-align: left;
+  }
   .add-form { display: flex; gap: 8px; }
   .add-form input { flex: 1; height: 52px; text-align: left; padding: 0 12px; border-radius: 12px; background: var(--bg); }
   .add-form button { height: 52px; border-radius: 12px; border: 1.5px solid var(--accent); color: var(--accent); background: transparent;

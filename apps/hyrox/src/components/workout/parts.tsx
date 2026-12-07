@@ -95,18 +95,24 @@ export function CompleteButton({ done, current, label, onTap }: { done: boolean;
   );
 }
 
-/** ⓘ: the coach note stays hidden until tapped; the yellow dot says a note exists. */
-export function CoachNote({ note, children }: { note: string | null | undefined; children: ReactNode }) {
+/** ⓘ: the coach note stays hidden until tapped; the yellow dot says a note exists. `actions` sit before it
+ *  in the card's right corner (the lifting swap button). */
+export function CoachNote({ note, actions, children }: { note: string | null | undefined; actions?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <div className="ex-head">
         <div>{children}</div>
-        {note && (
-          <button className="info-btn" aria-label="Coach note" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Icon name="info" size={20} color="var(--text-2)" />
-            <span className="dot7" />
-          </button>
+        {(actions || note) && (
+          <span className="ex-acts">
+            {actions}
+            {note && (
+              <button className="info-btn" aria-label="Coach note" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <Icon name="info" size={20} color="var(--text-2)" />
+                <span className="dot7" />
+              </button>
+            )}
+          </span>
         )}
       </div>
       {note && open && <div className="coach-note">{note}</div>}

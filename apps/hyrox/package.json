@@ -12,7 +12,8 @@
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "seed": "tsx scripts/seed.ts",
     "set-password": "tsx scripts/set-password.ts",
-    "icons": "node scripts/gen-icons.mjs"
+    "icons": "node scripts/gen-icons.mjs",
+    "feedback": "tsx scripts/read-feedback.ts"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.6",

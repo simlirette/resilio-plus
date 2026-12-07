@@ -68,7 +68,10 @@ const setText = (s: LogSet) => {
 export function loggedExercises(l: SessionLog) {
   return (l.payload.exercises ?? []).map((e) => {
     const done = e.sets.filter((s) => s.done);
-    return { name: e.title, plan: e.target ? plannedTarget(e.target).replace(/ kg$/, "") : "", sets: done.map(setText), skipped: !done.length };
+    return {
+      name: e.title, plan: e.target ? plannedTarget(e.target).replace(/ kg$/, "") : "", sets: done.map(setText), skipped: !done.length,
+      ...(e.replaces ? { replaces: e.replaces.title } : {}),
+    };
   });
 }
 

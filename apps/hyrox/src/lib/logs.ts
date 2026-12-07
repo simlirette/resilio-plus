@@ -221,9 +221,13 @@ export function removeExercise(log: SessionLog, ei: number, now: string): Sessio
   return edit(log, now, (l) => { exOf(l).splice(ei, 1); });
 }
 
+/** The history entry whose title matches a typed name (case ignored): [template id, entry]. */
+const findLast = (last: LastIndex, title: string) =>
+  Object.entries(last).find(([, v]) => v.title.toLowerCase() === title.toLowerCase());
+
 export function addExercise(log: SessionLog, title: string, last: LastIndex, now: string, section: Section = "main"): SessionLog {
   const t = title.trim();
-  const hit = Object.entries(last).find(([, v]) => v.title.toLowerCase() === t.toLowerCase());
+  const hit = findLast(last, t);
   const lw = hit?.[1].sets[0];
   const ph: Ph = { weight_kg: roundKg(lw?.weight_kg), reps: lw?.reps ?? null, duration_seconds: null };
   return edit(log, now, (l) => {
@@ -231,6 +235,59 @@ export function addExercise(log: SessionLog, title: string, last: LastIndex, now
       template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, section, added: true, target: null,
       sets: [emptySet("normal", { ...ph }), emptySet("normal", { ...ph })],
     });
+  });
+}
+
+/** Replace an exercise in this workout only (the plan is not touched). The new exercise gets the not-done sets
+ *  with the same type and planned reps / time, kg from its own history (else BW), and the plan's rep range / RIR /
+ *  rest. Done sets stay with the old exercise and the new one goes right below it; with none done it takes the
+ *  old one's place. `replaces` names the planned exercise so the coach can read the swap. */
+export function replaceExercise(log: SessionLog, ei: number, title: string, last: LastIndex, now: string): SessionLog {
+  const t = title.trim();
+  const old = log.payload.exercises?.[ei];
+  const left = old?.sets.filter((s) => !s.done) ?? [];
+  if (!old || !t || !left.length) return log;
+  const hit = findLast(last, t);
+  const kg = roundKg(hit?.[1].sets[0]?.weight_kg);
+  const nu: LogExercise = {
+    template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, section: old.section ?? "main",
+    target: old.target ? { ...old.target, exercise_template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, load_kg: null, notes: null } : null,
+    sets: left.map((s) => emptySet(s.type, {
+      weight_kg: s.type === "warmup" && kg ? Math.round(kg * 0.6 * 2) / 2 : kg,
+      reps: s.ph?.reps ?? null, duration_seconds: s.ph?.duration_seconds ?? null,
+    })),
+  };
+  if (old.added) nu.added = true;
+  else nu.replaces = old.replaces ?? { template_id: old.template_id, title: old.title };
+  return edit(log, now, (l) => {
+    const ex = exOf(l);
+    if (left.length === old.sets.length) ex[ei] = nu;
+    else {
+      ex[ei].sets = ex[ei].sets.filter((s) => s.done);
+      ex.splice(ei + 1, 0, nu);
+    }
+  });
+}
+
+/** Move exercise `from` to position `pos` of `section` (counted without the moved one; past the end = last).
+ *  The list stays in section order. The same place returns the log unchanged. */
+export function moveExercise(log: SessionLog, from: number, section: Section, pos: number, now: string): SessionLog {
+  const src = log.payload.exercises ?? [];
+  if (!src[from]) return log;
+  const secOf = (i: number): Section => (i === from ? section : src[i].section ?? "main");
+  const order = src.map((_, i) => i).filter((i) => i !== from);
+  const inSec = order.filter((i) => secOf(i) === section);
+  const at = pos < inSec.length ? order.indexOf(inSec[Math.max(0, pos)])
+    : inSec.length ? order.indexOf(inSec[inSec.length - 1]) + 1 : order.length;
+  order.splice(at, 0, from);
+  const sorted = order.map((i, k) => [i, k] as const)
+    .sort((x, y) => SECTIONS.indexOf(secOf(x[0])) - SECTIONS.indexOf(secOf(y[0])) || x[1] - y[1]).map(([i]) => i);
+  if ((src[from].section ?? "main") === section && sorted.indexOf(from) === from) return log;
+  return edit(log, now, (l) => {
+    const ex = exOf(l);
+    const out = sorted.map((i) => ex[i]);
+    ex[from].section = section;
+    ex.splice(0, ex.length, ...out);
   });
 }
 

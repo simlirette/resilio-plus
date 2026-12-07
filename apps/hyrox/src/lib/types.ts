@@ -155,6 +155,8 @@ export interface LogExercise {
   notes?: string | null;
   section?: Section;
   added?: boolean;
+  /** Set when the athlete swapped a planned exercise for this one in the workout: the planned one. */
+  replaces?: { template_id: string | null; title: string } | null;
   target?: PlannedExercise | null;
   sets: LogSet[];
 }

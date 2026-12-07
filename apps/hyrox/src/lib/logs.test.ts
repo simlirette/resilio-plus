@@ -4,7 +4,7 @@ import { sessionsOn } from "./plan";
 import {
   addExercise, addItem, addSet, completeSet, discardLog, dropSetDurations, exerciseBlocks, finishLog, inferSection, isBand,
   isTimed, kgPlaceholder, markMissed, newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer,
-  toggleItem, undoSet, updateItem, updateSet,
+  moveExercise, replaceExercise, toggleItem, undoSet, updateItem, updateSet,
 } from "./logs";
 import type { LastIndex, SessionLog } from "./types";
 
@@ -252,5 +252,98 @@ describe("save rule: no per-set time on lifting sets", () => {
     const l = finishLog({ ...oldLog(), status: "in_progress", ended_at: null }, T1);
     expect(l.payload.exercises![1].sets.every((x) => x.duration_seconds === null)).toBe(true);
     expect(l.payload.exercises![0].sets[0].duration_seconds).toBe(42);
+  });
+});
+
+describe("replace an exercise (athlete note 2026-12-04 #1)", () => {
+  const titles = (l: SessionLog) => l.payload.exercises!.map((e) => e.title);
+
+  it("no set done: the new exercise takes its place, same sets and planned reps, kg from its own history", () => {
+    const l0 = newPlannedLog(strengthRef(), LAST, T0);
+    const l = replaceExercise(l0, 1, "kettlebell swing", LAST, T1);
+    expect(titles(l)).toEqual(["Air Bike", "Kettlebell Swing", "Kettlebell Swing"]);
+    const e = l.payload.exercises![1];
+    expect(e).toMatchObject({ template_id: "SWING", section: "main", replaces: { template_id: "GOBLET", title: "Goblet Squat" } });
+    expect(e.added).toBeUndefined();
+    expect(e.sets.map((s) => s.type)).toEqual(["warmup", "normal", "normal"]);
+    expect(e.sets.map((s) => s.ph)).toEqual([
+      { weight_kg: 12, reps: 8, duration_seconds: null },
+      { weight_kg: 20, reps: 8, duration_seconds: null },
+      { weight_kg: 20, reps: 8, duration_seconds: null },
+    ]);
+    expect(e.sets.every((s) => !s.done && s.weight_kg == null && s.reps == null)).toBe(true);
+    // The plan's rep range / RIR / rest stay; its load and exercise note do not.
+    expect(e.target).toMatchObject({ rep_range: [6, 8], target_rir: 1, rest_seconds: 120, load_kg: null, notes: null,
+      title: "Kettlebell Swing", exercise_template_id: "SWING" });
+    expect(l.updated_at).toBe(T1);
+  });
+
+  it("no history: bodyweight placeholder, the typed name kept", () => {
+    const l = replaceExercise(newPlannedLog(strengthRef(), LAST, T0), 2, "  Push-up ", LAST, T1);
+    const e = l.payload.exercises![2];
+    expect(e).toMatchObject({ template_id: null, title: "Push-up", replaces: { template_id: "SWING", title: "Kettlebell Swing" } });
+    expect(e.sets.map((s) => s.ph?.weight_kg)).toEqual([null, null]);
+  });
+
+  it("some sets done: they stay with the old exercise, the new one goes right below for the rest", () => {
+    let l = newPlannedLog(strengthRef(), LAST, T0);
+    l = completeSet(l, 1, 0, T1, null).log;
+    l = completeSet(l, 1, 1, T1, null).log;
+    l = replaceExercise(l, 1, "Kettlebell Swing", LAST, T1);
+    expect(titles(l)).toEqual(["Air Bike", "Goblet Squat", "Kettlebell Swing", "Kettlebell Swing"]);
+    expect(l.payload.exercises![1].sets.map((s) => s.done)).toEqual([true, true]);
+    expect(l.payload.exercises![2].sets.map((s) => s.type)).toEqual(["normal"]);
+    expect(l.payload.exercises![2].replaces).toEqual({ template_id: "GOBLET", title: "Goblet Squat" });
+  });
+
+  it("replacing a replacement still names the planned exercise; an added one stays added", () => {
+    let l = replaceExercise(newPlannedLog(strengthRef(), LAST, T0), 1, "Push-up", LAST, T1);
+    l = replaceExercise(l, 1, "Dip", LAST, T1);
+    expect(l.payload.exercises![1].replaces).toEqual({ template_id: "GOBLET", title: "Goblet Squat" });
+    l = addExercise(l, "Plank", LAST, T1, "cooldown");
+    l = replaceExercise(l, 3, "Dead bug", LAST, T1);
+    expect(l.payload.exercises![3]).toMatchObject({ title: "Dead bug", added: true, section: "cooldown" });
+    expect(l.payload.exercises![3].replaces).toBeUndefined();
+  });
+
+  it("every set done or an empty name: nothing changes", () => {
+    let l = newPlannedLog(strengthRef(), LAST, T0);
+    l = completeSet(l, 0, 0, T1, 240).log;
+    expect(replaceExercise(l, 0, "Row erg", LAST, T1)).toBe(l);
+    expect(replaceExercise(l, 1, "   ", LAST, T1)).toBe(l);
+  });
+});
+
+describe("move an exercise (athlete note 2026-12-04 #2)", () => {
+  const order = (l: SessionLog) => l.payload.exercises!.map((e) => `${e.section}:${e.title}`);
+
+  it("moves inside a section", () => {
+    const l = moveExercise(newPlannedLog(strengthRef(), LAST, T0), 2, "main", 0, T1);
+    expect(order(l)).toEqual(["warmup:Air Bike", "main:Kettlebell Swing", "main:Goblet Squat"]);
+    expect(l.updated_at).toBe(T1);
+  });
+
+  it("moves to another section, including an empty one, and keeps the list in section order", () => {
+    const l0 = newPlannedLog(strengthRef(), LAST, T0);
+    const l1 = moveExercise(l0, 0, "cooldown", 0, T1);
+    expect(order(l1)).toEqual(["main:Goblet Squat", "main:Kettlebell Swing", "cooldown:Air Bike"]);
+    const l2 = moveExercise(l1, 1, "warmup", 0, T1);
+    expect(order(l2)).toEqual(["warmup:Kettlebell Swing", "main:Goblet Squat", "cooldown:Air Bike"]);
+    const l3 = moveExercise(l2, 1, "main", 5, T1); // past the end = last of the section
+    expect(order(l3)).toEqual(order(l2).map((x) => x));
+  });
+
+  it("the same place is no change (same object, no new updated_at)", () => {
+    const l = newPlannedLog(strengthRef(), LAST, T0);
+    expect(moveExercise(l, 1, "main", 0, T1)).toBe(l);
+    expect(moveExercise(l, 2, "main", 1, T1)).toBe(l);
+  });
+
+  it("a set's data travels with its exercise", () => {
+    let l = newPlannedLog(strengthRef(), LAST, T0);
+    l = updateSet(l, 1, 1, { weight_kg: 27.5 }, T1);
+    l = moveExercise(l, 1, "cooldown", 0, T1);
+    expect(l.payload.exercises![2]).toMatchObject({ title: "Goblet Squat", section: "cooldown" });
+    expect(l.payload.exercises![2].sets[1].weight_kg).toBe(27.5);
   });
 });

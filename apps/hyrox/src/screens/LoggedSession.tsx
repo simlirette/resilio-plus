@@ -71,6 +71,7 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
           )) : loggedExercises(l).map((e, i) => (
             <div key={i} className={`did ${e.skipped ? "skip" : ""}`}>
               <div className="r1"><span className="n"><Title title={e.name} /></span><span className="p">{e.plan}</span></div>
+              {e.replaces && <div className="rep">Replaces {e.replaces}</div>}
               <div className="ss">{e.skipped ? <span>Skipped</span> : e.sets.map((s, j) => <span key={j}>{s}</span>)}</div>
             </div>
           ))}

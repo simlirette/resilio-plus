@@ -598,3 +598,18 @@ Decisions:
 - emom/amrap supported when a plan segment has that type; the coach schema has none yet, so none are produced today.
 - Errors are { ok:false, error:<reason> } (+ additive `code`). done 0 = done log + flag + note "ended early at step N".
 - App is a preview/prod promote away for the AMRAP rounds display; functions deployed.
+
+## 2026-12-06 [saved] — HYROX app: athlete notes #1 replace + #2 reorder (PR #21)
+Goal: Apply ✎ app notes; athlete chose replace + reorder, live timer on hold.
+Decisions:
+- Note status lives in docs/hyrox-app-feedback-status.md: app_feedback has no status column.
+- Replace keeps done sets on the old exercise, new one below; `replaces` names the planned one for the coach.
+- Reorder = long press on the row (athlete's pick); touch events drive the drag on iOS.
+- Replace/drag blocked while a set timer runs: stopwatch key holds the exercise index.
+- Live Activity needs a native iOS app; a PWA only gets server-sent "rest over" pushes.
+Rejected:
+- Copying .env.local (hook blocks); build with VITE_SUPABASE_* from `supabase status`.
+- `vercel curl /` in Git Bash without MSYS_NO_PATHCONV=1 (path rewritten).
+Open:
+- Athlete phone test of preview, then OK to merge PR #21.
+- Pre-existing e2e failures on main: Progress station text, finish-sheet RPE "7".
