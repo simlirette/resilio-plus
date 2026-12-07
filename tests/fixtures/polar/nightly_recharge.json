@@ -1,0 +1,5 @@
+{"recharges": [
+  {"polar_user": "https://www.polaraccesslink.com/v3/users/1", "date": "2030-01-02",
+   "heart_rate_avg": 58, "beat_to_beat_avg": 1030, "heart_rate_variability_avg": 63,
+   "breathing_rate_avg": 14.2, "nightly_recharge_status": 4, "ans_charge": 3.1, "ans_charge_status": 3}
+]}

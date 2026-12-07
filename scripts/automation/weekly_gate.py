@@ -366,6 +366,21 @@ def cmd_precheck(args: argparse.Namespace) -> int:
     if not lifting["ok"]:
         blockers.append(f"Lifting sync failed: {lifting['message']}")
 
+    # Wellness (Polar + Intervals.icu): notes only; no planning decision reads wellness yet.
+    wellness = run_cli(["wellness", "sync"], timeout=600)
+    sync["wellness"] = {"ok": wellness["ok"], "message": wellness["message"]}
+    if not wellness["ok"]:
+        notes.append(f"Wellness sync failed (not a blocker): {wellness['message']}")
+    wdata = wellness.get("data") if isinstance(wellness.get("data"), dict) else {}
+    if wellness["ok"] and isinstance(wdata.get("sources"), dict):
+        for name, source in wdata["sources"].items():
+            if isinstance(source, dict) and not source.get("ok"):
+                notes.append(f"Wellness source {name} failed (not a blocker): {source.get('message')}")
+    if isinstance(wdata.get("warnings"), list):
+        for warning in wdata["warnings"]:
+            if isinstance(warning, str):
+                notes.append(f"Wellness: {warning}")
+
     google = google_auth_check()
     sync["google_calendar"] = google
     if not google["ok"]:

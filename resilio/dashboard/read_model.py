@@ -570,7 +570,10 @@ def sources_page(today: date, google_production: bool) -> dict:
          "provides_note": _safe(lambda: _wellness_note(today), ""),
          "status": _status("Intervals.icu", "Connected" if has_key else "Not connected", results),
          "note": "Read only" if has_key else "API key missing",
-         "last_sync": _short_time(wellness_state.get("last_sync_at")), "last_sync_note": "",
+         "last_sync": _short_time(
+             (((wellness_state.get("sources") or {}).get("intervals") or {}).get("last_success_at"))
+             or wellness_state.get("last_sync_at")),
+         "last_sync_note": "",
          "latest": scores.short_date(wellness_days[-1]) if wellness_days else None,
          "records": len(set(wellness_days)) or None},
         {"source": "Google Calendar", "provides": "Receives plan sessions", "provides_note": "",

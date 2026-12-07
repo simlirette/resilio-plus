@@ -613,3 +613,44 @@ Rejected:
 Open:
 - Athlete phone test of preview, then OK to merge PR #21.
 - Pre-existing e2e failures on main: Progress station text, finish-sheet RPE "7".
+
+## 2026-12-07 [saved] — Athlete platform idea → Polar wellness sync design
+Goal: Turn ChatGPT "Hybrid Athlete OS" idea into a first resilio slice.
+Decisions:
+- Extend resilio-plus; ~70% of the idea already exists, real gap is recovery data.
+- Polar AccessLink direct is primary (Loop 24/7 + Garmin by day; Intervals merges sources without provenance).
+- Intervals.icu kept for Polar history (Nov 2025-Jun 2026) and Garmin-only fields; raw per source + resolved view.
+- Polar sleeping HR fills avgSleepingHR, not restingHR (restingHR stays Garmin via Intervals).
+- Nights keyed by local wake-up date; probe must match Polar vs Intervals per day.
+Rejected:
+- varmi5/fitnesstrackr as central store (public 2026-12-07, AGPL, third data store).
+- Importing Polar exercises (duplicates Strava runs and app sessions).
+- Copying NOOP code (PolyForm Noncommercial); ideas only.
+Open:
+- Spec review by athlete, then writing-plans; first task = AccessLink probe.
+- Slice 2: baselines, confidence tiers, explainable readiness.
+
+## 2026-12-07 [saved] — Polar wellness sync plan written
+Goal: Executable plan for Polar wellness slice 1 (docs/superpowers-optimized/plans/2026-12-07-polar-wellness-sync.md).
+Decisions:
+- Polar token in config/polar_token.local.yaml; never rewrite hand-edited secrets.local.yaml.
+- Legacy wellness migration runs at every sync/rebuild, so rebuild can't overwrite unmigrated months.
+- Repo is public: probe output gitignored (data/wellness/probe/), test fixtures synthetic.
+Rejected:
+- Committing anonymised real Polar responses as fixtures.
+- Transactional Polar activity API in slice 1; steps fall back to Intervals.
+Open:
+- Probe on/after 2026-12-10 (>=3 Loop nights); athlete registers AccessLink client.
+- Execution mode choice: subagent-driven vs inline.
+
+## 2026-12-07 [saved] — Polar wellness slice built (pre-probe)
+Goal: Execute Polar wellness plan tasks that don't need the probe.
+Decisions:
+- Built Tasks 1,3,4,5,7,8,9 + docs via parallel subagents; 3 review rounds, all fixes applied.
+- Missing Polar token = config error ("isn't connected"); API rejection = auth.
+- sync_all never ends in a traceback: per-source catch-all + rebuild failure becomes a warning.
+- Task 5 uses documented AccessLink names; re-check after the probe.
+Rejected:
+- Running the live first sync before merge (main's old sync would mix layouts in data/wellness).
+Open:
+- Probe on/after 2026-12-10; back up data/wellness/ before the first live sync.
