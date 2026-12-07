@@ -125,3 +125,14 @@ def test_strength_follows_the_current_program(athlete, volume):
     )
     names = [l["name"] for l in read_model.progress_page(TODAY)["strength"]]
     assert names == ["Incline Bench Press (Dumbbell)", "Forearm Curl"]
+
+
+def test_sources_intervals_last_sync_uses_its_own_success(athlete, monkeypatch):
+    from datetime import datetime, timezone
+    from resilio.core import wellness_store
+    monkeypatch.setenv("INTERVALS_ICU_API_KEY", "x")
+    monkeypatch.setenv("INTERVALS_ICU_ATHLETE_ID", "i1")
+    wellness_store.record_sync("intervals", ok=True, now=datetime(2030, 1, 10, 8, 0, tzinfo=timezone.utc))
+    wellness_store.record_sync("polar", ok=True, now=datetime(2030, 1, 12, 8, 0, tzinfo=timezone.utc))
+    rows = {c["source"]: c for c in read_model.sources_page(TODAY, False)["connections"]}
+    assert rows["Intervals.icu"]["last_sync"] == read_model._short_time("2030-01-10T08:00:00+00:00")

@@ -32,7 +32,9 @@ def sync_command(
 @app.command("rebuild")
 def rebuild_command() -> None:
     """Rebuild the combined view from the raw sources (no network)."""
-    days = rebuild()
-    envelope = create_success_envelope(f"Rebuilt the combined wellness view: {days} days.", {"resolved_days": days})
+    days, warnings = rebuild()
+    envelope = create_success_envelope(
+        f"Rebuilt the combined wellness view: {days} days.", {"resolved_days": days, "warnings": warnings}
+    )
     output_json(envelope)
     raise typer.Exit(code=get_exit_code_from_envelope(envelope))
