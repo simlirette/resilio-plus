@@ -125,4 +125,43 @@ describe("runWellness", () => {
     const out = await runWellness({}, deps({ fetch: http({ "/wellness?": ok["/wellness?"] }) }), { privileged: false });
     expect((out.body as { sources: Record<string, { ok: boolean }> }).sources.polar.ok).toBe(true);
   });
+
+  it("force does not bypass the throttle for a non-privileged call", async () => {
+    const recent = new Date(NOW.getTime() - 5 * 60e3).toISOString();
+    const st = store({ state: [
+      { source: "polar", last_attempt_at: recent, last_success_at: recent, last_error: null },
+      { source: "intervals", last_attempt_at: recent, last_success_at: recent, last_error: null }] });
+    const seen: string[] = [];
+    const out = await runWellness({ force: true }, deps({ fetch: http(ok, seen) }, st), { privileged: false });
+    expect((out.body as { throttled: boolean }).throttled).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it("intervals window: newest = UTC today + 1 day, oldest = newest - 15 days", async () => {
+    const seen: string[] = [];
+    await runWellness({}, deps({ fetch: http(ok, seen) }), { privileged: true });
+    const url = seen.find((l) => l.includes("/wellness?"))!;
+    expect(url).toContain("oldest=2029-12-21&newest=2030-01-05");
+  });
+
+  it("duplicate polar days never reach upsertRaw twice", async () => {
+    const st = store();
+    const batches: RawRow[][] = [];
+    const api = { ...st.api, upsertRaw: async (rows: RawRow[]) => { batches.push(rows); await st.api.upsertRaw(rows); } };
+    const acts = [{ start_time: "2030-01-02T08:00:00", steps: 100 }, { start_time: "2030-01-02T18:00:00", steps: 200 }];
+    const out = await runWellness({}, deps({ fetch: http({ ...ok, "/v3/users/activities": { status: 200, body: acts } }), store: api }), { privileged: true });
+    const keys = batches.flat().map((r) => `${r.source}|${r.day}|${r.grp}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect((out.body as { sources: Record<string, { ok: boolean }> }).sources.polar.ok).toBe(true);
+    expect(st.s.raw.find((r) => r.grp === "activity")!.vals.steps).toBe(200);
+  });
+
+  it("both sources empty: no resolve write, 0 days, no crash", async () => {
+    const st = store();
+    let called = 0;
+    const api = { ...st.api, upsertDays: async () => { called++; } };
+    const out = await runWellness({}, deps({ fetch: http({ "/v3/users/sleep": { status: 204 }, "/v3/users/nightly-recharge": { status: 204 }, "/v3/users/activities": { status: 204 }, "/wellness?": { status: 200, body: [] } }), store: api }), { privileged: true });
+    expect(called).toBe(0);
+    expect((out.body as { resolved_days: number }).resolved_days).toBe(0);
+  });
 });

@@ -33,11 +33,24 @@ function storeFor(admin: SupabaseClient, athleteId: string): WellnessStore {
       fail("raw", error);
     },
     async rawFor(days) {
-      let q = admin.from("wellness_raw").select("source,day,grp,vals,provider_id,device,fetched_at").eq("athlete_id", athleteId);
-      if (days !== "all") q = q.in("day", days.length ? days : ["1900-01-01"]);
-      const { data, error } = await q.limit(100000);
-      fail("raw read", error);
-      return (data ?? []) as RawRow[];
+      // Hosted PostgREST caps a response (max_rows 1000): page with a stable order.
+      const PAGE = 1000;
+      const read = async (inDays: string[] | null) => {
+        const out: RawRow[] = [];
+        for (let from = 0; ; from += PAGE) {
+          let q = admin.from("wellness_raw").select("source,day,grp,vals,provider_id,device,fetched_at").eq("athlete_id", athleteId);
+          if (inDays) q = q.in("day", inDays);
+          const { data, error } = await q.order("day").order("source").order("grp").range(from, from + PAGE - 1);
+          fail("raw read", error);
+          const page = (data ?? []) as RawRow[];
+          out.push(...page);
+          if (page.length < PAGE) return out;
+        }
+      };
+      if (days === "all") return read(null);
+      const out: RawRow[] = [];
+      for (let i = 0; i < days.length; i += 200) out.push(...await read(days.slice(i, i + 200)));
+      return out;
     },
     async upsertDays(rows: DayRow[]) {
       for (let i = 0; i < rows.length; i += 500) {

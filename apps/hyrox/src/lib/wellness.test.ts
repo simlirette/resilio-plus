@@ -33,6 +33,16 @@ describe("normalisers", () => {
     expect(rows).toEqual([{ source: "intervals", day: "2030-01-15", grp: "wellness", vals: { restingHR: 58, vo2max: 46 },
       provider_id: null, device: null, fetched_at: "t" }]);
   });
+  it("same day twice: the last row wins, output sorted by day", () => {
+    const acts = normalizePolarActivities([
+      { start_time: "2030-01-02T08:00:00", steps: 100 }, { start_time: "2030-01-01T08:00:00", steps: 5 },
+      { start_time: "2030-01-02T18:00:00", steps: 200 }], "t");
+    expect(acts.map((r) => [r.day, r.vals.steps])).toEqual([["2030-01-01", 5], ["2030-01-02", 200]]);
+    const iv = normalizeIntervals([{ id: "2030-01-02", hrv: 1 }, { id: "2030-01-02", hrv: 2 }], "t");
+    expect(iv.map((r) => r.vals.hrv)).toEqual([2]);
+    expect(normalizePolarNights([{ date: "2030-01-02", light_sleep: 1 }, { date: "2030-01-02", light_sleep: 2 }], "t").map((r) => r.vals.lightSecs)).toEqual([2]);
+    expect(normalizePolarRecharges([{ date: "2030-01-02", heart_rate_avg: 50 }, { date: "2030-01-02", heart_rate_avg: 51 }], "t").map((r) => r.vals.avgSleepingHR)).toEqual([51]);
+  });
   it("invalid calendar dates are skipped", () => {
     expect(normalizePolarRecharges([{ date: "2030-02-30", heart_rate_avg: 58 }], "t")).toEqual([]);
   });

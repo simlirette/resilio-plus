@@ -82,6 +82,10 @@ function pick(row: Obj, map: Record<string, string>): Vals {
   return out;
 }
 
+/** One row per day (each normaliser emits a single grp): the last row wins, sorted by day. */
+const lastPerDay = (rows: RawRow[]): RawRow[] =>
+  [...new Map(rows.map((r) => [r.day, r] as const)).values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+
 const record = (source: Source, day: string, grp: Grp, vals: Vals, fetchedAt: string, providerId: string | null,
   device: string | null): RawRow => ({ source, day, grp, vals, provider_id: providerId, device, fetched_at: fetchedAt });
 
@@ -99,7 +103,7 @@ export function normalizePolarNights(rows: unknown[], fetchedAt: string): RawRow
       out.push(record("polar", day, "sleep", vals, fetchedAt, `sleep:${row.date}`, typeof row.device_id === "string" ? row.device_id : null));
     }
   }
-  return out;
+  return lastPerDay(out);
 }
 
 export function normalizePolarRecharges(rows: unknown[], fetchedAt: string): RawRow[] {
@@ -111,7 +115,7 @@ export function normalizePolarRecharges(rows: unknown[], fetchedAt: string): Raw
     const vals = pick(row, RECHARGE_FIELDS);
     if (Object.keys(vals).length) out.push(record("polar", day, "nightly_recharge", vals, fetchedAt, `recharge:${row.date}`, null));
   }
-  return out;
+  return lastPerDay(out);
 }
 
 /** /users/activities is a bare list with no `date`: the day is the local date of `start_time`. */
@@ -124,7 +128,7 @@ export function normalizePolarActivities(rows: unknown[], fetchedAt: string): Ra
     const vals = pick(row, ACTIVITY_FIELDS);
     if (Object.keys(vals).length) out.push(record("polar", day, "activity", vals, fetchedAt, `activity:${day}`, null));
   }
-  return out;
+  return lastPerDay(out);
 }
 
 export function normalizeIntervals(rows: unknown[], fetchedAt: string): RawRow[] {
@@ -137,7 +141,7 @@ export function normalizeIntervals(rows: unknown[], fetchedAt: string): RawRow[]
     for (const f of INTERVALS_FIELDS) if (row[f] !== null && row[f] !== undefined) vals[f] = row[f] as number;
     if (Object.keys(vals).length) out.push(record("intervals", day, "wellness", vals, fetchedAt, null, null));
   }
-  return out;
+  return lastPerDay(out);
 }
 
 export function reason(field: string, value: unknown, bounds: Record<string, [number, number]> = BOUNDS): string | null {
@@ -191,7 +195,7 @@ export function hrvNormal(days: { day: string; hrv?: number | null }[], onDay: s
 export const POLAR_API = "https://www.polaraccesslink.com/v3";
 export const INTERVALS_API = "https://intervals.icu/api/v1";
 export const THROTTLE_MS = 15 * 60e3;
-const INTERVALS_DAYS = 14;
+const INTERVALS_DAYS = 15;
 const RECONNECT = "reconnect with `resilio polar auth url`";
 
 export interface StateRow { source: Source; last_attempt_at: string | null; last_success_at: string | null; last_error: string | null }
@@ -257,19 +261,20 @@ async function fetchPolar(deps: WellnessDeps, fetchedAt: string): Promise<RawRow
 
 async function fetchIntervals(deps: WellnessDeps, fetchedAt: string): Promise<RawRow[]> {
   if (!deps.intervals) throw new SourceError("config", "Intervals.icu is not set up on the server");
-  const newest = fetchedAt.slice(0, 10);
+  // newest = UTC today + 1: athletes ahead of UTC still get their local "today" (a future `newest` is accepted).
+  const newest = new Date(Date.parse(`${fetchedAt.slice(0, 10)}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
   const oldest = new Date(Date.parse(`${newest}T00:00:00Z`) - INTERVALS_DAYS * 864e5).toISOString().slice(0, 10);
   const auth = `Basic ${btoa(`API_KEY:${deps.intervals.key}`)}`;
   const url = `${INTERVALS_API}/athlete/${encodeURIComponent(deps.intervals.athleteId)}/wellness?oldest=${oldest}&newest=${newest}`;
   return normalizeIntervals(listOf(await getJson(deps, url, { Authorization: auth }), null), fetchedAt);
 }
 
-/** Fetch + resolve. `privileged`: cron secret or service role (no throttle, may rebuild all). */
+/** Fetch + resolve. `privileged`: cron secret or service role (no throttle, may rebuild all); `force` does not lift the throttle for others. */
 export async function runWellness(req: WellnessRequest, deps: WellnessDeps, opts: { privileged: boolean }): Promise<{ status: number; body: unknown }> {
   if (req.rebuild === "all" && !opts.privileged) return { status: 403, body: { error: "forbidden", message: "Rebuild is server-only." } };
   const now = deps.now();
   const stamp = now.toISOString();
-  if (!opts.privileged && !req.force) {
+  if (!opts.privileged) {
     const state = await deps.store.state();
     const fresh = SOURCES.every((s) => {
       const at = state.find((x) => x.source === s)?.last_attempt_at;
