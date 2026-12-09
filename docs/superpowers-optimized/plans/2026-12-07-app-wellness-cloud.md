@@ -63,14 +63,14 @@ Run app tests from `apps/hyrox` (`npx vitest run <file>`), Python tests from the
 
 **Does NOT cover:** fields outside `DEFAULT_PRIORITY` (ignored); wear-time completeness (slice 3).
 
-- [ ] **Step 1: Copy fixtures**
+- [x] **Step 1: Copy fixtures**
 
 ```bash
 mkdir -p apps/hyrox/src/lib/__fixtures__/wellness
 cp tests/fixtures/polar/sleep.json tests/fixtures/polar/nightly_recharge.json tests/fixtures/polar/activities.json apps/hyrox/src/lib/__fixtures__/wellness/
 ```
 
-- [ ] **Step 2: Write failing tests** — `apps/hyrox/src/lib/wellness.test.ts`
+- [x] **Step 2: Write failing tests** — `apps/hyrox/src/lib/wellness.test.ts`
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -167,12 +167,12 @@ describe("hrvNormal", () => {
 });
 ```
 
-- [ ] **Step 3: Run to verify failure**
+- [x] **Step 3: Run to verify failure**
 
 Run: `cd apps/hyrox && npx vitest run src/lib/wellness.test.ts`
 Expected: FAIL — cannot resolve `../../supabase/functions/_shared/wellness`
 
-- [ ] **Step 4: Implement** — `apps/hyrox/supabase/functions/_shared/wellness.ts`
+- [x] **Step 4: Implement** — `apps/hyrox/supabase/functions/_shared/wellness.ts`
 
 ```ts
 // Wellness core shared by the `wellness` Edge Function (index.ts wires Deno + Supabase) and the app:
@@ -364,12 +364,12 @@ export function hrvNormal(days: { day: string; hrv?: number | null }[], onDay: s
 }
 ```
 
-- [ ] **Step 5: Run to verify pass**
+- [x] **Step 5: Run to verify pass**
 
 Run: `cd apps/hyrox && npx vitest run src/lib/wellness.test.ts`
 Expected: PASS (17 tests). If `import x from "...json"` fails type-checking later, add `"resolveJsonModule": true` to `apps/hyrox/tsconfig.json` compilerOptions (check first whether it is already on).
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/hyrox/supabase/functions/_shared/wellness.ts apps/hyrox/src/lib/wellness.test.ts apps/hyrox/src/lib/__fixtures__/wellness
@@ -388,7 +388,7 @@ git commit -m "feat(wellness): shared TS rules - normalisers, resolver, hrvNorma
 
 **Does NOT cover:** deleting `wellness_days` rows that resolve to nothing later (rare; left as is); Polar pagination (endpoints return their whole window).
 
-- [ ] **Step 1: Write failing tests** — `apps/hyrox/src/lib/wellness-run.test.ts`
+- [x] **Step 1: Write failing tests** — `apps/hyrox/src/lib/wellness-run.test.ts`
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -521,12 +521,12 @@ describe("runWellness", () => {
 });
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd apps/hyrox && npx vitest run src/lib/wellness-run.test.ts`
 Expected: FAIL — `runWellness` is not exported
 
-- [ ] **Step 3: Implement** — append to `apps/hyrox/supabase/functions/_shared/wellness.ts`
+- [x] **Step 3: Implement** — append to `apps/hyrox/supabase/functions/_shared/wellness.ts`
 
 ```ts
 // ---------------------------------------------------------------- handler
@@ -654,12 +654,12 @@ export async function runWellness(req: WellnessRequest, deps: WellnessDeps, opts
 
 (`rebuild: "all"` test expects 3 resolved days: the stored 2025-11-20 plus the two fixture days fetched in the same run.)
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cd apps/hyrox && npx vitest run src/lib/wellness-run.test.ts src/lib/wellness.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/supabase/functions/_shared/wellness.ts apps/hyrox/src/lib/wellness-run.test.ts
@@ -680,7 +680,7 @@ git commit -m "feat(wellness): runWellness handler - fetch, throttle, resolve, s
 
 **Does NOT cover:** client writes to any wellness table (none allowed); multi-athlete Intervals.icu keys.
 
-- [ ] **Step 1: Migration**
+- [x] **Step 1: Migration**
 
 ```sql
 -- Wellness in the cloud (spec 2026-12-07-app-wellness-cloud-design.md). The `wellness` Edge Function
@@ -769,7 +769,7 @@ revoke all on function public.wellness_cron_tick() from public, anon, authentica
 select cron.schedule('wellness-morning', '0 5,7,9 * * *', 'select public.wellness_cron_tick()');
 ```
 
-- [ ] **Step 2: RLS test** — `apps/hyrox/supabase/tests/wellness_rls.sql` (same style as `rls_smoke.sql`)
+- [x] **Step 2: RLS test** — `apps/hyrox/supabase/tests/wellness_rls.sql` (same style as `rls_smoke.sql`)
 
 ```sql
 -- Wellness RLS test. One transaction, rolled back.
@@ -820,7 +820,7 @@ select 'wellness RLS: all checks passed';
 rollback;
 ```
 
-- [ ] **Step 3: Edge Function** — `apps/hyrox/supabase/functions/wellness/index.ts`
+- [x] **Step 3: Edge Function** — `apps/hyrox/supabase/functions/wellness/index.ts`
 
 ```ts
 // `wellness` Edge Function: fetch Polar AccessLink + Intervals.icu, resolve, store (logic in
@@ -927,14 +927,14 @@ In `apps/hyrox/supabase/config.jsonc`, after the line `"watch-log": { "verify_jw
     "wellness": { "verify_jwt": false }
 ```
 
-- [ ] **Step 4: Verify locally (only if the local Supabase stack is running)**
+- [x] **Step 4: Verify locally (only if the local Supabase stack is running)**
 
 Run: `docker ps --format "{{.Names}}" | grep supabase_db_hyrox` — if present:
 `cd apps/hyrox && npx supabase db reset` then
 `docker exec -i supabase_db_hyrox psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/wellness_rls.sql`
 Expected: `wellness RLS: all checks passed`. If the local stack is not running, note it in the report; the hosted check runs in Task 7.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/supabase/migrations/20261208000000_wellness.sql apps/hyrox/supabase/tests/wellness_rls.sql apps/hyrox/supabase/functions/wellness/index.ts apps/hyrox/supabase/config.jsonc
@@ -954,7 +954,7 @@ git commit -m "feat(wellness): wellness tables, RLS, morning cron tick and Edge 
 
 **Does NOT cover:** fetching Polar data from the PC (retired; the cloud fetches).
 
-- [ ] **Step 1: Failing tests** — replace `tests/unit/test_polar.py`
+- [x] **Step 1: Failing tests** — replace `tests/unit/test_polar.py`
 
 ```python
 from datetime import datetime, timezone
@@ -1096,12 +1096,12 @@ def test_cli_exchange_error_has_no_secret(root, monkeypatch, store):
     assert result.exit_code != 0 and '"error_type": "auth"' in result.stdout and SECRET not in result.stdout
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_polar.py -q`
 Expected: FAIL — `polar.SupabaseTokenStore` missing
 
-- [ ] **Step 3: Implement** — keep from the current `resilio/core/polar.py` unchanged: the constants (`AUTH_URL`, `TOKEN_URL`, `API_URL`, `REDIRECT_URI`, `MEMBER_ID`, `TIMEOUT`, `RECONNECT`), `PolarError`, `client_credentials` (with its YAML / non-mapping guards), `authorization_url`, `_headers`, `_json`, `_post`. Delete `_token_path`, `_save_token`, `load_token`, `get`. Update the module docstring to: `"""Polar AccessLink OAuth. The token lives in Supabase (public.polar_tokens, service role only), read by the `wellness` Edge Function. Error messages never contain the token or the client secret."""`. Add:
+- [x] **Step 3: Implement** — keep from the current `resilio/core/polar.py` unchanged: the constants (`AUTH_URL`, `TOKEN_URL`, `API_URL`, `REDIRECT_URI`, `MEMBER_ID`, `TIMEOUT`, `RECONNECT`), `PolarError`, `client_credentials` (with its YAML / non-mapping guards), `authorization_url`, `_headers`, `_json`, `_post`. Delete `_token_path`, `_save_token`, `load_token`, `get`. Update the module docstring to: `"""Polar AccessLink OAuth. The token lives in Supabase (public.polar_tokens, service role only), read by the `wellness` Edge Function. Error messages never contain the token or the client secret."""`. Add:
 
 ```python
 from typing import Any, Protocol
@@ -1253,12 +1253,12 @@ def move_token_command() -> None:
     _emit("Polar token moved to Supabase.", lambda: polar.move_legacy_token(_store()))
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_polar.py -q`
 Expected: PASS (11 tests). `tests/unit/test_wellness_sync.py` may now fail on `polar.get` imports — Task 6 rewrites it; do not fix it here.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/polar.py resilio/cli/commands/polar.py tests/unit/test_polar.py
@@ -1278,7 +1278,7 @@ git commit -m "feat(polar): token stored in Supabase polar_tokens; move-token fo
 
 **Does NOT cover:** resolving (cloud only); deleting cloud rows.
 
-- [ ] **Step 1: Failing tests** — `tests/unit/test_wellness_cloud.py`
+- [x] **Step 1: Failing tests** — `tests/unit/test_wellness_cloud.py`
 
 ```python
 from datetime import datetime, timezone
@@ -1404,12 +1404,12 @@ def test_call_function_never_leaks_key(root):
     assert KEY not in str(err.value)
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_wellness_cloud.py -q`
 Expected: FAIL — `No module named 'resilio.core.wellness_cloud'`
 
-- [ ] **Step 3: Implement** — add to `resilio/core/wellness_store.py`:
+- [x] **Step 3: Implement** — add to `resilio/core/wellness_store.py`:
 
 ```python
 def replace_source(source: str, days: dict[str, dict]) -> None:
@@ -1566,12 +1566,12 @@ def call_function(cfg: AppLinkConfig, body: dict, http: Any = None) -> dict:
     return resp.json()
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_wellness_cloud.py tests/unit/test_wellness_store.py -q`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/wellness_cloud.py resilio/core/wellness_store.py tests/unit/test_wellness_cloud.py
@@ -1591,7 +1591,7 @@ git commit -m "feat(wellness): mirror cloud wellness into data/wellness, upload 
 
 **Does NOT cover:** the old local fetch/resolve path (removed in Task 9).
 
-- [ ] **Step 1: Failing tests** — replace `tests/unit/test_wellness_sync.py`
+- [x] **Step 1: Failing tests** — replace `tests/unit/test_wellness_sync.py`
 
 ```python
 import pytest
@@ -1649,12 +1649,12 @@ def test_push_history_uploads_then_rebuilds(root, monkeypatch):
     assert '"raw_rows": 7' in result.stdout and '"resolved_days": 5' in result.stdout
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `poetry run pytest tests/unit/test_wellness_sync.py -q`
 Expected: FAIL (`wellness_sync.connect` missing / old behaviour)
 
-- [ ] **Step 3: Implement** — `resilio/core/wellness_sync.py`
+- [x] **Step 3: Implement** — `resilio/core/wellness_sync.py`
 
 ```python
 """resilio wellness sync: copy the cloud wellness (Supabase, filled by the `wellness` Edge Function)
@@ -1731,12 +1731,12 @@ def push_history_command() -> None:
 
 Also change the `wellness` help in `resilio/cli/__init__.py` to `"Wellness: cloud copy (Polar + Intervals.icu)"`. The weekly gate is unchanged (it reads `ok`, `sources[*].ok/message`, `warnings`).
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `poetry run pytest tests/unit/test_wellness_sync.py tests/unit/test_wellness_cloud.py tests/unit/test_weekly_automation_app.py -q`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add resilio/core/wellness_sync.py resilio/cli/commands/wellness.py resilio/cli/__init__.py tests/unit/test_wellness_sync.py
