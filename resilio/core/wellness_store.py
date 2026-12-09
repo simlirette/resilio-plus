@@ -81,6 +81,18 @@ def write_resolved(days: dict[str, dict]) -> None:
         _dump(folder / f"{month}.yaml", {"view": VIEW_MARK, "days": rows})
 
 
+def read_resolved() -> dict[str, dict]:
+    """Days of the resolved view files (view: resolved); legacy month files are ignored."""
+    days: dict[str, dict] = {}
+    folder = wellness_dir()
+    if folder.exists():
+        for path in sorted(folder.glob("[0-9]*.yaml")):
+            data = _load(path)
+            if data.get("view") == VIEW_MARK:
+                days.update({str(d): v or {} for d, v in (data.get("days") or {}).items()})
+    return days
+
+
 def read_state() -> dict:
     return _load(wellness_dir() / "sync_state.yaml")
 
@@ -121,3 +133,19 @@ def migrate_legacy() -> int:
         path.unlink()
         moved += 1
     return moved
+
+
+def replace_source(source: str, days: dict[str, dict]) -> None:
+    """Rewrite a source's month files from a complete set of days (the cloud mirror)."""
+    months = _by_month(days)
+    folder = source_dir(source)
+    if folder.exists():
+        for path in folder.glob("[0-9]*.yaml"):
+            if path.stem not in months:
+                path.unlink()
+    for month, rows in months.items():
+        _dump(folder / f"{month}.yaml", {"source": source, "days": rows})
+
+
+def write_state(state: dict) -> None:
+    _dump(wellness_dir() / "sync_state.yaml", state)

@@ -1,40 +1,35 @@
-"""resilio wellness - Polar + Intervals.icu wellness into data/wellness/."""
+"""resilio wellness - copy the cloud wellness (Polar + Intervals.icu, via Supabase) into data/wellness/."""
 from __future__ import annotations
 
 import typer
 
 from resilio.cli.errors import get_exit_code_from_envelope
 from resilio.cli.output import create_error_envelope, create_success_envelope, output_json
-from resilio.core.wellness_sync import rebuild, sync_all
+from resilio.core.applink.client import AppLinkError
+from resilio.core.wellness_sync import push_history, sync_all
 
-app = typer.Typer(help="Wellness: Polar (primary) + Intervals.icu (history, Garmin)")
+app = typer.Typer(help="Wellness: cloud copy (Polar primary + Intervals.icu)")
 
 
 @app.command("sync")
-def sync_command(
-    full: bool = typer.Option(False, "--full", help="Intervals.icu: fetch the last 12 months"),
-) -> None:
-    """Fetch both sources, then rebuild the combined view."""
-    report = sync_all(full=full)
-    summary = ", ".join(f"{name} {'ok' if s['ok'] else 'failed'}" for name, s in report["sources"].items())
+def sync_command() -> None:
+    """Copy wellness from Supabase into data/wellness/ (the cloud function fetches the providers)."""
+    report = sync_all()
     if report["ok"]:
-        envelope = create_success_envelope(
-            f"Wellness synced ({summary}); {report['resolved_days']} days in the combined view.", report
-        )
+        envelope = create_success_envelope(f"Wellness copied from the cloud: {report['resolved_days']} days.", report)
     else:
-        failures = [s for s in report["sources"].values() if not s["ok"]]
-        error_type = next((s["error_type"] for s in failures if s["error_type"] != "config"), failures[0]["error_type"])
-        envelope = create_error_envelope(error_type, f"Wellness sync failed ({summary}).", report)
+        envelope = create_error_envelope(report["error_type"], f"Wellness sync failed: {report['message']}", report)
     output_json(envelope)
     raise typer.Exit(code=get_exit_code_from_envelope(envelope))
 
 
-@app.command("rebuild")
-def rebuild_command() -> None:
-    """Rebuild the combined view from the raw sources (no network)."""
-    days, warnings = rebuild()
-    envelope = create_success_envelope(
-        f"Rebuilt the combined wellness view: {days} days.", {"resolved_days": days, "warnings": warnings}
-    )
+@app.command("push-history")
+def push_history_command() -> None:
+    """One-time: upload data/wellness/sources/ to the cloud and rebuild every day there."""
+    try:
+        data = push_history()
+        envelope = create_success_envelope(f"Uploaded {data['raw_rows']} raw rows; cloud rebuilt.", data)
+    except AppLinkError as exc:
+        envelope = create_error_envelope(exc.kind, exc.message)
     output_json(envelope)
     raise typer.Exit(code=get_exit_code_from_envelope(envelope))

@@ -52,29 +52,26 @@ def test_progress_strength_and_sets(athlete, volume):
 
 
 def test_sources_connections(athlete, monkeypatch):
-    monkeypatch.setenv("INTERVALS_ICU_API_KEY", "super-secret-value")
-    monkeypatch.setenv("INTERVALS_ICU_ATHLETE_ID", "i123")
+    from resilio.core import wellness_store
+    wellness_store.write_state({"sources": {"polar": {"last_success_at": "2030-01-10T08:00:00+00:00"}}})
     data = read_model.sources_page(TODAY, google_production=False)
     rows = {c["source"]: c for c in data["connections"]}
     assert rows["Strava"]["status"] == "Connected"
     assert rows["Strava"]["records"] == 3
     assert rows["Hevy"]["note"] == "Read only"
     assert rows["Intervals.icu"]["status"] == "Connected"
-    assert rows["Intervals.icu"]["last_sync"] is None
+    assert rows["Intervals.icu"]["note"] == "Cloud copy"
     assert rows["Google Calendar"]["note"] == "App in Testing mode"
     assert "super-secret-value" not in str(data)
 
 
 def test_sources_intervals_not_connected(athlete, monkeypatch):
-    monkeypatch.delenv("INTERVALS_ICU_API_KEY", raising=False)
     rows = {c["source"]: c for c in read_model.sources_page(TODAY, False)["connections"]}
     assert rows["Intervals.icu"]["status"] == "Not connected"
-    assert rows["Intervals.icu"]["note"] == "API key missing"
+    assert rows["Intervals.icu"]["note"] == "Not synced yet"
 
 
 def test_sources_reports_stale_wellness_and_failures(athlete, monkeypatch):
-    monkeypatch.setenv("INTERVALS_ICU_API_KEY", "x")
-    monkeypatch.setenv("INTERVALS_ICU_ATHLETE_ID", "i1")
     wellness = athlete / "data" / "wellness" / "2030-01.yaml"
     wellness.parent.mkdir(parents=True)
     wellness.write_text(
@@ -130,8 +127,6 @@ def test_strength_follows_the_current_program(athlete, volume):
 def test_sources_intervals_last_sync_uses_its_own_success(athlete, monkeypatch):
     from datetime import datetime, timezone
     from resilio.core import wellness_store
-    monkeypatch.setenv("INTERVALS_ICU_API_KEY", "x")
-    monkeypatch.setenv("INTERVALS_ICU_ATHLETE_ID", "i1")
     wellness_store.record_sync("intervals", ok=True, now=datetime(2030, 1, 10, 8, 0, tzinfo=timezone.utc))
     wellness_store.record_sync("polar", ok=True, now=datetime(2030, 1, 12, 8, 0, tzinfo=timezone.utc))
     rows = {c["source"]: c for c in read_model.sources_page(TODAY, False)["connections"]}

@@ -654,3 +654,31 @@ Rejected:
 - Running the live first sync before merge (main's old sync would mix layouts in data/wellness).
 Open:
 - Probe on/after 2026-12-10; back up data/wellness/ before the first live sync.
+
+## 2026-12-07 [saved] — App wellness 2a designed (cloud data path)
+Goal: Make the HYROX iPhone app the one fitness app; wellness via Supabase, PC-independent.
+Decisions:
+- Polar slice merged (PR #22); live data migrated, backup in resilio-plus-backups/wellness-2026-12-07.
+- Edge Function `wellness` fetches Polar + Intervals.icu on app open (15-min throttle) + 05/07/09 UTC cron.
+- One TS resolver in _shared/wellness.ts; Python resolver and PC fetch retired after a parity gate.
+- Coach `wellness sync` mirrors Supabase; refuses to drop local days the cloud lacks.
+- Cron secret + function URL in Vault; Polar token in polar_tokens (service role only).
+Rejected:
+- PC push to Supabase (app would depend on the PC being on).
+- Resolver in SQL view, or two resolvers (TS + Python) that drift.
+Open:
+- Execute plan docs/superpowers-optimized/plans/2026-12-07-app-wellness-cloud.md; Task 8 before Sunday 07:30.
+- 2b design (Today card + Progress trends) after 2a.
+
+## 2026-12-09 [saved] — App wellness 2a live (cloud data path)
+Goal: Wellness in Supabase via the `wellness` Edge Function; PC coach mirrors it.
+Decisions:
+- Live: migration pushed (CLI 3.5 needs `--remote`), function deployed, token moved, 192 raw rows uploaded.
+- Parity gate: 187 days, 0 differences; first mirror OK (190 days incl. cloud-fetched Dec 8-9).
+- PC fetch + Python resolver deleted; one TS resolver in _shared/wellness.ts.
+- Mirror refuses on missing (day, grp) pairs or resolved days; normalisers dedup per day (last wins).
+Rejected:
+- `force` from the app bypassing the 15-min throttle (privileged only).
+Open:
+- Check cron (05/07/09 UTC) wrote fresh wellness_sync_state; hosted RLS check optional.
+- Merge PR; then 2b design (Today card + Progress trends).
