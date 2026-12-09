@@ -10,7 +10,7 @@ from typing import Callable, Optional
 
 from resilio.api.lifting import is_lift_error, sync_lifting
 from resilio.api.sync import sync_strava
-from resilio.core.intervals import IntervalsError, sync_wellness
+from resilio.core import wellness_sync
 from resilio.dashboard.loaders import data_dir
 
 logger = logging.getLogger(__name__)
@@ -56,12 +56,12 @@ def _hevy() -> Optional[str]:
 
 
 def _wellness() -> Optional[str]:
-    try:
-        sync_wellness()
-    except IntervalsError as exc:
-        # A missing key is shown as Not connected, not as a failed sync.
-        return None if exc.error_type == "config" else exc.message
-    return None
+    # Mirror of the cloud wellness (Polar + Intervals.icu); the Edge Function does the fetching.
+    report = wellness_sync.sync_all()
+    if report.get("ok"):
+        return None
+    # A missing app link is shown as Not connected, not as a failed sync.
+    return None if report.get("error_type") == "config" else (report.get("message") or "Last sync failed")
 
 
 def _attempt(name: str, step: Callable[[], Optional[str]]) -> dict:

@@ -5,7 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from resilio.core.intervals import IntervalsError
 from resilio.dashboard import sync
 from tests.unit.dashboard_helpers import athlete  # noqa: F401
 
@@ -17,7 +16,7 @@ def ok_sources(monkeypatch):
     monkeypatch.setattr(sync, "sync_strava", lambda: SimpleNamespace(rate_limited=False))
     monkeypatch.setattr(sync, "sync_lifting", lambda: SimpleNamespace())
     monkeypatch.setattr(sync, "is_lift_error", lambda r: False)
-    monkeypatch.setattr(sync, "sync_wellness", lambda: {"days": 1})
+    monkeypatch.setattr(sync.wellness_sync, "sync_all", lambda: {"ok": True, "sources": {}, "warnings": []})
 
 
 def _state(root):
@@ -37,22 +36,22 @@ def test_all_sources_succeed(athlete, ok_sources):
 
 def test_one_failure_does_not_stop_others(athlete, ok_sources, monkeypatch):
     def fail():
-        raise IntervalsError("rate_limit", "Rate limited. Try again in 15 minutes.")
+        return {"ok": False, "error_type": "refused", "message": "run `resilio wellness push-history` first."}
 
-    monkeypatch.setattr(sync, "sync_wellness", fail)
+    monkeypatch.setattr(sync.wellness_sync, "sync_all", fail)
     called = []
     monkeypatch.setattr(sync, "sync_lifting", lambda: called.append("hevy") or SimpleNamespace())
     result = sync.run_sync()
     assert called == ["hevy"]
-    assert result["Intervals.icu"] == {"ok": False, "error": "Rate limited. Try again in 15 minutes."}
+    assert result["Intervals.icu"] == {"ok": False, "error": "run `resilio wellness push-history` first."}
     assert result["Strava"]["ok"] is True
 
 
-def test_missing_intervals_key_is_not_a_failure(athlete, ok_sources, monkeypatch):
+def test_missing_app_link_is_not_a_failure(athlete, ok_sources, monkeypatch):
     def not_configured():
-        raise IntervalsError("config", "Set INTERVALS_ICU_API_KEY and INTERVALS_ICU_ATHLETE_ID as environment variables.")
+        return {"ok": False, "error_type": "config", "message": "Missing hyrox_app.service_role_key", "sources": {}, "warnings": []}
 
-    monkeypatch.setattr(sync, "sync_wellness", not_configured)
+    monkeypatch.setattr(sync.wellness_sync, "sync_all", not_configured)
     assert sync.run_sync()["Intervals.icu"] == {"ok": True, "error": None}
 
 

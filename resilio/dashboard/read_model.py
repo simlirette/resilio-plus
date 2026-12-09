@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Optional
@@ -549,7 +548,8 @@ def sources_page(today: date, google_production: bool) -> dict:
     hevy = section(loaders.load_hevy_state)
     history = section(loaders.load_training_history)
     wellness_state = section(loaders.load_wellness_state)
-    has_key = bool(os.environ.get("INTERVALS_ICU_API_KEY") and os.environ.get("INTERVALS_ICU_ATHLETE_ID"))
+    # Connected = a cloud copy exists (the mirror recorded a successful cloud sync); no local keys any more.
+    has_key = any((e or {}).get("last_success_at") for e in (wellness_state.get("sources") or {}).values())
     latest_lift = max((w.local_date for w in workouts), default=None)
     wellness_days = _safe(lambda: sorted(
         d for field in ("restingHR", "hrv", "sleepScore", "vo2max")
@@ -566,10 +566,10 @@ def sources_page(today: date, google_production: bool) -> dict:
          "status": _status("Hevy", "Connected" if hevy.get("last_sync_at") else "Not connected", results),
          "note": "Read only", "last_sync": _short_time(hevy.get("last_sync_at")), "last_sync_note": "",
          "latest": scores.short_date(latest_lift) if latest_lift else None, "records": len(workouts)},
-        {"source": "Intervals.icu", "provides": "Resting HR, VO2max, sleep, HRV, steps",
+        {"source": "Intervals.icu", "provides": "Resting HR, VO2max, sleep, HRV, steps (Polar + Intervals.icu, cloud)",
          "provides_note": _safe(lambda: _wellness_note(today), ""),
          "status": _status("Intervals.icu", "Connected" if has_key else "Not connected", results),
-         "note": "Read only" if has_key else "API key missing",
+         "note": "Cloud copy" if has_key else "Not synced yet",
          "last_sync": _short_time(
              (((wellness_state.get("sources") or {}).get("intervals") or {}).get("last_success_at"))
              or wellness_state.get("last_sync_at")),

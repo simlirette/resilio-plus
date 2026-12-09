@@ -135,3 +135,18 @@ def test_cli_exchange_error_has_no_secret(root, monkeypatch, store):
     monkeypatch.setattr(polar.requests, "post", lambda url, timeout=None, **kw: FakeResponse(400, {}))
     result = CliRunner().invoke(app, ["polar", "auth", "exchange", "--code", "x"])
     assert result.exit_code != 0 and '"error_type": "auth"' in result.stdout and SECRET not in result.stdout
+
+
+def test_move_keeps_local_file_when_store_save_fails(root):
+    legacy = root / "config" / "polar_token.local.yaml"
+    legacy.write_text(yaml.safe_dump({"access_token": TOKEN, "user_id": "42", "obtained_at": "2026-12-07T18:30:17+00:00",
+                                      "expires_in": 3600}), encoding="utf-8")
+
+    class BrokenStore:
+        def save(self, record):
+            raise RuntimeError(f"db down {TOKEN}")
+
+    with pytest.raises(polar.PolarError) as err:
+        polar.move_legacy_token(BrokenStore())
+    assert legacy.exists()
+    assert TOKEN not in str(err.value)
