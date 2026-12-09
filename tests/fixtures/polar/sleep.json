@@ -1,9 +1,0 @@
-{"nights": [
-  {"polar_user": "https://www.polaraccesslink.com/v3/users/1", "date": "2030-01-02",
-   "sleep_start_time": "2030-01-01T23:10:00+01:00", "sleep_end_time": "2030-01-02T06:55:00+01:00",
-   "device_id": "SYNTH-1", "light_sleep": 15000, "deep_sleep": 5000, "rem_sleep": 5400,
-   "sleep_score": 79, "total_interruption_duration": 1200},
-  {"polar_user": "https://www.polaraccesslink.com/v3/users/1", "date": "2030-01-03",
-   "sleep_end_time": "2030-01-03T07:05:00+01:00", "device_id": "SYNTH-1",
-   "light_sleep": 14000, "deep_sleep": null, "rem_sleep": 5000, "sleep_score": 70}
-]}

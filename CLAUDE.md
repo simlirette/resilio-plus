@@ -144,7 +144,7 @@ resilio approvals status
 resilio weather week --start YYYY-MM-DD  # Weekly forecast; use before any scheduling decision
 resilio calendar sync                    # Push plan to Google Calendar (runs + gym)
 resilio calendar sync --dry-run          # Preview sync without calling API
-resilio wellness sync                    # Polar (primary) + Intervals.icu -> data/wellness/ (combined view)
+resilio wellness sync                    # copy the cloud wellness (Polar + Intervals.icu via the `wellness` Edge Function) -> data/wellness/
 ```
 
 **Lap data analysis** (workout verification):
@@ -515,6 +515,7 @@ resilio app signals --start <date> --end <date> # missed (incl. cancelled) / fla
                                                 # and notes from the app
 ```
 
+- Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them.
 - Logs are the athlete's: a push never edits or deletes them (they link by id, no foreign key).
 - Race run pace is pushed only for a Singles goal (the pace table has no Doubles data); else "—".
 - Read `resilio app signals` (or the automation report) in weekly reviews: missed reasons, flags
@@ -585,8 +586,8 @@ as soon as possible after a missed start; only while the user is logged on). It 
 (Monday-Sunday) from the approved macro plan with a standing approval, inside fixed limits.
 
 - **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`
-  (HYROX app logs), `resilio wellness sync` (Polar + Intervals.icu; failures and a stale-Polar
-  warning are notes, never a stop), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
+  (HYROX app logs), `resilio wellness sync` (copy of the cloud wellness — Polar + Intervals.icu fetched by the `wellness` Edge Function; failures, a stale > 36 h cloud sync and a stale Polar
+  are notes, never a stop), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
   notes, in `context.json` → `app` for the coach prompt; app done/missed marks win in the missed-sessions
   count), stop conditions -> `data/plans/auto_runs/<date>/context.json`.
 - **Coach** (`claude -p`, prompt `scripts/automation/weekly_adjust_prompt.md`, permissions

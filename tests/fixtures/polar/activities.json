@@ -1,5 +1,0 @@
-[
-  {"start_time": "2030-01-02T00:00", "end_time": "2030-01-02T23:59", "steps": 9100, "active_calories": 610, "calories": 2400},
-  {"start_time": "2030-01-03T07:30", "end_time": "2030-01-03T12:00", "steps": 0, "active_calories": 120},
-  {"start_time": "bad", "steps": 5000}
-]

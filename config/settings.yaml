@@ -47,9 +47,3 @@ google_calendar:
 # (app logs -> data/lifting/workouts); Hevy stays available behind this flag.
 lifting:
   hevy_enabled: false
-
-# Wellness (resilio wellness sync): which source wins per field in data/wellness/YYYY-MM.yaml.
-# Defaults live in resilio/core/wellness_resolve.py (Polar first; restingHR and vo2max from
-# Intervals.icu = Garmin). Override a field here, e.g. steps: [intervals].
-wellness:
-  source_priority: {}
