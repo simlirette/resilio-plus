@@ -2,7 +2,7 @@
 // ../_shared/wellness.ts). Deployed with verify_jwt false; authenticates itself:
 //   x-cron-secret == WELLNESS_CRON_SECRET → every athlete with a polar_tokens row (privileged)
 //   Bearer <service role key>, body.athlete_id → that athlete (privileged; coach CLI)
-//   Bearer <user JWT> → the caller's athlete (throttled to 15 min unless body.force)
+//   Bearer <user JWT> → the caller's athlete (throttled to 15 min)
 // Function secrets: WELLNESS_CRON_SECRET, INTERVALS_ICU_API_KEY, INTERVALS_ICU_ATHLETE_ID.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runWellness, type DayRow, type RawRow, type StateRow, type WellnessRequest, type WellnessStore } from "../_shared/wellness.ts";
