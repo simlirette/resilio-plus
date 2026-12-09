@@ -454,7 +454,8 @@
   // The watch authenticates with its own code (X-Watch-Token), not a Supabase JWT.
   "functions": {
     "watch-plan": { "verify_jwt": false },
-    "watch-log": { "verify_jwt": false }
+    "watch-log": { "verify_jwt": false },
+    "wellness": { "verify_jwt": false }
   },
 
   "edge_runtime": {
