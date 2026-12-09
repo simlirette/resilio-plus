@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
+import yaml
+
 from resilio.core import wellness_cloud
 from resilio.core.applink.client import AppLinkError, connect, load_app_config
 
@@ -21,10 +23,13 @@ def sync_all(now: Optional[datetime] = None) -> dict:
         return _fail(exc.kind, exc.message)
     except wellness_cloud.MirrorRefused as exc:
         return _fail("refused", str(exc))
+    except (yaml.YAMLError, OSError):
+        # Never include the exception text: it could echo the secrets file.
+        return _fail("config", "config/secrets.local.yaml could not be read.")
 
 
 def push_history() -> dict:
     db, athlete_id = connect()
-    rows = wellness_cloud.upload_history(db, athlete_id)
+    uploaded = wellness_cloud.upload_history(db, athlete_id)
     result = wellness_cloud.call_function(load_app_config(), {"rebuild": "all", "athlete_id": athlete_id})
-    return {"raw_rows": rows, "resolved_days": (result or {}).get("resolved_days")}
+    return {"raw_rows": uploaded["rows"], "skipped": uploaded["skipped"], "resolved_days": (result or {}).get("resolved_days")}

@@ -1,4 +1,5 @@
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 from resilio.cli import app
@@ -45,9 +46,18 @@ def test_push_history_uploads_then_rebuilds(root, monkeypatch):
     calls = []
     monkeypatch.setattr(wellness_sync, "connect", lambda: ("db", "ath-1"))
     monkeypatch.setattr(wellness_sync, "load_app_config", lambda: "cfg")
-    monkeypatch.setattr(wellness_cloud, "upload_history", lambda db, aid: calls.append(("upload", aid)) or 7)
+    monkeypatch.setattr(wellness_cloud, "upload_history", lambda db, aid: calls.append(("upload", aid)) or {"rows": 7, "skipped": 2})
     monkeypatch.setattr(wellness_cloud, "call_function", lambda cfg, body: calls.append(("fn", body)) or {"resolved_days": 5})
     result = CliRunner().invoke(app, ["wellness", "push-history"])
     assert result.exit_code == 0
     assert calls == [("upload", "ath-1"), ("fn", {"rebuild": "all", "athlete_id": "ath-1"})]
-    assert '"raw_rows": 7' in result.stdout and '"resolved_days": 5' in result.stdout
+    assert '"raw_rows": 7' in result.stdout and '"skipped": 2' in result.stdout and '"resolved_days": 5' in result.stdout
+
+
+def test_sync_config_parse_error_never_leaks(root, monkeypatch):
+    def boom():
+        raise yaml.YAMLError("SUPERSECRET")
+    monkeypatch.setattr(wellness_sync, "connect", boom)
+    report = wellness_sync.sync_all()
+    assert report["ok"] is False and report["error_type"] == "config"
+    assert "SUPERSECRET" not in str(report) and "could not be read" in report["message"]

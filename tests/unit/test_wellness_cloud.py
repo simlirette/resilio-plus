@@ -15,9 +15,11 @@ class FakeDB:
     def __init__(self, raw=None, days=None, state=None):
         self.tables = {"wellness_raw": raw or [], "wellness_days": days or [], "wellness_sync_state": state or []}
         self.upserts = []
+        self.params = {}
 
     def select(self, table, params):
         assert params["athlete_id"] == "eq.ath-1"
+        self.params[table] = params
         return [dict(r) for r in self.tables[table]]
 
     def upsert(self, table, rows, on_conflict):
@@ -91,7 +93,7 @@ def test_push_history_uploads_local_raw(root):
     store.upsert_source("intervals", {"2029-12-01": {"wellness": {"fetched_at": None, "values": {"hrv": 70.0}}}})
     db = FakeDB()
     n = cloud.upload_history(db, "ath-1")
-    assert n == 2
+    assert n == {"rows": 2, "skipped": 0}
     table, conflict, rows = db.upserts[0]
     assert table == "wellness_raw" and conflict == "athlete_id,source,day,grp"
     assert {"athlete_id": "ath-1", "source": "polar", "day": "2030-01-09", "grp": "sleep", "vals": {"sleepSecs": 25000},
@@ -119,3 +121,62 @@ def test_call_function_never_leaks_key(root):
     assert http.seen[0] == "https://x.supabase.co/functions/v1/wellness"
     assert http.seen[1]["Authorization"] == f"Bearer {KEY}"
     assert KEY not in str(err.value)
+
+
+def test_mirror_refuses_partial_groups(root):
+    store.upsert_source("polar", {"2030-01-09": {"nightly_recharge": {"fetched_at": None, "values": {"hrv": 60}},
+                                                 "sleep": {"fetched_at": None, "values": {"sleepSecs": 1}}}})
+    store.upsert_source("intervals", {"2030-01-09": {"wellness": {"fetched_at": None, "values": {"restingHR": 55}}}})
+    before = (root / "data/wellness/sources/polar/2030-01.yaml").read_text(encoding="utf-8")
+    with pytest.raises(cloud.MirrorRefused) as err:
+        cloud.mirror(FakeDB(RAW, DAYS, STATE), "ath-1", now=NOW)
+    assert "push-history" in str(err.value)
+    assert (root / "data/wellness/sources/polar/2030-01.yaml").read_text(encoding="utf-8") == before
+
+
+def test_mirror_refuses_missing_resolved_day(root):
+    store.write_resolved({"2029-12-01": {"hrv": 70.0}})
+    with pytest.raises(cloud.MirrorRefused) as err:
+        cloud.mirror(FakeDB(RAW, DAYS, STATE), "ath-1", now=NOW)
+    assert "push-history" in str(err.value)
+    assert (root / "data/wellness/2029-12.yaml").exists()
+    assert not (root / "data/wellness/sources/polar").exists()
+
+
+def test_selects_are_ordered(root):
+    db = FakeDB(RAW, DAYS, STATE)
+    cloud.mirror(db, "ath-1", now=NOW)
+    assert db.params["wellness_raw"]["order"] == "source.asc,day.asc,grp.asc"
+    assert db.params["wellness_days"]["order"] == "day.asc"
+    assert db.params["wellness_sync_state"]["order"] == "source.asc"
+
+
+def test_upload_history_skips_invalid_keys(root):
+    store.upsert_source("polar", {"2030-01-09": {"sleep": {"fetched_at": "t", "values": {"a": 1}}, "bogus": {"values": {}}},
+                                  "2030-1-5x": {"sleep": {"fetched_at": "t", "values": {"a": 1}}},
+                                  "2030-02-30": {"sleep": {"fetched_at": "t", "values": {"a": 1}}}})
+    db = FakeDB()
+    assert cloud.upload_history(db, "ath-1") == {"rows": 1, "skipped": 3}
+    assert len(db.upserts[0][2]) == 1
+
+
+def test_call_function_non_json(root):
+    class Http:
+        def post(self, url, headers=None, json=None, timeout=None):
+            class R:
+                status_code = 200
+                def json(self):
+                    raise ValueError("Expecting value")
+            return R()
+    cfg = cloud.AppLinkConfig(url="https://x.supabase.co", service_key=KEY, athlete_email="a@b")
+    with pytest.raises(cloud.AppLinkError) as err:
+        cloud.call_function(cfg, {}, http=Http())
+    assert err.value.kind == "api_error" and "non-JSON" in err.value.message
+
+
+def test_stale_uses_exact_hours_and_never_synced_message(root):
+    # 36.5 h: int() would show 36 and not flag; exact hours flags it
+    st = [{**STATE[0], "last_success_at": "2030-01-08T23:30:00+00:00"}]
+    out = cloud.mirror(FakeDB(RAW, DAYS, st), "ath-1", now=datetime(2030, 1, 10, 12, 0, tzinfo=timezone.utc))
+    assert any("polar" in w and "36 h" in w for w in out["warnings"])
+    assert out["sources"]["intervals"]["message"] == "never synced"
