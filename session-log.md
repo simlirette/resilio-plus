@@ -669,3 +669,16 @@ Rejected:
 Open:
 - Execute plan docs/superpowers-optimized/plans/2026-12-07-app-wellness-cloud.md; Task 8 before Sunday 07:30.
 - 2b design (Today card + Progress trends) after 2a.
+
+## 2026-12-09 [saved] — App wellness 2a live (cloud data path)
+Goal: Wellness in Supabase via the `wellness` Edge Function; PC coach mirrors it.
+Decisions:
+- Live: migration pushed (CLI 3.5 needs `--remote`), function deployed, token moved, 192 raw rows uploaded.
+- Parity gate: 187 days, 0 differences; first mirror OK (190 days incl. cloud-fetched Dec 8-9).
+- PC fetch + Python resolver deleted; one TS resolver in _shared/wellness.ts.
+- Mirror refuses on missing (day, grp) pairs or resolved days; normalisers dedup per day (last wins).
+Rejected:
+- `force` from the app bypassing the 15-min throttle (privileged only).
+Open:
+- Check cron (05/07/09 UTC) wrote fresh wellness_sync_state; hosted RLS check optional.
+- Merge PR; then 2b design (Today card + Progress trends).

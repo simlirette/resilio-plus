@@ -1751,32 +1751,32 @@ git commit -m "feat(wellness): wellness sync mirrors the cloud; push-history upl
 
 **Security flag:** `security`
 
-- [ ] **Step 1 🧑: Apply the migration** (from `apps/hyrox`; the CLI is linked to the project already if earlier migrations were pushed this way; otherwise `npx supabase link` first)
+- [x] **Step 1 🧑: Apply the migration** (from `apps/hyrox`; the CLI is linked to the project already if earlier migrations were pushed this way; otherwise `npx supabase link` first)
 
 ```
 ! cd apps/hyrox && npx supabase db push
 ```
 Expected: `20261208000000_wellness.sql` applied.
 
-- [ ] **Step 2 🧑: Vault secrets** — Supabase dashboard → SQL editor (generate the secret with `openssl rand -hex 32` in your own terminal, never in this chat):
+- [x] **Step 2 🧑: Vault secrets** — Supabase dashboard → SQL editor (generate the secret with `openssl rand -hex 32` in your own terminal, never in this chat):
 
 ```sql
 select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/wellness', 'wellness_function_url');
 select vault.create_secret('<the random hex>', 'wellness_cron_secret');
 ```
 
-- [ ] **Step 3 🧑: Function secrets** (same random hex; Intervals.icu values from your environment variables)
+- [x] **Step 3 🧑: Function secrets** (same random hex; Intervals.icu values from your environment variables)
 
 ```
 ! cd apps/hyrox && npx supabase secrets set WELLNESS_CRON_SECRET=<random hex> INTERVALS_ICU_API_KEY=<key> INTERVALS_ICU_ATHLETE_ID=<id>
 ```
 
-- [ ] **Step 4: Deploy** (Claude may run this with the athlete's OK)
+- [x] **Step 4: Deploy** (Claude may run this with the athlete's OK)
 
 Run: `cd apps/hyrox && npx supabase functions deploy wellness --no-verify-jwt`
 Expected: `Deployed Functions on project ...: wellness`.
 
-- [ ] **Step 5: Move the token + upload history + first run** (Claude runs)
+- [x] **Step 5: Move the token + upload history + first run** (Claude runs)
 
 Run: `poetry run resilio polar auth move-token` → `"moved": true`; `poetry run resilio polar auth status` → `"connected": true`;
 `poetry run resilio wellness push-history` → `raw_rows` ≈ 500+, `resolved_days` ≈ 190.
@@ -1796,7 +1796,7 @@ Run: `poetry run resilio polar auth move-token` → `"moved": true`; `poetry run
 
 **Does NOT cover:** days on or after the local snapshot's last sync day (they can legitimately differ: fresher cloud data).
 
-- [ ] **Step 1: Write the parity script**
+- [x] **Step 1: Write the parity script**
 
 ```python
 """Rollout gate (spec 2026-12-07-app-wellness-cloud-design.md): cloud wellness_days vs local resolved view.
@@ -1847,17 +1847,17 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 2: Run the gate (after Task 7 step 5)**
+- [x] **Step 2: Run the gate (after Task 7 step 5)**
 
 Run: `poetry run python scripts/wellness_parity.py`
 Expected: `checked ~187 days before 2026-12-0X; 0 difference(s)`. Any difference → stop, report to the athlete, do not run Step 3.
 
-- [ ] **Step 3: Switch** — first mirror with the new code:
+- [x] **Step 3: Switch** — first mirror with the new code:
 
 Run: `poetry run resilio wellness sync`
 Expected: `"ok": true`, no `refused`; `data/wellness/sources/{polar,intervals}` and the resolved months present; dashboard loaders read values (`poetry run python -c "from resilio.dashboard import loaders; print(loaders.load_wellness_series('hrv')[-1])"`).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add scripts/wellness_parity.py
@@ -1874,12 +1874,12 @@ git commit -m "chore(wellness): parity gate between cloud wellness_days and the 
 
 **Security flag:** `none`
 
-- [ ] **Step 1: Find remaining users**
+- [x] **Step 1: Find remaining users**
 
 Run: `grep -rnE "polar_wellness|wellness_resolve|core\.intervals|core import intervals|from resilio.core.intervals" resilio scripts tests --include=*.py`
 Expected after deletion: no hits (fix any import left, e.g. in `resilio/dashboard/read_model.py` labels only mention "Intervals.icu" text — leave text).
 
-- [ ] **Step 2: Delete and clean**
+- [x] **Step 2: Delete and clean**
 
 ```bash
 git rm -q resilio/core/polar_wellness.py resilio/core/wellness_resolve.py resilio/core/intervals.py tests/unit/test_polar_wellness.py tests/unit/test_wellness_resolve.py tests/unit/test_intervals.py
@@ -1887,16 +1887,16 @@ git rm -rq tests/fixtures/polar
 ```
 Remove from `config/settings.yaml` the block starting with `# Wellness (resilio wellness sync): which source wins per field` through `  source_priority: {}`.
 
-- [ ] **Step 3: Docs**
+- [x] **Step 3: Docs**
   - `docs/coaching/cli/cli_wellness.md`: rewrite the intro: the `wellness` Edge Function (Supabase) fetches Polar + Intervals.icu on app open and at 05/07/09 UTC and resolves; `resilio wellness sync` copies it to `data/wellness/`; `resilio wellness push-history` (one-time); `resilio polar auth url / exchange / status / move-token` (token in Supabase `polar_tokens`); priority and bounds live in `apps/hyrox/supabase/functions/_shared/wellness.ts`; Intervals.icu key is a function secret (local `INTERVALS_ICU_*` env vars are no longer needed); a 36 h warning flags a broken schedule. Remove the `wellness rebuild` row.
   - `CLAUDE.md`: in the Automation Precheck bullet change `` `resilio wellness sync` (Polar + Intervals.icu; ...) `` to `` `resilio wellness sync` (copy of the cloud wellness — Polar + Intervals.icu fetched by the `wellness` Edge Function; failures, a stale > 36 h cloud sync and a stale Polar are notes, never a stop) ``; in the HYROX app section add one line: `` Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them. `` Keep CRLF line endings (bytes-level edit).
 
-- [ ] **Step 4: Full verification**
+- [x] **Step 4: Full verification**
 
 Run: `poetry run pytest -q --ignore=tests/e2e -p no:cacheprovider --timeout=120` (~17 min) and `cd apps/hyrox && npx vitest run`
 Expected: all pass (no new failures vs main).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A resilio tests config/settings.yaml CLAUDE.md docs/coaching/cli/cli_wellness.md
