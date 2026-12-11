@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wellness page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#C9C9CD}a:hover{color:#F5F5F2}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1700px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; position: relative">
+
+
+<div style="padding: 62px 18px 120px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 32px; letter-spacing: .08em; line-height: 1.05">WELLNESS</h1>
+<span style="font-size: 14px; color: #8D8D93">Wed 9 Dec · last night and today</span>
+</div>
+<span style="font-size: 12px; color: #8D8D93; white-space: nowrap; padding-top: 8px">Updated 07:02</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px" aria-label="Last 7 nights, HRV against your normal">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<button style="{{d.btnStyle}}" onClick="{{d.pick}}" aria-label="{{d.label}}">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #8D8D93">{{d.w}}</span>
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="#2A2A2E" stroke-width="4" stroke-dasharray="{{d.track}}"></circle><circle cx="17" cy="17" r="14" fill="none" stroke="{{d.color}}" stroke-width="4" stroke-linecap="round" stroke-dasharray="{{d.dash}}" transform="rotate(-90 17 17)"></circle></svg>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; line-height: 1">{{d.n}}</span>
+</button>
+</sc-for>
+</div>
+
+<a href="Hrv.dc.html" style="background: #151517; border: 1px solid #2A2A2E; border-radius: 20px; padding: 16px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #F5F5F2; text-decoration: none" aria-label="Last night HRV 63 ms, 5 above normal. Open HRV detail">
+<div style="align-self: stretch; display: flex; justify-content: space-between; align-items: baseline">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .12em">LAST NIGHT</span>
+<span style="font-size: 13px; color: #8D8D93">Tue 8 → Wed 9</span>
+</div>
+<div style="position: relative; width: 210px; height: 190px">
+<svg width="210" height="210" viewBox="0 0 200 200" role="img" aria-label="HRV 63 milliseconds, normal 58">
+<circle cx="100" cy="100" r="78" fill="none" stroke="#2A2A2E" stroke-width="14" stroke-linecap="round" stroke-dasharray="367.6 490" transform="rotate(135 100 100)"></circle>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#F5F5F2" stroke-width="14" stroke-linecap="round" stroke-dasharray="173 490" transform="rotate(135 100 100)"></circle>
+<line x1="70" y1="41.2" x2="59.1" y2="19.8" stroke="#8D8D93" stroke-width="3" stroke-linecap="round"></line>
+</svg>
+<div style="position: absolute; left: 0; right: 0; top: 52px; display: flex; flex-direction: column; align-items: center">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 64px; line-height: .9">63</span>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .14em; color: #C9C9CD">MS · HRV</span>
+</div>
+</div>
+<span style="font-size: 16px; font-weight: 600">5 ms above your normal</span>
+<span style="font-size: 13px; color: #8D8D93; text-align: center">Normal 58 ms · median of your last 28 nights (26 with HRV). Grey tick on the ring.</span>
+</a>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .12em; color: #8D8D93">SLEEPING HR</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">POLAR</span></div>
+<div style="display: flex; align-items: baseline; gap: 4px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">56</span><span style="font-size: 13px; color: #8D8D93">bpm</span></div>
+<svg width="100%" height="26" viewBox="0 0 150 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,10 25,8 50,13 75,9 100,12 125,15 150,19" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+<span style="font-size: 12px; color: #8D8D93">Normal 58 · 2 below</span>
+</div>
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .12em; color: #8D8D93">RESTING HR</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">GARMIN</span></div>
+<div style="display: flex; align-items: baseline; gap: 4px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">52</span><span style="font-size: 13px; color: #8D8D93">bpm</span></div>
+<svg width="100%" height="26" viewBox="0 0 150 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,12 25,14 50,11 75,13 100,12 125,14 150,15" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+<span style="font-size: 12px; color: #8D8D93">Normal 53 · 1 below</span>
+</div>
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .12em; color: #8D8D93">BREATHING</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">POLAR</span></div>
+<div style="display: flex; align-items: baseline; gap: 4px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">14.2</span><span style="font-size: 13px; color: #8D8D93">/min</span></div>
+<svg width="100%" height="26" viewBox="0 0 150 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,13 25,12 50,14 75,13 100,13 125,12 150,13" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+<span style="font-size: 12px; color: #8D8D93">Normal 14.3 · steady</span>
+</div>
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .12em; color: #8D8D93">VO2MAX</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">GARMIN</span></div>
+<div style="display: flex; align-items: baseline; gap: 4px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1">52</span><span style="font-size: 13px; color: #8D8D93">ml/kg/min</span></div>
+<svg width="100%" height="26" viewBox="0 0 150 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,16 50,16 51,14 100,14 101,12 150,12" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+<span style="font-size: 12px; color: #8D8D93">Garmin estimate · +1 in 4 wk</span>
+</div>
+</div>
+
+<section style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px" aria-label="Sleep">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .12em">SLEEP</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">POLAR</span></div>
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 40px; line-height: 1">7h 04m</span><span style="font-size: 13px; color: #8D8D93">Normal 7h 21m</span></div>
+<div style="display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px" aria-hidden="true">
+<div style="flex: 82; background: #F5F5F2"></div><div style="flex: 91; background: #B4B4BA"></div><div style="flex: 251; background: #6E6E74"></div><div style="flex: 18; background: #3A3A3F"></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; font-size: 14px">
+<span style="display: flex; align-items: center; gap: 8px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #F5F5F2"></i>Deep <b style="margin-left: auto; font-weight: 600">1h 22m</b></span>
+<span style="display: flex; align-items: center; gap: 8px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #B4B4BA"></i>REM <b style="margin-left: auto; font-weight: 600">1h 31m</b></span>
+<span style="display: flex; align-items: center; gap: 8px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #6E6E74"></i>Light <b style="margin-left: auto; font-weight: 600">4h 11m</b></span>
+<span style="display: flex; align-items: center; gap: 8px"><i style="width: 10px; height: 10px; border-radius: 3px; background: #3A3A3F; outline: 1px solid #6E6E74"></i>Woken <b style="margin-left: auto; font-weight: 600">18m</b></span>
+</div>
+</section>
+
+<section style="border: 1px solid #2A2A2E; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px" aria-label="Polar scores">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .12em">POLAR'S SCORES</span>
+<span style="font-size: 12px; color: #8D8D93; padding-bottom: 6px">Polar's own calculation, not a measurement.</span>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #1E1E21"><span style="font-size: 15px">Sleep score</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px">79<small style="font-size: 14px; color: #8D8D93"> / 100</small></span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #1E1E21"><span style="font-size: 15px">Nightly Recharge</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px">OK<small style="font-size: 14px; color: #8D8D93"> · 4 of 6</small></span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 0"><span style="font-size: 15px">ANS charge</span><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px">+3.1<small style="font-size: 14px; color: #8D8D93"> on −10…+10</small></span></div>
+</section>
+
+<section style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px" aria-label="Activity">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .12em">ACTIVITY</span><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #8D8D93; border: 1px solid #3A3A3F; border-radius: 5px; padding: 1px 5px">POLAR</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">3,201</span><span style="font-size: 12px; color: #8D8D93">Steps so far</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 12px; border-left: 1px solid #2A2A2E"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">11,240</span><span style="font-size: 12px; color: #8D8D93">Steps yesterday</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-left: 12px; border-left: 1px solid #2A2A2E"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">612</span><span style="font-size: 12px; color: #8D8D93">Active kcal yest.</span></div>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid #2A2A2E">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .12em; color: #8D8D93; padding-top: 10px">SOURCES</span>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>Polar Loop · AccessLink</span><span style="color: #8D8D93">synced 07:02</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span>Garmin FR55 · via Intervals.icu</span><span style="color: #8D8D93">synced 07:02</span></div>
+<span style="font-size: 12px; color: #8D8D93">No values ignored last night. Each value shows the device it came from.</span>
+</div>
+</div>
+
+<nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 20px; box-sizing: border-box; background: #151517; border-top: 1px solid #2A2A2E; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))" aria-label="Tabs">
+<a href="Today.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: #8D8D93; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Today</a>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: #8D8D93; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"  aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Plan</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: #8D8D93; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Log</span>
+<span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: #8D8D93; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 20V11M12 20V5M18 20v-6"></path></svg>Progress</span>
+<span aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: #FFD60A; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"></path></svg>Wellness</span>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 6 }; }
+  renderVals() {
+    const raw = [
+      { w: 'T', n: 3, f: 0.78, label: 'Thu 3 Dec, HRV 55' },
+      { w: 'F', n: 4, f: 0.86, label: 'Fri 4 Dec, HRV 59' },
+      { w: 'S', n: 5, f: null, label: 'Sat 5 Dec, no data' },
+      { w: 'S', n: 6, f: 0.70, label: 'Sun 6 Dec, HRV 51' },
+      { w: 'M', n: 7, f: 0.82, label: 'Mon 7 Dec, HRV 57' },
+      { w: 'T', n: 8, f: 0.88, label: 'Tue 8 Dec, HRV 60' },
+      { w: 'W', n: 9, f: 0.93, label: 'Wed 9 Dec, HRV 63' },
+    ];
+    const C = 88;
+    const days = raw.map((d, i) => {
+      const on = this.state.sel === i;
+      return {
+        ...d,
+        track: d.f == null ? '3 4' : '88 0',
+        dash: d.f == null ? '0 88' : (d.f * C).toFixed(1) + ' ' + C,
+        color: on ? '#F5F5F2' : '#8D8D93',
+        btnStyle: 'height:76px;min-height:0;padding:4px 0;border-radius:12px;border:1px solid ' + (on ? '#3A3A3F' : 'transparent') + ';background:' + (on ? '#1E1E21' : 'transparent') + ';color:#F5F5F2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font:inherit',
+        pick: () => this.setState({ sel: i }),
+      };
+    });
+    return { days };
+  }
+}
+</script>
+</body>
+</html>
