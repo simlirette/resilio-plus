@@ -1,7 +1,7 @@
 // Wellness screens' rules (docs/design/hyrox-ui/wellness/wellness-handoff/README.md). Pure: no React, no I/O.
 // Missing stays missing: a field with no value is null here and "—" on screen, never 0.
 import { normalOf, type DayRow, type FlatDay, type Normal, type Source, type StateRow } from "../../supabase/functions/_shared/wellness";
-import { addDays, parseIso, toIso } from "./dates";
+import { addDays, daysBetween, parseIso, shortDate, toIso } from "./dates";
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -44,11 +44,12 @@ export function deltaText(delta: number, unit: string): string {
   return `${r} ${unit} ${delta > 0 ? "above" : "below"} your normal`;
 }
 
-/** "07:02" when `iso` is on `today` (local), else "Wed 07:02"; "never" when null. */
+/** "07:02" when `iso` is on `today` (local), "Wed 07:02" in the last week, else "9 Dec 07:02"; "never" when null. */
 export function timeLabel(iso: string | null | undefined, today: string): string {
   if (!iso) return "never";
   const d = new Date(iso), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return toIso(d) === today ? hm : `${DOW[d.getDay()]} ${hm}`;
+  const on = toIso(d);
+  return on === today ? hm : `${daysBetween(on, today) < 7 ? DOW[d.getDay()] : shortDate(on)} ${hm}`;
 }
 
 /** "Tue 8 → Wed 9" for the night ending on `day`. */

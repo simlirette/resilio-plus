@@ -37,6 +37,7 @@ describe("format", () => {
     const t = new Date(2026, 11, 9, 7, 2).toISOString();
     expect(timeLabel(t, "2026-12-09")).toBe("07:02");
     expect(timeLabel(t, "2026-12-10")).toBe("Wed 07:02");
+    expect(timeLabel(t, "2026-12-16")).toBe("9 Dec 07:02"); // a week on, the weekday alone is ambiguous
     expect(timeLabel(null, "2026-12-10")).toBe("never");
   });
 });
