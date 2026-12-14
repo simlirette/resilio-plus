@@ -706,3 +706,16 @@ Decisions:
 - e2e checks layout (chart height, clipped or wrapped labels): plain visibility checks missed a flattened chart.
 Open:
 - Athlete's OK to push + PR, then production and the iPhone check; hosted RLS check still optional.
+
+## 2026-12-14 [saved] — App renamed BASE, 2b live; project rename planned
+Goal: Release the Wellness tab; give the app, then the project, the name BASE.
+Decisions:
+- PR #24 merged; production verified (BASE title, manifest, icon, Supabase settings in the build).
+- App name BASE, "B" icon with the finish bar; HYROX stays where it means the sport. URL and storage keys unchanged.
+- Project rename plan: docs/superpowers-optimized/plans/2026-12-14-rename-to-base.md (A: PR, B: GitHub, C: folder by the athlete).
+- Python package stays `resilio`; `base` is added next to the `resilio` command, with twin allow/deny rules for the automation.
+Rejected:
+- Renaming the Google calendar now: tied to the privacy page and the consent screen; code alone would create a second calendar.
+Open:
+- Athlete's OK on the rename plan; Sunday automation task is not registered (register after the folder move).
+- 5 old e2e specs fail on main (history, offline-sync, workout): at least two depend on newer logs than the fixtures.
