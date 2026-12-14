@@ -1,5 +1,7 @@
 # Rename the project to BASE Implementation Plan
 
+> **ON HOLD (athlete, 2026-12-14): not worth it for now. Do not start without a new request.** Only the iPhone app is called BASE.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers-optimized:executing-plans (recommended here: the tasks are sequential) or superpowers-optimized:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The project is called BASE everywhere the athlete or the coach sees it, the command is `base`, and the repo and folder are `base-project`.

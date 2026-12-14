@@ -717,5 +717,5 @@ Decisions:
 Rejected:
 - Renaming the Google calendar now: tied to the privacy page and the consent screen; code alone would create a second calendar.
 Open:
-- Athlete's OK on the rename plan; Sunday automation task is not registered (register after the folder move).
+- Project rename ON HOLD (athlete: not worth it for now). Sunday automation task is not registered.
 - 5 old e2e specs fail on main (history, offline-sync, workout): at least two depend on newer logs than the fixtures.
