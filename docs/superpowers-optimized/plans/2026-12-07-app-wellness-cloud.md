@@ -1783,7 +1783,7 @@ Run: `poetry run resilio polar auth move-token` → `"moved": true`; `poetry run
 
 - [ ] **Step 6 🧑: Hosted RLS check** (optional, needs the DB URL from the dashboard): run `supabase/tests/wellness_rls.sql` with the hosted command from the header of `rls_smoke.sql`. Expected: `wellness RLS: all checks passed`.
 
-- [ ] **Step 7: Cron check** — next morning (or trigger once in the SQL editor: `select public.wellness_cron_tick();`), then in the SQL editor: `select source, last_success_at, last_error from public.wellness_sync_state;` → both sources with a fresh `last_success_at`.
+- [x] **Step 7: Cron check** (verified 2026-12-14: both sources succeeded at 09:00 UTC on Dec 13 and 14) — next morning (or trigger once in the SQL editor: `select public.wellness_cron_tick();`), then in the SQL editor: `select source, last_success_at, last_error from public.wellness_sync_state;` → both sources with a fresh `last_success_at`.
 
 ---
 

@@ -42,7 +42,7 @@ export default function HrvDetail({ w, day, today, onBack }: { w: WellnessData; 
           {RANGES.map((r) => <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{r} NIGHTS</button>)}
         </div>
 
-        <div className="w-chart" aria-hidden="true" style={{ gap: range === 90 ? 1 : 3 }}>
+        <div className={`w-chart${range === 90 ? " dense" : ""}`} aria-hidden="true" style={{ gap: range === 90 ? 1 : 3 }}>
           {bars.map((b) => b.hrv === null
             ? <div key={b.day} className="gap"><i /></div>
             : <div key={b.day} className={`bar${b.day === day ? " sel" : ""}`} style={{ height: pct(b.hrv) }} />)}

@@ -29,7 +29,7 @@ Deltas found in the review (handoff text is wrong or ambiguous; the code is the 
 4. **"Normal" copy.** `hrvNormal` = median of the nights *with a reading in the 28 calendar days before* the day, not "the last 28 nights that have a reading". Copy changed:
    - hero: `Normal 58 ms · median of 26 nights in the last 28`;
    - explainer: `The middle value of the nights with an HRV reading in the 28 days before. Nights with no reading are skipped, never counted as zero. It shows once 7 nights exist.`
-5. **Source label for Intervals steps/kcal.** Intervals.icu merges devices without provenance; for `steps`/`activeKcal` from `intervals` the tag is `VIA INTERVALS` (device unknown), not `POLAR · VIA INTERVALS`.
+5. **Source label for Intervals steps/kcal and resting HR** (resting HR added at approval, 2026-12-14: it equals Polar's sleeping HR on every day Intervals has one; code blocks below still say GARMIN). Intervals.icu merges devices without provenance; for `steps`/`activeKcal` from `intervals` the tag is `VIA INTERVALS` (device unknown), not `POLAR · VIA INTERVALS`.
 6. **Edge state 3 wording.** "Reconnect … on the PC" only when the error is a connection/token error (`reconnect|token rejected|isn't connected|not set up`). Other errors and staleness: `Polar hasn't answered since Mon 07:02. The app tries again at each sync.` The raw `last_error` is never shown.
 7. **Today card placement:** after the block-progress bar (`.blockp`), before the session card (the real Today has the block bar under the countdown).
 8. **HRV detail chart** ends at the selected day (so its bar is always shown). Bars are flex `<div>`s (no SVG stretching), gap 3 px for 14/28 nights and 1 px for 90.
@@ -79,7 +79,7 @@ Waves: **W1** Task 1 ∥ Task 3 · **W2** Task 2 · **W3** Task 4 · **W4** Task
 
 **Does NOT cover:** values outside BOUNDS (already dropped by the resolver), weighting by recency.
 
-- [ ] **Step 1: Write failing tests** — append to `src/lib/wellness.test.ts` (add `normalOf` to its import from `../../supabase/functions/_shared/wellness`):
+- [x] **Step 1: Write failing tests** — append to `src/lib/wellness.test.ts` (add `normalOf` to its import from `../../supabase/functions/_shared/wellness`):
 
 ```ts
 describe("normalOf", () => {
@@ -109,9 +109,9 @@ describe("normalOf", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `cd apps/hyrox && npx vitest run src/lib/wellness.test.ts` — Expected: FAIL, `normalOf` is not exported.
+- [x] **Step 2: Run** `cd apps/hyrox && npx vitest run src/lib/wellness.test.ts` — Expected: FAIL, `normalOf` is not exported.
 
-- [ ] **Step 3: Implement** — replace the `HrvNormal` type and `hrvNormal` function with:
+- [x] **Step 3: Implement** — replace the `HrvNormal` type and `hrvNormal` function with:
 
 ```ts
 /** A day as a flat record: `{ day, hrv: 58, ... }` (missing fields absent). */
@@ -141,9 +141,9 @@ export function hrvNormal(days: readonly { day: string; hrv?: number | null }[],
 }
 ```
 
-- [ ] **Step 4: Run** `npx vitest run src/lib/wellness.test.ts src/lib/wellness-run.test.ts` — Expected: PASS (old `hrvNormal` tests included). `npx tsc --noEmit` — Expected: no errors.
+- [x] **Step 4: Run** `npx vitest run src/lib/wellness.test.ts src/lib/wellness-run.test.ts` — Expected: PASS (old `hrvNormal` tests included). `npx tsc --noEmit` — Expected: no errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/supabase/functions/_shared/wellness.ts apps/hyrox/src/lib/wellness.test.ts
@@ -162,7 +162,7 @@ git commit -m "feat(wellness): normalOf for any field; hrvNormal wraps it"
 
 **Does NOT cover:** wear time / partial days (slice 3); time zones other than the device's (times show in local time).
 
-- [ ] **Step 1: Write failing tests** — `src/lib/wellnessview.test.ts`:
+- [x] **Step 1: Write failing tests** — `src/lib/wellnessview.test.ts`:
 
 ```ts
 import { describe, expect, it } from "vitest";
@@ -294,9 +294,9 @@ describe("sourceHealth / pageState", () => {
 });
 ```
 
-- [ ] **Step 2: Run** `cd apps/hyrox && npx vitest run src/lib/wellnessview.test.ts` — Expected: FAIL, module not found.
+- [x] **Step 2: Run** `cd apps/hyrox && npx vitest run src/lib/wellnessview.test.ts` — Expected: FAIL, module not found.
 
-- [ ] **Step 3: Implement** — `src/lib/wellnessview.ts`:
+- [x] **Step 3: Implement** — `src/lib/wellnessview.ts`:
 
 ```ts
 // Wellness screens' rules (docs/design/hyrox-ui/wellness/wellness-handoff/README.md). Pure: no React, no I/O.
@@ -499,9 +499,9 @@ export const lastUpdate = (states: readonly StateRow[]) =>
   states.map((s) => s.last_success_at).filter((s): s is string => !!s).sort().at(-1) ?? null;
 ```
 
-- [ ] **Step 4: Run** `npx vitest run src/lib/wellnessview.test.ts` — Expected: PASS. `npx tsc --noEmit` — Expected: clean.
+- [x] **Step 4: Run** `npx vitest run src/lib/wellnessview.test.ts` — Expected: PASS. `npx tsc --noEmit` — Expected: clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/src/lib/wellnessview.ts apps/hyrox/src/lib/wellnessview.test.ts
@@ -519,7 +519,7 @@ git commit -m "feat(app): wellness view rules (rings, normals, labels, edge stat
 
 **Does NOT cover:** client throttling (the function throttles to 15 min), retries, a sign-out cache wipe (single-athlete app, no sign-out in the UI today).
 
-- [ ] **Step 1: Write failing tests** — `src/lib/wellnessdata.test.ts`:
+- [x] **Step 1: Write failing tests** — `src/lib/wellnessdata.test.ts`:
 
 ```ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -565,9 +565,9 @@ describe("wellnessdata", () => {
 
   If vitest's environment has no `localStorage` (check `vite.config`/`vitest` `environment`), add `// @vitest-environment jsdom` at the top of this file only if `jsdom` is already a devDependency; otherwise stub: `vi.stubGlobal("localStorage", new Map-backed object)` with `getItem/setItem/clear`.
 
-- [ ] **Step 2: Run** `npx vitest run src/lib/wellnessdata.test.ts` — Expected: FAIL, module not found.
+- [x] **Step 2: Run** `npx vitest run src/lib/wellnessdata.test.ts` — Expected: FAIL, module not found.
 
-- [ ] **Step 3: Implement** — `src/lib/wellnessdata.ts`:
+- [x] **Step 3: Implement** — `src/lib/wellnessdata.ts`:
 
 ```ts
 // Wellness reads for the app (2a tables, RLS select-own) and the refresh call. Read-only: the app never writes them.
@@ -639,9 +639,9 @@ export function useWellness(today: string) {
 }
 ```
 
-- [ ] **Step 4: Run** `npx vitest run src/lib/wellnessdata.test.ts` and `npx tsc --noEmit` — Expected: PASS, clean.
+- [x] **Step 4: Run** `npx vitest run src/lib/wellnessdata.test.ts` and `npx tsc --noEmit` — Expected: PASS, clean.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/src/lib/wellnessdata.ts apps/hyrox/src/lib/wellnessdata.test.ts apps/hyrox/src/state/useWellness.ts
@@ -660,7 +660,7 @@ git commit -m "feat(app): wellness reads, refresh call and offline cache"
 
 **Does NOT cover:** the HRV page (Task 5), the Today card (Task 6).
 
-- [ ] **Step 1: Tokens** — in `tokens.css`, after `--loss`:
+- [x] **Step 1: Tokens** — in `tokens.css`, after `--loss`:
 
 ```css
   /* Wellness only (slice 2b): REM in the sleep bar, HRV bars except the selected night. */
@@ -670,9 +670,9 @@ git commit -m "feat(app): wellness reads, refresh call and offline cache"
 
   `index.css`: add `@import "./styles/wellness.css";` after the `history.css` import.
 
-- [ ] **Step 2: Icon** — `Icon.tsx`: add `| "pulse"` to `IconName` and to `STROKE`: `pulse: { d: ["M3 12h4l2-5 4 10 2-5h6"], w: 2, join: true },`.
+- [x] **Step 2: Icon** — `Icon.tsx`: add `| "pulse"` to `IconName` and to `STROKE`: `pulse: { d: ["M3 12h4l2-5 4 10 2-5h6"], w: 2, join: true },`.
 
-- [ ] **Step 3: Graphics** — `src/components/WellnessGraphics.tsx`:
+- [x] **Step 3: Graphics** — `src/components/WellnessGraphics.tsx`:
 
 ```tsx
 // Wellness gauges, day rings and sparklines. Decorative: the numbers are always in text next to them.
@@ -727,7 +727,7 @@ export function Spark({ points }: { points: (number | null)[] }) {
 }
 ```
 
-- [ ] **Step 4: CSS** — `src/styles/wellness.css` (tokens only; values from `mockups/Main.dc.html`, `Hrv.dc.html`, `Today.dc.html`, `States.dc.html`):
+- [x] **Step 4: CSS** — `src/styles/wellness.css` (tokens only; values from `mockups/Main.dc.html`, `Hrv.dc.html`, `Today.dc.html`, `States.dc.html`):
 
 ```css
 /* Wellness tab, HRV page, Today card (docs/design/hyrox-ui/wellness/wellness-handoff). Tokens only. */
@@ -820,7 +820,7 @@ export function Spark({ points }: { points: (number | null)[] }) {
 .w-ln .k { font-size: 12px; color: var(--text-3); }
 ```
 
-- [ ] **Step 5: Wellness screen** — `src/screens/Wellness.tsx`:
+- [x] **Step 5: Wellness screen** — `src/screens/Wellness.tsx`:
 
 ```tsx
 // Wellness tab (docs/design/hyrox-ui/wellness/wellness-handoff/screens/01 + 04). Read-only.
@@ -1016,7 +1016,7 @@ export default function Wellness({ w, today, day, setDay, onHrv }: {
 
   
 
-- [ ] **Step 6: Wire the tab** — `App.tsx`:
+- [x] **Step 6: Wire the tab** — `App.tsx`:
   - `type View = "today" | "plan" | "history" | "progress" | "wellness";`
   - `TABS`: append `{ v: "wellness", label: "Wellness", icon: "pulse" },`.
   - imports: `import Wellness from "./screens/Wellness";`, `import { useWellness } from "./state/useWellness";`.
@@ -1024,9 +1024,9 @@ export default function Wellness({ w, today, day, setDay, onHrv }: {
   - in `go()`, before `setView(v)`: `if (v === "wellness") { setWDay(today); void wellness.refresh(); }`.
   - in the view switch, before the final `LogList` branch: `) : view === "wellness" ? ( <Wellness w={wellness.data} today={today} day={wDay} setDay={setWDay} onHrv={() => {}} />`. (`onHrv` gets the page in Task 5.)
 
-- [ ] **Step 7: Verify** — `cd apps/hyrox && npm test && npm run build` — Expected: all tests pass, build clean. Then `npm run dev`, open http://127.0.0.1:5190 at 390×844, sign in, tap Wellness: five tabs, screen renders the data (or "No wellness data yet" on an empty local stack).
+- [x] **Step 7: Verify** — `cd apps/hyrox && npm test && npm run build` — Expected: all tests pass, build clean. Then `npm run dev`, open http://127.0.0.1:5190 at 390×844, sign in, tap Wellness: five tabs, screen renders the data (or "No wellness data yet" on an empty local stack).
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add apps/hyrox/src/styles/tokens.css apps/hyrox/src/index.css apps/hyrox/src/styles/wellness.css apps/hyrox/src/components/Icon.tsx \
@@ -1046,7 +1046,7 @@ git commit -m "feat(app): Wellness tab (week strip, HRV hero, tiles, sleep, scor
 
 **Does NOT cover:** tapping a bar to change the day; normals other than HRV on this page.
 
-- [ ] **Step 1: Page** — `src/screens/HrvDetail.tsx`:
+- [x] **Step 1: Page** — `src/screens/HrvDetail.tsx`:
 
 ```tsx
 // HRV detail (docs/design/hyrox-ui/wellness/wellness-handoff/screens/03). Full page over the tabs.
@@ -1137,11 +1137,11 @@ export default function HrvDetail({ w, day, today, onBack }: { w: WellnessData; 
 }
 ```
 
-- [ ] **Step 2: Wire** — `App.tsx`: `import HrvDetail from "./screens/HrvDetail";`; state `const [hrvOpen, setHrvOpen] = useState(false);`; in `go()` add `setHrvOpen(false);`; Wellness gets `onHrv={() => setHrvOpen(true)}`; with the other pages: `{hrvOpen && wellness.data && !openLog && <HrvDetail w={wellness.data} day={wDay} today={today} onBack={() => setHrvOpen(false)} />}`.
+- [x] **Step 2: Wire** — `App.tsx`: `import HrvDetail from "./screens/HrvDetail";`; state `const [hrvOpen, setHrvOpen] = useState(false);`; in `go()` add `setHrvOpen(false);`; Wellness gets `onHrv={() => setHrvOpen(true)}`; with the other pages: `{hrvOpen && wellness.data && !openLog && <HrvDetail w={wellness.data} day={wDay} today={today} onBack={() => setHrvOpen(false)} />}`.
 
-- [ ] **Step 3: Verify** — `npm test && npm run build`: pass. Dev server: Wellness → tap the hero → HRV page; 14/28/90 switch; back returns to Wellness.
+- [x] **Step 3: Verify** — `npm test && npm run build`: pass. Dev server: Wellness → tap the hero → HRV page; 14/28/90 switch; back returns to Wellness.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add apps/hyrox/src/screens/HrvDetail.tsx apps/hyrox/src/App.tsx
@@ -1160,7 +1160,7 @@ git commit -m "feat(app): HRV detail page (range, bars with gaps, normal line, r
 
 **Does NOT cover:** the card on the no-plan Today (only the plan Today gets it).
 
-- [ ] **Step 1: Card** — `src/components/LastNightCard.tsx`:
+- [x] **Step 1: Card** — `src/components/LastNightCard.tsx`:
 
 ```tsx
 // Today's "Last night" card (wellness-handoff/screens/02). Opens the Wellness tab on today.
@@ -1202,17 +1202,17 @@ export default function LastNightCard({ w, today, onOpen }: { w: WellnessData | 
 }
 ```
 
-- [ ] **Step 2: Slot** — `Today.tsx`: props gain `wellness: WellnessData | null; onWellness: () => void;` (import the type from `../lib/wellnessdata`, the card from `../components/LastNightCard`). Insert right after the `.blockp` `</div>`:
+- [x] **Step 2: Slot** — `Today.tsx`: props gain `wellness: WellnessData | null; onWellness: () => void;` (import the type from `../lib/wellnessdata`, the card from `../components/LastNightCard`). Insert right after the `.blockp` `</div>`:
 
 ```tsx
       <LastNightCard w={wellness} today={today} onOpen={onWellness} />
 ```
 
-- [ ] **Step 3: Wire** — `App.tsx` Today element: add `wellness={wellness.data} onWellness={() => go("wellness")}` (`go` already selects today and refreshes).
+- [x] **Step 3: Wire** — `App.tsx` Today element: add `wellness={wellness.data} onWellness={() => go("wellness")}` (`go` already selects today and refreshes).
 
-- [ ] **Step 4: Verify** — `npm test && npm run build`; existing `e2e/today-plan.spec.ts` still passes (`npm run e2e -- today-plan`; on an empty local stack the card is hidden, so Today is unchanged).
+- [x] **Step 4: Verify** — `npm test && npm run build`; existing `e2e/today-plan.spec.ts` still passes (`npm run e2e -- today-plan`; on an empty local stack the card is hidden, so Today is unchanged).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/src/components/LastNightCard.tsx apps/hyrox/src/screens/Today.tsx apps/hyrox/src/App.tsx
@@ -1231,7 +1231,7 @@ git commit -m "feat(app): Last night card on Today"
 
 **Does NOT cover:** the Edge Function in the local stack (not served there; the refresh call fails and the page shows the seeded rows — that is the "failed call" path).
 
-- [ ] **Step 1: Spec** — `e2e/wellness.spec.ts`:
+- [x] **Step 1: Spec** — `e2e/wellness.spec.ts`:
 
 ```ts
 // Wellness tab (wellness-handoff 01-03): tab → select a day → HRV page → back; Today card. Seeds wellness rows
@@ -1277,18 +1277,18 @@ test("Today card → Wellness tab → day → HRV page → back", async ({ page 
 
   Check the table columns against `supabase/migrations/20261208000000_wellness.sql` before running (column names, `resolved_at` default) and adjust the seed. If `dayLabel` gives a different format than `Mon 7 Dec`, match the aria-label to it.
 
-- [ ] **Step 2: Run** — local stack up (`pnpm dlx supabase start`, seed, set-password as in `e2e/stack.ts`), then `cd apps/hyrox && npm run e2e -- wellness today-plan` — Expected: PASS. Compare `test-results/screens/w01-wellness-full.png` and `w03-hrv.png` with `screens/01` and `03` (layout + copy).
+- [x] **Step 2: Run** — local stack up (`pnpm dlx supabase start`, seed, set-password as in `e2e/stack.ts`), then `cd apps/hyrox && npm run e2e -- wellness today-plan` — Expected: PASS. Compare `test-results/screens/w01-wellness-full.png` and `w03-hrv.png` with `screens/01` and `03` (layout + copy).
 
-- [ ] **Step 3: Docs** — `CLAUDE.md`, HYROX app section, under the `- Wellness: ...` line add:
+- [x] **Step 3: Docs** — `CLAUDE.md`, HYROX app section, under the `- Wellness: ...` line add:
 
 ```markdown
 - The app's Wellness tab (5th tab) and Today's "Last night" card read `wellness_days` / `wellness_sync_state`
   and call the `wellness` function on open; HRV normal = `normalOf` (median, 28 days, 7 nights). Read-only.
 ```
 
-- [ ] **Step 4: Full check** — `cd apps/hyrox && npm test && npm run build` — Expected: all pass.
+- [x] **Step 4: Full check** — `cd apps/hyrox && npm test && npm run build` — Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/hyrox/e2e/wellness.spec.ts CLAUDE.md

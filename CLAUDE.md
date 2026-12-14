@@ -516,6 +516,9 @@ resilio app signals --start <date> --end <date> # missed (incl. cancelled) / fla
 ```
 
 - Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them.
+- The app's Wellness tab (5th tab) and Today's "Last night" card read `wellness_days` / `wellness_sync_state`
+  and call the `wellness` function on open; HRV normal = `normalOf` (median, 28 days, 7 nights). Read-only.
+  Resting HR is tagged VIA INTERVALS: Garmin's value until Polar's sleeping HR replaces it in Intervals.icu.
 - Logs are the athlete's: a push never edits or deletes them (they link by id, no foreign key).
 - Race run pace is pushed only for a Singles goal (the pace table has no Doubles data); else "—".
 - Read `resilio app signals` (or the automation report) in weekly reviews: missed reasons, flags

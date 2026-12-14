@@ -696,3 +696,13 @@ Rejected:
 - Showing the raw last_error in the app.
 Open:
 - Athlete approval of the plan, then subagent execution.
+
+## 2026-12-14 [saved] — App wellness 2b built (Wellness tab)
+Goal: Wellness tab, HRV page and Today card in the HYROX app, on feat/wellness-tab (local, not pushed).
+Decisions:
+- Resting HR from Intervals tagged VIA INTERVALS: equals Polar's sleeping HR on every day Intervals has one.
+- An implausible morning resting HR was Garmin's early value; Intervals replaces it once Polar syncs. No filter added.
+- Selected day resets when the app wakes on a new day; syncs older than 7 days show their date.
+- e2e checks layout (chart height, clipped or wrapped labels): plain visibility checks missed a flattened chart.
+Open:
+- Athlete's OK to push + PR, then production and the iPhone check; hosted RLS check still optional.
