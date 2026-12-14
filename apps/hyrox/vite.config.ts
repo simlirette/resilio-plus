@@ -12,9 +12,9 @@ export default defineConfig({
       injectRegister: "auto",
       includeAssets: ["apple-touch-icon.png"],
       manifest: {
-        name: "HYROX Training",
-        short_name: "HYROX",
-        description: "Your coach's plan and your training log.",
+        name: "BASE",
+        short_name: "BASE",
+        description: "Your coach's plan, your training log and your wellness.",
         start_url: "/",
         scope: "/",
         display: "standalone",

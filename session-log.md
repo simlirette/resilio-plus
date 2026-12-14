@@ -682,3 +682,27 @@ Rejected:
 Open:
 - Check cron (05/07/09 UTC) wrote fresh wellness_sync_state; hosted RLS check optional.
 - Merge PR; then 2b design (Today card + Progress trends).
+
+## 2026-12-11 [saved] — App wellness 2b planned (Wellness tab)
+Goal: Build the design handoff's Wellness tab, HRV page and Today card in the HYROX app.
+Decisions:
+- No new design session: the handoff is complete; plan docs/superpowers-optimized/plans/2026-12-11-wellness-tab.md on feat/wellness-tab.
+- normalOf(field) = same rule as hrvNormal (median, 28 calendar days, 7 nights); copy says "nights in the last 28".
+- No "Open Polar Flow" button: no documented iOS URL scheme from a web app.
+- Intervals steps/kcal tagged VIA INTERVALS (device unknown); reconnect wording only for token/connection errors.
+- Commit per task on the branch (Resilio Sync reverts), despite the handoff's "don't commit".
+Rejected:
+- Handoff text "last 28 nights with a reading" (does not match the code).
+- Showing the raw last_error in the app.
+Open:
+- Athlete approval of the plan, then subagent execution.
+
+## 2026-12-14 [saved] — App wellness 2b built (Wellness tab)
+Goal: Wellness tab, HRV page and Today card in the HYROX app, on feat/wellness-tab (local, not pushed).
+Decisions:
+- Resting HR from Intervals tagged VIA INTERVALS: equals Polar's sleeping HR on every day Intervals has one.
+- An implausible morning resting HR was Garmin's early value; Intervals replaces it once Polar syncs. No filter added.
+- Selected day resets when the app wakes on a new day; syncs older than 7 days show their date.
+- e2e checks layout (chart height, clipped or wrapped labels): plain visibility checks missed a flattened chart.
+Open:
+- Athlete's OK to push + PR, then production and the iPhone check; hosted RLS check still optional.

@@ -174,20 +174,30 @@ export function resolveDay(rows: Pick<RawRow, "source" | "vals">[], priority: Re
   return Object.keys(out.src).length || Object.keys(out.rejected).length ? out : null;
 }
 
-export type HrvNormal =
+/** A day as a flat record: `{ day, hrv: 58, ... }` (missing fields absent). */
+export type FlatDay = { day: string; [field: string]: unknown };
+
+export type Normal =
   | { state: "building"; nights: number; need: number; today: number | null }
   | { state: "ready"; nights: number; median: number; today: number | null; delta: number | null };
+export type HrvNormal = Normal;
 
-/** Last night vs the median of the 28 nights before it; "ready" from 7 nights. Replaced by slice-3 baselines. */
-export function hrvNormal(days: { day: string; hrv?: number | null }[], onDay: string, window = 28, need = 7): HrvNormal {
+/** `field` on `onDay` vs the median of its values in the `window` calendar days before; "ready" from `need`
+ *  values. Missing days are skipped, never 0. Replaced by slice-3 baselines. */
+export function normalOf(days: readonly FlatDay[], field: string, onDay: string, window = 28, need = 7): Normal {
   const start = new Date(Date.parse(`${onDay}T00:00:00Z`) - window * 864e5).toISOString().slice(0, 10);
-  const prior = days.filter((d) => d.day >= start && d.day < onDay && isNum(d.hrv)).map((d) => d.hrv as number).sort((a, b) => a - b);
-  const t = days.find((d) => d.day === onDay)?.hrv;
+  const prior = days.filter((d) => d.day >= start && d.day < onDay && isNum(d[field])).map((d) => d[field] as number).sort((a, b) => a - b);
+  const t = days.find((d) => d.day === onDay)?.[field];
   const today = isNum(t) ? t : null;
   if (prior.length < need) return { state: "building", nights: prior.length, need, today };
   const mid = Math.floor(prior.length / 2);
   const median = prior.length % 2 ? prior[mid] : (prior[mid - 1] + prior[mid]) / 2;
   return { state: "ready", nights: prior.length, median, today, delta: today === null ? null : Math.round((today - median) * 10) / 10 };
+}
+
+/** Last night's HRV vs its normal (see normalOf). */
+export function hrvNormal(days: readonly { day: string; hrv?: number | null }[], onDay: string, window = 28, need = 7): HrvNormal {
+  return normalOf(days as readonly FlatDay[], "hrv", onDay, window, need);
 }
 
 // ---------------------------------------------------------------- handler

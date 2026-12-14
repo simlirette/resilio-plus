@@ -27,8 +27,8 @@ export default function SignIn() {
   return (
     <main className="signin">
       <div className="si-top">
-        <div className="brand"><h1>HYROX<br />TRAINING</h1></div>
-        <span className="lead">Your plan, your logs, one place. Sign in once on this phone.</span>
+        <div className="brand"><h1>BASE</h1></div>
+        <span className="lead">Your plan, your logs, your wellness. Sign in once on this phone.</span>
       </div>
       <form onSubmit={(ev) => { ev.preventDefault(); void signIn(); }}>
         <label><span>EMAIL</span>

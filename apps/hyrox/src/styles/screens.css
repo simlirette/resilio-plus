@@ -167,7 +167,7 @@
   .signin { min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: calc(96px + env(safe-area-inset-top)) 24px 40px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
   .signin .si-top { display: flex; flex-direction: column; gap: 14px; }
   .signin .brand { display: flex; align-items: center; gap: 14px; }
-  .signin .brand::before { content: ""; width: 5px; height: 64px; background: var(--accent); border-radius: 3px; }
+  .signin .brand::before { content: ""; width: 5px; height: 44px; background: var(--accent); border-radius: 3px; }
   .signin h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 48px; letter-spacing: 0.06em; line-height: 0.95; }
   .signin .lead { font-size: 15px; color: var(--text-3); line-height: 1.45; }
   .signin form { display: flex; flex-direction: column; gap: 14px; }

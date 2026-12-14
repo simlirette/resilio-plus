@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BOUNDS, DEFAULT_PRIORITY, FIELDS, hrvNormal, normalizeIntervals, normalizePolarActivities,
-  normalizePolarNights, normalizePolarRecharges, resolveDay, type RawRow,
+  normalizePolarNights, normalizePolarRecharges, normalOf, resolveDay, type RawRow,
 } from "../../supabase/functions/_shared/wellness";
 import sleep from "./__fixtures__/wellness/sleep.json";
 import recharge from "./__fixtures__/wellness/nightly_recharge.json";
@@ -98,5 +98,31 @@ describe("hrvNormal", () => {
   it("ignores nights older than 28 days and missing hrv", () => {
     const days = [{ day: "2029-11-01", hrv: 999 }, ...nights(7, "2030-01-01"), { day: "2030-01-08", hrv: null }];
     expect(hrvNormal(days, "2030-01-09")).toMatchObject({ state: "ready", nights: 7, median: 53 });
+  });
+});
+
+describe("normalOf", () => {
+  const days = (field: string, vals: (number | null)[], end = "2026-12-09") =>
+    vals.map((v, i) => {
+      const d = new Date(Date.parse(`${end}T00:00:00Z`) - (vals.length - 1 - i) * 864e5).toISOString().slice(0, 10);
+      return v == null ? { day: d } : { day: d, [field]: v };
+    });
+
+  it("is the median of the prior values of any field, today excluded", () => {
+    const n = normalOf(days("restingHR", [50, 52, 54, 56, 58, 60, 62, 99]), "restingHR", "2026-12-09");
+    expect(n).toEqual({ state: "ready", nights: 7, median: 56, today: 99, delta: 43 });
+  });
+  it("skips missing nights and stays building under 7", () => {
+    const n = normalOf(days("breathingRate", [14, null, 14.2, 14.4, null, 14.1, 14.3, 14.0]), "breathingRate", "2026-12-09");
+    expect(n).toEqual({ state: "building", nights: 5, need: 7, today: 14 });
+  });
+  it("only looks 28 calendar days back", () => {
+    const old = { day: "2026-11-01", sleepSecs: 1 };
+    const n = normalOf([old, ...days("sleepSecs", [25000, 25000, 25000, 25000, 25000, 25000, 25000, 26000])], "sleepSecs", "2026-12-09");
+    expect(n.state === "ready" && n.median).toBe(25000);
+  });
+  it("hrvNormal is normalOf(hrv)", () => {
+    const d = days("hrv", [50, 52, 54, 56, 58, 60, 62, 63]);
+    expect(hrvNormal(d, "2026-12-09")).toEqual(normalOf(d, "hrv", "2026-12-09"));
   });
 });
