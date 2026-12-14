@@ -45,6 +45,13 @@ async function openWith(page: Page, days: unknown[], states: unknown[]) {
   await expect(page.getByRole("heading", { name: "WELLNESS" })).toBeVisible();
 }
 
+/** Elements matching `sel` whose text is clipped or runs over more than one line. */
+const badText = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => {
+  const r = document.createRange(); r.selectNodeContents(e);
+  const lines = new Set(Array.from(r.getClientRects(), (b) => Math.round(b.top))).size;
+  return lines > 1 || e.scrollWidth > e.clientWidth + 1;
+}).map((e) => e.textContent));
+
 test("Today card → Wellness tab → day → HRV page → back; offline keeps the data", async ({ page, context }) => {
   await signIn(page);
   const card = page.getByRole("button", { name: /^Last night: HRV 59 ms/ });
@@ -57,6 +64,7 @@ test("Today card → Wellness tab → day → HRV page → back; offline keeps t
   await expect(page.getByRole("region", { name: "Resting HR 56 bpm" }).getByText("VIA INTERVALS")).toBeVisible();
   await expect(page.getByRole("region", { name: "VO2max no value" }).getByText("—")).toBeVisible();
   await shot(page, "w01-wellness", true);
+  expect(await badText(page, ".w-tile .w-lbl, .w-tag, .w-act .w-mute")).toEqual([]);
 
   await page.getByRole("button", { name: /^Mon 7 Dec, HRV 56/ }).click();
   await expect(page.getByText("Sun 6 → Mon 7")).toBeVisible();
@@ -69,6 +77,8 @@ test("Today card → Wellness tab → day → HRV page → back; offline keeps t
   await page.getByRole("button", { name: /^Thu 10 Dec, HRV 59/ }).click();
   await page.getByRole("button", { name: /Open HRV details/ }).click();
   await shot(page, "w03-hrv");
+  expect((await hrv.locator(".w-chart").boundingBox())!.height).toBe(150);
+  expect((await hrv.locator(".w-chart .bar.sel").boundingBox())!.height).toBeGreaterThan(50);
   await hrv.getByRole("button", { name: "90 NIGHTS" }).click();
   await expect(hrv.getByRole("button", { name: "90 NIGHTS" })).toHaveAttribute("aria-pressed", "true");
   await shot(page, "w03-hrv-90");
