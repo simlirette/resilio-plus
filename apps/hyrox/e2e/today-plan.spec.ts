@@ -9,7 +9,9 @@ test.beforeEach(async () => {
 
 test("sign in screen", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /HYROX\s*TRAINING/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "BASE", exact: true })).toBeVisible();
+  await expect(page).toHaveTitle("BASE");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "BASE"); // home-screen name
   await shot(page, "10-sign-in");
 });
 

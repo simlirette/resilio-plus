@@ -503,7 +503,7 @@ the athlete finished are written; a discarded or reopened log removes its file o
 
 ## HYROX app (coach link)
 
-The app (iPhone PWA) shows the plan and records what happened; the coach is the only planner.
+The app (iPhone PWA, named **BASE** on the phone; code and URL still say hyrox) shows the plan and records what happened; the coach is the only planner.
 Config: `config/secrets.local.yaml` → `hyrox_app` (service-role key; never printed, never in git).
 
 ```bash
