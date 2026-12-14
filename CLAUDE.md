@@ -142,8 +142,6 @@ resilio plan week --next
 resilio goal set --type 10k --date 2026-06-01 --time 00:45:00
 resilio approvals status
 resilio weather week --start YYYY-MM-DD  # Weekly forecast; use before any scheduling decision
-resilio calendar sync                    # Push plan to Google Calendar (runs + gym)
-resilio calendar sync --dry-run          # Preview sync without calling API
 resilio wellness sync                    # copy the cloud wellness (Polar + Intervals.icu via the `wellness` Edge Function) -> data/wellness/
 ```
 
@@ -515,6 +513,8 @@ resilio app signals --start <date> --end <date> # missed (incl. cancelled) / fla
                                                 # and notes from the app
 ```
 
+- Google Calendar is off (`google_calendar.enabled: false`, athlete's choice 2026-12-14): the app is the
+  calendar. Never ask the athlete to sign in to Google or report a calendar failure.
 - Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them.
 - The app's Wellness tab (5th tab) and Today's "Last night" card read `wellness_days` / `wellness_sync_state`
   and call the `wellness` function on open; HRV normal = `normalOf` (median, 28 days, 7 nights). Read-only.
@@ -590,7 +590,7 @@ as soon as possible after a missed start; only while the user is logged on). It 
 
 - **Precheck** (`weekly_gate.py precheck`, code, not the model): `resilio sync`, `resilio lift sync`
   (HYROX app logs), `resilio wellness sync` (copy of the cloud wellness — Polar + Intervals.icu fetched by the `wellness` Edge Function; failures, a stale > 36 h cloud sync and a stale Polar
-  are notes, never a stop), Google Calendar auth, plan snapshot, last week's app signals (missed / flagged /
+  are notes, never a stop), plan snapshot, last week's app signals (missed / flagged /
   notes, in `context.json` → `app` for the coach prompt; app done/missed marks win in the missed-sessions
   count), stop conditions -> `data/plans/auto_runs/<date>/context.json`.
 - **Coach** (`claude -p`, prompt `scripts/automation/weekly_adjust_prompt.md`, permissions
@@ -599,8 +599,8 @@ as soon as possible after a missed start; only while the user is logged on). It 
   HYROX). `weekly_gate.py check` enforces the limits; `weekly_gate.py approve` is the only way to
   approve (`approvals approve-week --note "standing approval – automated run"`); then the
   weekly-plan-apply steps and `plan week --week N` verification.
-- **Finalize** (`weekly_gate.py finalize`): audit vs snapshot (any drift -> roll back), calendar
-  sync and `resilio app push --week N` (also after a roll back, so the app matches the plan), report
+- **Finalize** (`weekly_gate.py finalize`): audit vs snapshot (any drift -> roll back),
+  `resilio app push --week N` (also after a roll back, so the app matches the plan), report
   `data/plans/auto_runs/YYYY-MM-DD.md`, log in `auto_runs/logs/`.
 
 **Standing approval limits**: macro plan never changed (phase, dates, recovery flag, hints copied
@@ -608,15 +608,14 @@ verbatim); weekly volume within +-10 % of the macro target; sessions may move, i
 lowered, never raised (quality count/types per hints, systemic load <= macro + 10 %); loads only
 from the tools; `plan validate-week` clean. **No Hevy push, ever** (program fixed for the mesocycle).
 
-**Stop conditions** (nothing applied, current plan kept, Calendar event "Resilio: review week N"
-on Sunday 18:00 with the reason): sync/auth failure (Strava, lifting/app, Google); app logs
+**Stop conditions** (nothing applied, current plan kept, reason in the report; BASE shows "Next week isn't planned
+yet" on Today from Sunday noon): sync/auth failure (Strava, lifting/app); app logs
 unreadable; validate-week errors or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory
 or activity notes (last 7 days); an app session flagged for the coach whose note has a health word
 (unflagged app notes go to the coach, who blocks on a real problem); more than half of last week's
 due sessions missed; no approved macro plan or next week beyond it.
 
-Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply, no calendar
-writes; the generated week is pushed to the app as a preview only, or for real to a staging login
+Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply; the generated week is pushed to the app as a preview only, or for real to a staging login
 when `RESILIO_APP_STAGING_EMAIL` is set; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:
 `.\scripts\automation\register_task.ps1 [-Unregister]`. In a coach session, read the latest
 report when the athlete asks what the automation did.

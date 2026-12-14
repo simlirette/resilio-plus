@@ -36,7 +36,10 @@ system:
   metrics_stale_hours: 24
 
 # Google Calendar (resilio calendar sync). Timezone drives event offsets (DST-aware).
+# Off since 2026-12-14: the athlete reads the plan in the BASE app. true = sync after each plan write again
+# (then run `resilio calendar auth`).
 google_calendar:
+  enabled: false
   timezone: Europe/Prague    # athlete's current location (Prague semester); was America/Toronto
   # Prague class schedule: Mon 10:45-14:00 + 17:45-21:00, Tue 8:30-18:30, Wed 11:30-17:30.
   # Runs before class, gym in the free window after; >=4 h between a run and a gym session.

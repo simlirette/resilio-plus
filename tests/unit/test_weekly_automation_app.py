@@ -64,7 +64,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(gate, "PLAN_PATH", plan_path)
     monkeypatch.setattr(gate, "APPROVALS_PATH", approvals)
     monkeypatch.setattr(gate, "AUTO_RUNS", tmp_path / "auto_runs")
-    monkeypatch.setattr(gate, "google_auth_check", lambda: {"ok": True, "message": "Google Calendar authorized"})
+    monkeypatch.setattr(gate, "google_enabled", lambda: False)
+    monkeypatch.setattr(gate, "google_auth_check", lambda: pytest.fail("Google is off: it must not be contacted"))
     state = {"signals": _signals(), "calls": [], "memories": [], "activities": []}
 
     def fake_cli(args, timeout=900, env=None):
@@ -105,6 +106,24 @@ def test_precheck_syncs_lifting_from_the_app_without_a_hevy_key(env, monkeypatch
     ctx = _precheck(env)
     assert ctx["sync"]["lifting"]["ok"] and "hevy" not in ctx["sync"]
     assert not any("Hevy" in b or "Lifting" in b for b in ctx["blockers"])
+
+
+def test_google_is_only_checked_when_on(env, monkeypatch):
+    ctx = _precheck(env)
+    assert "google_calendar" not in ctx["sync"] and not any("Google" in b for b in ctx["blockers"])
+    monkeypatch.setattr(gate, "google_enabled", lambda: True)
+    monkeypatch.setattr(gate, "google_auth_check", lambda: {"ok": False, "message": "expired"})
+    assert "Google Calendar auth failed: expired" in _precheck(env)["blockers"]
+
+
+def test_blocked_run_with_google_off_makes_no_calendar_alert(env, monkeypatch):
+    env["signals"] = _signals(flagged_note="Calf pain at 2 km, stopped")
+    _precheck(env)
+    monkeypatch.setattr("resilio.cli.commands.calendar.create_alert_event", lambda *a, **k: pytest.fail("no alert"))
+    assert gate.cmd_finalize(argparse.Namespace(run_date="2026-12-06", mode="dry", coach_exit=None, coach_skipped=True)) == 0
+    report = gate.report_path_for(gate.date(2026, 12, 6), "dry").read_text(encoding="utf-8")
+    assert "would block" in report and "Calendar" not in report
+    assert "BASE shows" in report
 
 
 def test_precheck_puts_app_signals_in_context_and_window(env):

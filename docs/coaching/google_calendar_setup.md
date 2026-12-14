@@ -1,5 +1,8 @@
 # Google Calendar Setup
 
+> **Off since 2026-12-14:** the BASE app shows the plan. To use Google Calendar again, set
+> `google_calendar.enabled: true` in `config/settings.yaml`, then follow this page.
+
 Push your training plan (runs + gym) to a dedicated Google Calendar so you get
 notifications on your iPhone before every session.
 

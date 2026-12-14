@@ -188,3 +188,9 @@ def load_config(repo_root: Optional[Path] = None) -> ConfigResult:
         )
 
     return Config(settings=settings, secrets=secrets, loaded_at=datetime.now())
+
+
+def google_calendar_enabled(repo_root: Optional[Path] = None) -> bool:
+    """True when the plan is synced to Google Calendar (settings ``google_calendar.enabled``, default off)."""
+    cfg = load_config(repo_root)
+    return not isinstance(cfg, ConfigError) and cfg.settings.google_calendar.enabled

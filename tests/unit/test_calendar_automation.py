@@ -30,7 +30,7 @@ def _future_week(week_number: int) -> SimpleNamespace:
 
 
 def test_sync_current_plan_targets_changed_week_beyond_default_window(monkeypatch, tmp_path):
-    settings = GoogleCalendarSettings()
+    settings = GoogleCalendarSettings(enabled=True)
     weeks = [_future_week(1), _future_week(5)]
     plan = SimpleNamespace(weeks=weeks)
     client = MagicMock()
@@ -184,3 +184,21 @@ def test_plan_update_from_automatically_syncs_all_changed_weeks(monkeypatch, tmp
         week_numbers=[4, 5],
         interactive_auth=False,
     )
+
+
+def test_calendar_is_off_by_default_and_never_contacts_google(monkeypatch, tmp_path):
+    """The athlete's calendar is the BASE app since 2026-12-14: a plan write must not report a Google failure."""
+    monkeypatch.setattr(
+        calendar_commands, "load_config",
+        lambda _root: SimpleNamespace(settings=SimpleNamespace(google_calendar=GoogleCalendarSettings())),
+    )
+    google = MagicMock()
+    monkeypatch.setattr("resilio.core.google_calendar.GoogleCalendarClient", google)
+
+    synced = calendar_commands.sync_current_plan(tmp_path, week_numbers=[1])
+    alert = calendar_commands.create_alert_event(
+        tmp_path, on_date="2026-12-20", at_time="18:00", title="Review", description="why")
+
+    assert synced.ok and synced.data["enabled"] is False and "off" in synced.message
+    assert alert.ok and alert.data == {"enabled": False, "created": False}
+    google.assert_not_called()

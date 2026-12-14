@@ -44,6 +44,12 @@ def _get_client_and_settings(repo_root: Path):
     return client, settings
 
 
+CALENDAR_OFF = (
+    "Google Calendar is off: the BASE app shows the plan "
+    "(set google_calendar.enabled: true in config/settings.yaml to use it again)"
+)
+
+
 def sync_current_plan(
     repo_root: Path,
     weeks: Optional[int] = None,
@@ -78,6 +84,8 @@ def sync_current_plan(
         )
 
     settings = config_result.settings.google_calendar
+    if not settings.enabled:
+        return create_success_envelope(message=CALENDAR_OFF, data={"enabled": False, "weeks_synced": 0})
     plan = get_current_plan()
     if isinstance(plan, PlanError):
         return create_error_envelope(
@@ -266,6 +274,8 @@ def create_alert_event(
             data={"next_steps": "Run: resilio init"},
         )
     settings = config_result.settings.google_calendar
+    if not settings.enabled:
+        return create_success_envelope(message=CALENDAR_OFF, data={"enabled": False, "created": False})
     tz = settings.timezone
     start = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo(tz))
     end = start + timedelta(minutes=duration_min)

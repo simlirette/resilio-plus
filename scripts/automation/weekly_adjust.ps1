@@ -1,13 +1,14 @@
 # Unattended weekly plan run (Task Scheduler, Sunday 07:30).
 #
 #   .\scripts\automation\weekly_adjust.ps1            # live run
-#   .\scripts\automation\weekly_adjust.ps1 -DryRun    # no approval, no apply, no calendar writes
+#   .\scripts\automation\weekly_adjust.ps1 -DryRun    # no approval, no apply
 #
-# 1. weekly_gate.py precheck : syncs (Strava, Hevy), Google auth, plan snapshot, stop conditions
+# 1. weekly_gate.py precheck : syncs (Strava, app logs, wellness), plan snapshot, stop conditions
 # 2. claude -p               : designs next week within the standing-approval limits
 #                              (skipped on a live run when a stop condition is already hit)
-# 3. weekly_gate.py finalize : audit vs snapshot (rollback on drift), calendar sync,
-#                              "Resilio: review week N" event when blocked, report
+# 3. weekly_gate.py finalize : audit vs snapshot (rollback on drift), push to the app, report
+#                              (blocked: the week stays empty and the app says so on Today)
+# Google Calendar (auth, sync, review event) only when google_calendar.enabled is true.
 #
 # Report : data/plans/auto_runs/YYYY-MM-DD[.dry-run].md
 # Log    : data/plans/auto_runs/logs/YYYY-MM-DD[.dry-run].log
@@ -64,7 +65,7 @@ $claude = (Get-Command claude.cmd -ErrorAction SilentlyContinue).Source
 if (-not $claude) { $claude = (Get-Command claude -ErrorAction SilentlyContinue).Source }
 
 # --- 1. precheck -------------------------------------------------------------
-Write-Log "precheck: sync Strava + Hevy, Google auth, stop conditions"
+Write-Log "precheck: sync Strava + app logs, stop conditions"
 $preOut = & $python $gate precheck --run-date $RunDate --mode $mode 2>&1
 $preExit = $LASTEXITCODE
 $preOut | ForEach-Object { Write-Log "  $_" }

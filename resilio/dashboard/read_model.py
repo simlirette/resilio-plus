@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional
 import yaml
 
 from resilio.api.lifting import get_lift_volume, is_lift_error
+from resilio.core.config import google_calendar_enabled
 from resilio.core.lifting.analysis import e1rm
 from resilio.core.lifting.catalog import HEVY_TO_GROUP
 from resilio.core.lifting.store import LiftingStore
@@ -582,6 +583,8 @@ def sources_page(today: date, google_production: bool) -> dict:
          "last_sync": _short_time(token_time), "last_sync_note": "Token refresh" if token_time else "",
          "latest": None, "records": None},
     ]
+    if not _safe(google_calendar_enabled, False):
+        connections = [c for c in connections if c["source"] != "Google Calendar"]
     return {
         "connections": connections,
         "malformed": loaders.scan_malformed(),

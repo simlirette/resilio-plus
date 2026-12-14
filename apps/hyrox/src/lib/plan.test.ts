@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN, log } from "./fixtures";
 import {
-  assemblePlan, currentPhase, exerciseTarget, findPlanned, logIdFor, runTitle, segmentTarget,
+  assemblePlan, currentPhase, exerciseTarget, findPlanned, logIdFor, planNotice, runTitle, segmentTarget,
   sessionsOn, statusOf, weekIndexOf, weekProgress,
 } from "./plan";
 
@@ -74,5 +74,29 @@ describe("plan", () => {
     expect(p.weeks[0].workouts.map((w) => w.id)).toEqual(["w_1"]);
     expect(p.weeks[0].strength_sessions).toHaveLength(1);
     expect(p.weeks[0].hyrox_sessions).toEqual([]);
+  });
+});
+
+describe("planNotice (a week the Sunday run left empty)", () => {
+  // 2 weeks: 30 Nov-6 Dec planned, 7-13 Dec as given.
+  const two = (planned: boolean) => ({ ...PLAN, weeks: [PLAN.weeks[0], {
+    ...PLAN.weeks[1], start_date: "2026-12-07", end_date: "2026-12-13", strength_sessions: [], hyrox_sessions: [],
+    workouts: planned ? PLAN.weeks[0].workouts : [],
+  }] });
+  it("waits until Sunday noon, then says next week is empty", () => {
+    expect(planNotice(two(false), "2026-12-05", 20)).toBeNull();
+    expect(planNotice(two(false), "2026-12-06", 11)).toBeNull();
+    expect(planNotice(two(false), "2026-12-06", 12)).toMatchObject({ title: "Next week isn't planned yet" });
+  });
+  it("keeps saying it once the empty week has started", () =>
+    expect(planNotice(two(false), "2026-12-07", 8)).toMatchObject({ title: "This week isn't planned yet" }));
+  it("is silent when the week has sessions", () => {
+    expect(planNotice(two(true), "2026-12-06", 18)).toBeNull();
+    expect(planNotice(two(true), "2026-12-09", 8)).toBeNull();
+  });
+  it("says when the plan is over, and nothing before it starts", () => {
+    expect(planNotice(two(true), "2026-12-13", 12)).toMatchObject({ title: "Your plan ends today" });
+    expect(planNotice(two(true), "2026-12-15", 8)).toMatchObject({ title: "Your plan has ended" });
+    expect(planNotice(two(true), "2026-11-20", 8)).toBeNull();
   });
 });

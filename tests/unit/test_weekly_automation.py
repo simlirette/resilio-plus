@@ -303,7 +303,7 @@ def test_approve_week_cli_saves_note(tmp_path, monkeypatch):
 
 
 def _patch_config(monkeypatch):
-    settings = GoogleCalendarSettings(timezone="Europe/Prague")
+    settings = GoogleCalendarSettings(enabled=True, timezone="Europe/Prague")
     monkeypatch.setattr(
         calendar_commands,
         "load_config",

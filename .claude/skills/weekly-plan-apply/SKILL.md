@@ -65,12 +65,13 @@ checklist. Do NOT attempt to fix the JSON — return the error to the main agent
 resilio plan populate --from-json <APPROVED_FILE> --validate
 ```
 If this fails (exit code ≠ 0), include the full error output in a blocking checklist.
-The command automatically synchronizes the changed week to Google Calendar. Check
+Google Calendar is off by default (the app shows the plan): `data.calendar_sync` then says
+`ok: true, enabled: false` and there is nothing to report. When it is on, check
 `data.calendar_sync.ok` in the response. If it is `false`, the plan is already
 saved: return a blocking checklist for the Calendar failure and do NOT populate
 the week again.
 
-**Step 3.4 — Push the week to the HYROX app (always, next to the calendar sync):**
+**Step 3.4 — Push the week to the HYROX app (always):**
 ```bash
 resilio app push --week <WEEK_NUMBER>
 ```
