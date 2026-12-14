@@ -187,7 +187,7 @@ function Shell() {
         <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
       ) : view === "today" ? (
         <Today today={today} {...act} onMissed={onMissed} onExtra={() => setExtraOpen(true)} onSettings={() => setSettingsOpen(true)}
-          onDetail={(s) => setDetail({ s, from: "Today" })} />
+          onDetail={(s) => setDetail({ s, from: "Today" })} wellness={wellness.data} onWellness={() => go("wellness")} />
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
       ) : view === "progress" ? (

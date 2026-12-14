@@ -5,8 +5,10 @@ import { sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
 import {
   cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
 } from "../lib/planview";
+import type { WellnessData } from "../lib/wellnessdata";
 import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
 import { Icon } from "../components/Icon";
+import LastNightCard from "../components/LastNightCard";
 import SyncBadge from "../components/SyncBadge";
 import SessionAction, { type ActionHandlers } from "../components/SessionAction";
 import { Title } from "../components/workout/parts";
@@ -50,8 +52,9 @@ function Card({ s, today }: { s: SessionRef; today: string }) {
   );
 }
 
-export default function Today({ today, onExtra, onDetail, onSettings, ...act }: {
+export default function Today({ today, onExtra, onDetail, onSettings, wellness, onWellness, ...act }: {
   today: string; onExtra: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
+  wellness: WellnessData | null; onWellness: () => void;
 } & ActionHandlers) {
   const { plan, logs } = useApp();
   if (!plan) return <div className="scr"><div className="head-row"><h1 className="race-name">{dayLabel(today).toUpperCase()}</h1><SyncMini /></div><NoPlan /></div>;
@@ -81,6 +84,7 @@ export default function Today({ today, onExtra, onDetail, onSettings, ...act }: 
         <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>
         <div className="bar"><div className="fill" style={{ width: `${h.pct}%` }} /></div>
       </div>
+      <LastNightCard w={wellness} today={today} onOpen={onWellness} />
 
       {list.length ? list.map((s) => (
         <div key={s.id} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
