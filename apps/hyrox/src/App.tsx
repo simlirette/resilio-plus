@@ -14,6 +14,7 @@ import { CancelSheet, MoveSheet, StravaSheet } from "./components/PlannedActions
 import { Sheet2 } from "./components/workout/parts";
 import WorkoutScreen from "./components/workout/WorkoutScreen";
 import ExerciseHistory from "./screens/ExerciseHistory";
+import HrvDetail from "./screens/HrvDetail";
 import { LoggedRun, LoggedSession } from "./screens/LoggedSession";
 import LogList from "./screens/LogList";
 import LogScreen from "./screens/LogScreen";
@@ -86,6 +87,7 @@ function Shell() {
   /** Day selected in the Wellness tab; back to today when the app wakes up on a new day. */
   const [wDay, setWDay] = useState(today);
   useEffect(() => setWDay(today), [today]);
+  const [hrvOpen, setHrvOpen] = useState(false);
   const [view, setView] = useState<View>("today");
   const [open, setOpen] = useState<Open>(null);
   const [planUi, setPlanUiState] = useState<PlanUi>(() => ({ view: "week", week: 0, month: weekMonth(today), day: today }));
@@ -150,6 +152,7 @@ function Shell() {
     setLogPage(null);
     setLiftPage(null);
     setStationPage(null);
+    setHrvOpen(false);
     setSettingsOpen(false);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     if (v === "wellness") { setWDay(today); void wellness.refresh(); }
@@ -190,7 +193,7 @@ function Shell() {
       ) : view === "progress" ? (
         <Progress today={today} onLift={setLiftPage} onStation={setStationPage} />
       ) : view === "wellness" ? (
-        <Wellness w={wellness.data} today={today} day={wDay} setDay={setWDay} onHrv={() => {}} />
+        <Wellness w={wellness.data} today={today} day={wDay} setDay={setWDay} onHrv={() => setHrvOpen(true)} />
       ) : (
         <LogList today={today} onOpen={(id) => viewLog(id, "Log")} />
       )}
@@ -201,6 +204,7 @@ function Shell() {
         ? <LoggedRun l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />
         : <LoggedSession l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />)}
       {stationPage && !openLog && <StationHistory row={stationPage} onBack={() => setStationPage(null)} />}
+      {hrvOpen && wellness.data && !openLog && <HrvDetail w={wellness.data} day={wDay} today={today} onBack={() => setHrvOpen(false)} />}
       {settingsOpen && !openLog && <Settings onBack={() => setSettingsOpen(false)} />}
       {liftPage && !openLog && <ExerciseHistory templateId={liftPage} today={today} onBack={() => setLiftPage(null)} />}
 
