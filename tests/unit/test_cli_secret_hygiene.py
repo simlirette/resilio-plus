@@ -106,7 +106,7 @@ def test_calendar_sync_token_exchange_failure_returns_auth_envelope(
         calendar_commands,
         "load_config",
         lambda _root: SimpleNamespace(
-            settings=SimpleNamespace(google_calendar=GoogleCalendarSettings()),
+            settings=SimpleNamespace(google_calendar=GoogleCalendarSettings(enabled=True)),
             secrets=secrets,
         ),
     )

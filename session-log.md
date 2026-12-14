@@ -719,3 +719,14 @@ Rejected:
 Open:
 - Project rename ON HOLD (athlete: not worth it for now). Sunday automation task is not registered.
 - 5 old e2e specs fail on main (history, offline-sync, workout): at least two depend on newer logs than the fixtures.
+
+## 2026-12-14 [saved] — Google Calendar off; Sunday automation readiness
+Goal: Get the weekly automation ready without Google (athlete: the app is the calendar now).
+Decisions:
+- `google_calendar.enabled` (default false), same pattern as Hevy: code kept, no auth check, sync or review event.
+- The review event is replaced by a notice on Today, computed in the app (week empty from Sunday noon, or plan over): also covers a PC that was off.
+- Fixed `guardrails suggest-weekly-target` (API layer did not pass `macro_prev2_km`).
+Rejected:
+- Publishing the Google app to keep sign-ins longer than 7 days: no longer needed.
+Open:
+- PR, dry run, then register the Windows task (never registered; no live run yet). Macro plan ends 2027-01-03.
