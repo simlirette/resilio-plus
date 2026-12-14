@@ -1,5 +1,5 @@
 // Plan → sessions, statuses and target text. Pure; ported from apps/hyrox-v0.
-import { cap, fmtS } from "./dates";
+import { addDays, cap, fmtS, parseIso } from "./dates";
 import type {
   HyroxPrep, HyroxSegment, HyroxSession, Kind, LogMap, Phase, Plan, PlannedExercise, PlannedSession, PlanWeek,
   RunWorkout, SessionRef, StrengthSession,
@@ -59,6 +59,22 @@ export function findPlanned(plan: Plan, id: string): PlannedSession | null {
 
 export function weekSessions(w: PlanWeek): PlannedSession[] {
   return [...w.workouts, ...w.strength_sessions, ...w.hyrox_sessions];
+}
+
+export interface PlanNotice { title: string; text: string }
+
+/** Says on Today that the coach's Sunday run left a week empty (blocked, or the PC was off), or that the plan is over.
+ *  The run starts Sunday 07:30, so next week is judged from Sunday noon. */
+export function planNotice(plan: Plan, today: string, hour: number): PlanNotice | null {
+  const end = plan.weeks.at(-1)?.end_date;
+  if (!end) return null;
+  const ahead = parseIso(today).getDay() === 0 && hour >= 12;
+  const day = ahead ? addDays(today, 1) : today;
+  if (day > end)
+    return { title: today > end ? "Your plan has ended" : "Your plan ends today", text: "Ask your coach on the PC for the next one." };
+  const w = plan.weeks[weekIndexOf(plan, day)];
+  if (!w || weekSessions(w).length) return null;
+  return { title: `${ahead ? "Next" : "This"} week isn't planned yet`, text: "Open your coach on the PC to plan it." };
 }
 
 export function weekProgress(w: PlanWeek, logs: LogMap) {

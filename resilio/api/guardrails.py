@@ -281,6 +281,7 @@ def suggest_weekly_target(
     is_recovery_transition: bool = False,
     actual_prev2_km: Optional[float] = None,
     prev2_is_recovery: bool = False,
+    macro_prev2_km: Optional[float] = None,
 ) -> Union[WeeklyTargetSuggestion, GuardrailsError]:
     """Re-anchor next week's volume target to actual (not planned) previous week.
 
@@ -305,6 +306,7 @@ def suggest_weekly_target(
             macro_next_km=macro_next_km, run_days=run_days,
             is_recovery_transition=is_recovery_transition,
             actual_prev2_km=actual_prev2_km, prev2_is_recovery=prev2_is_recovery,
+            macro_prev2_km=macro_prev2_km,
         )
     except ValueError as e:
         return GuardrailsError(error_type="calculation_failed",

@@ -54,6 +54,7 @@ def test_progress_strength_and_sets(athlete, volume):
 def test_sources_connections(athlete, monkeypatch):
     from resilio.core import wellness_store
     wellness_store.write_state({"sources": {"polar": {"last_success_at": "2030-01-10T08:00:00+00:00"}}})
+    monkeypatch.setattr(read_model, "google_calendar_enabled", lambda: True)
     data = read_model.sources_page(TODAY, google_production=False)
     rows = {c["source"]: c for c in data["connections"]}
     assert rows["Strava"]["status"] == "Connected"
@@ -63,6 +64,11 @@ def test_sources_connections(athlete, monkeypatch):
     assert rows["Intervals.icu"]["note"] == "Cloud copy"
     assert rows["Google Calendar"]["note"] == "App in Testing mode"
     assert "super-secret-value" not in str(data)
+
+
+def test_sources_leave_google_out_when_it_is_off(athlete, monkeypatch):
+    monkeypatch.setattr(read_model, "google_calendar_enabled", lambda: False)
+    assert "Google Calendar" not in {c["source"] for c in read_model.sources_page(TODAY, False)["connections"]}
 
 
 def test_sources_intervals_not_connected(athlete, monkeypatch):
@@ -81,6 +87,7 @@ def test_sources_reports_stale_wellness_and_failures(athlete, monkeypatch):
     state = athlete / "data" / "state" / "dashboard_sync.json"
     state.parent.mkdir(parents=True)
     state.write_text('{"results": {"Strava": {"ok": false, "error": "Rate limited. Try again in 15 minutes."}}}', encoding="utf-8")
+    monkeypatch.setattr(read_model, "google_calendar_enabled", lambda: True)
     data = read_model.sources_page(TODAY, google_production=True)
     rows = {c["source"]: c for c in data["connections"]}
     assert "Sleep and HRV stopped on 1 Jan" in rows["Intervals.icu"]["provides_note"]

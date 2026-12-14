@@ -5,7 +5,7 @@ whether a plan may be applied lives here, in code, so a model mistake can
 never widen the standing approval:
 
     precheck  sync Strava + lifting (HYROX app; Hevy only when enabled), check
-              Google auth, snapshot the plan, read the app's missed / flagged
+              Google auth (only when Google Calendar is on), snapshot the plan, read the app's missed / flagged
               sessions and notes, evaluate every stop condition
               -> <run_dir>/context.json
     check     verify a generated week JSON against the standing-approval
@@ -14,9 +14,10 @@ never widen the standing approval:
     approve   re-run check, then record the approval with the standing note
               (live runs only; the coach has no direct approve permission)
     finalize  audit the plan against the snapshot (roll back on any drift),
-              sync the calendar and push the week to the HYROX app, create the
-              "review" event when blocked, and write
-              data/plans/auto_runs/<date>[.dry-run].md
+              push the week to the HYROX app, and write
+              data/plans/auto_runs/<date>[.dry-run].md (+ calendar sync and a
+              "review" event when Google Calendar is on). A blocked week stays
+              empty and the app says so on Today
 
 Run with the coach CLI's interpreter: poetry run python scripts/automation/weekly_gate.py ...
 Secrets are never read or printed here; the CLI reads HEVY_API_KEY etc. itself.
@@ -211,6 +212,13 @@ def report_path_for(run_date: date, mode: str) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def google_enabled() -> bool:
+    """Google Calendar is optional and off by default (settings google_calendar.enabled)."""
+    from resilio.core.config import google_calendar_enabled
+
+    return google_calendar_enabled(REPO)
+
+
 def google_auth_check() -> dict[str, Any]:
     try:
         from resilio.core.config import ConfigError, load_config
@@ -381,10 +389,11 @@ def cmd_precheck(args: argparse.Namespace) -> int:
             if isinstance(warning, str):
                 notes.append(f"Wellness: {warning}")
 
-    google = google_auth_check()
-    sync["google_calendar"] = google
-    if not google["ok"]:
-        blockers.append(f"Google Calendar auth failed: {google['message']}")
+    if google_enabled():
+        google = google_auth_check()
+        sync["google_calendar"] = google
+        if not google["ok"]:
+            blockers.append(f"Google Calendar auth failed: {google['message']}")
     ctx["sync"] = sync
 
     # 2. macro plan + target week
@@ -767,7 +776,7 @@ def _bullets(items: list[str], empty: str = "none") -> str:
 def push_week_to_app(
     mode: str, status: str, week_no: Optional[int], rolled_back: bool, run_dir: Path, decision: dict
 ) -> Optional[dict]:
-    """Week N to the HYROX app, next to the calendar sync.
+    """Week N to the HYROX app.
 
     live: after an apply (or a roll back, so the app matches the restored plan).
     dry: the generated week is not in the plan, so it is pushed from its JSON: as a preview
@@ -847,7 +856,8 @@ def cmd_finalize(args: argparse.Namespace) -> int:
             restore_snapshot(run_dir)
             rolled_back = True
 
-    if mode == "live" and week_no and (status == "applied" or rolled_back):
+    use_calendar = google_enabled()
+    if use_calendar and mode == "live" and week_no and (status == "applied" or rolled_back):
         env = sync_current_plan(REPO, week_numbers=[week_no], interactive_auth=False)
         calendar = {"ok": env.ok, "message": env.message}
         if status == "applied" and not env.ok:
@@ -858,7 +868,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         reasons.append(f"App push failed after apply: {app_push['message']}")
 
     alert: Optional[dict] = None
-    if status in ("blocked", "would_block"):
+    if use_calendar and status in ("blocked", "would_block"):
         title = f"Resilio: review week {week_no if week_no else '?'}"
         description = "Automated weekly run did not apply next week.\n\n" + "\n".join(f"- {r}" for r in reasons)
         description += f"\n\nReport: {report_path_for(run_date, mode).relative_to(REPO)}"
@@ -945,7 +955,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     lines.append("")
     lines.append("## Outcome")
     if mode == "dry":
-        lines.append("- Dry run: no approval recorded, nothing applied, no calendar writes, no Hevy push, no app write for the athlete.")
+        lines.append("- Dry run: no approval recorded, nothing applied, no Hevy push, no app write for the athlete.")
     elif status == "applied":
         lines.append(f"- Approved ({STANDING_NOTE}) and applied week {week_no}. Hevy program unchanged (no push).")
     else:
@@ -956,6 +966,12 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     if app_push:
         where = {"athlete": "", "staging": " to the STAGING login", "preview": " (preview, nothing written)"}[app_push["target"]]
         lines.append(f"- App push (week {week_no}){where}: {'ok' if app_push['ok'] else 'FAILED'} - {app_push['message']}")
+    if status in ("blocked", "would_block"):
+        lines.append(
+            "- The sessions already planned for that week stay."
+            if target.get("already_populated")
+            else "- The week stays empty: BASE shows \"Next week isn't planned yet\" on Today from Sunday noon."
+        )
     if alert:
         verb = "would create" if mode == "dry" else ("created" if alert["ok"] else "FAILED to create")
         lines.append(f"- Calendar alert: {verb} \"{alert['title']}\" on {alert['date']} {alert['time']} - {alert['message']}")

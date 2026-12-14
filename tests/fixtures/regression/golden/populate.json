@@ -5,11 +5,12 @@
       "baseline_vdot": 45.0,
       "calendar_sync": {
         "data": {
-          "next_steps": "Run: resilio calendar auth"
+          "enabled": false,
+          "weeks_synced": 0
         },
-        "error_type": "auth",
-        "message": "<path>",
-        "ok": false,
+        "error_type": null,
+        "message": "Google Calendar is off: the BASE app shows the plan (set google_calendar.enabled: true in config/settings.yaml to use it again)",
+        "ok": true,
         "schema_version": "1.0"
       },
       "conflict_policy": "ask_each_time",
@@ -514,7 +515,7 @@
       ]
     },
     "error_type": null,
-    "message": "Populated 1 weeks with workouts; plan saved but Google Calendar sync failed",
+    "message": "Populated 1 weeks with workouts",
     "ok": true,
     "schema_version": "1.0"
   }

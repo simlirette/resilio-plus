@@ -1,7 +1,7 @@
 // 02 Today: race, days to race, block progress, today's session card(s) + START, Tomorrow, week stats.
 import { addDays, dayLabel } from "../lib/dates";
 import { movedLine } from "../lib/overrides";
-import { sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
+import { planNotice, sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
 import {
   cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
 } from "../lib/planview";
@@ -65,6 +65,7 @@ export default function Today({ today, onExtra, onDetail, onSettings, wellness, 
   const week = wi >= 0 ? plan.weeks[wi] : null;
   const km = week ? runKm(week, logs) : null;
   const prog = week ? weekProgress(week, logs) : null;
+  const notice = planNotice(plan, today, new Date().getHours());
 
   return (
     <div className="scr">
@@ -84,6 +85,12 @@ export default function Today({ today, onExtra, onDetail, onSettings, wellness, 
         <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>
         <div className="bar"><div className="fill" style={{ width: `${h.pct}%` }} /></div>
       </div>
+      {notice && (
+        <section className="w-card w-alert" role="status" aria-label={notice.title}>
+          <h2><Icon name="info" size={20} />{notice.title}</h2>
+          <p className="w-mute" style={{ fontSize: 14 }}>{notice.text}</p>
+        </section>
+      )}
       <LastNightCard w={wellness} today={today} onOpen={onWellness} />
 
       {list.length ? list.map((s) => (

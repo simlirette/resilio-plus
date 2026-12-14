@@ -10,7 +10,7 @@ The launch message gives `MODE` (`dry` or `live`), `RUN_DATE` and `RUN_DIR`.
 ## What already happened
 
 The wrapper ran `scripts/automation/weekly_gate.py precheck` before you started:
-Strava sync, `lift sync` (HYROX app logs -> lifting history), Google Calendar auth, a
+Strava sync, `lift sync` (HYROX app logs -> lifting history), a
 snapshot of the plan, what the athlete logged in the HYROX app last week, and every stop
 condition (ACWR, missed sessions, injury/illness/pain notes, macro coverage).
 Read `RUN_DIR/context.json` first. It holds the target week, the macro target, the
@@ -96,8 +96,8 @@ Anything outside the allowed commands is denied; do not try to work around a den
       `poetry run resilio plan populate --from-json RUN_DIR/weekly_plan_wN.json --validate`,
       then `poetry run resilio plan week --week N` and confirm `workouts` is non-empty.
       Skip the Hevy push step and the HYROX app push step (`resilio app push` is denied
-      here). Do not re-populate on a calendar error.
-   The wrapper runs the calendar sync and the HYROX app push for week N and the final audit
+      here).
+   The wrapper runs the HYROX app push for week N and the final audit
    after you exit.
 
 ## Write before you exit (always, also when blocked)

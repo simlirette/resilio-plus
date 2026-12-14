@@ -75,8 +75,9 @@ class SystemSettings(BaseModel):
 
 
 class GoogleCalendarSettings(BaseModel):
-    """Google Calendar sync configuration."""
+    """Google Calendar sync configuration. Off: the BASE app shows the plan (athlete, 2026-12-14)."""
 
+    enabled: bool = False
     credentials_path: str = "credentials.json"
     token_path: str = "data/google_calendar/token.json"
     state_path: str = "data/google_calendar/state.json"

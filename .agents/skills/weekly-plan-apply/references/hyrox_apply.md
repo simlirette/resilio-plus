@@ -9,4 +9,4 @@ Everything in `SKILL.md` applies unchanged. For a week with HYROX sessions:
   `workouts` (and `strength_sessions` when planned).
 - **No Hevy push for HYROX.** HYROX sessions are logged as Strava activities (named "HYROX …" or with a
   station keyword) with session RPE. `resilio lift push` stays reserved for lifting program changes.
-- The calendar sync after populate includes the HYROX events (segments listed in each description).
+- When Google Calendar is on, the sync after populate includes the HYROX events (segments listed in each description).

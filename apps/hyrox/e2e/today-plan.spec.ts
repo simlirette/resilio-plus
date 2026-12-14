@@ -99,3 +99,14 @@ test("Plan: week/month switch, week nav, month day, session details for lifting,
   await det.getByRole("button", { name: "START SESSION" }).click();
   await expect(page.getByRole("timer", { name: "Workout time" })).toBeVisible();
 });
+
+test("Today says when the coming week was left empty, from Sunday noon", async ({ page }) => {
+  await page.clock.setSystemTime(new Date("2026-12-06T10:00:00"));
+  await signIn(page);
+  await expect(page.getByText("BASE · WEEK 1 OF 20")).toBeVisible();
+  await expect(page.getByText("Next week isn't planned yet")).toHaveCount(0);
+  await page.clock.setSystemTime(new Date("2026-12-06T12:05:00"));
+  await page.reload();
+  await expect(page.getByRole("status", { name: "Next week isn't planned yet" })).toContainText("Open your coach on the PC");
+  await shot(page, "02-today-week-not-planned", true);
+});

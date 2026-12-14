@@ -13,7 +13,7 @@ resilio plan validate-week --file <APPROVED_FILE>
 
 # 2. Persist
 resilio plan populate --from-json <APPROVED_FILE> --validate
-# The changed week is synchronized to Google Calendar automatically.
+# Google Calendar is off by default; when it is on, the changed week is synchronized automatically.
 # Confirm data.calendar_sync.ok is true; do not run a separate sync command.
 
 # 3. Confirm (workouts must be non-empty)
