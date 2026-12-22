@@ -68,14 +68,16 @@ test("plan a HYROX session for today with 2 rounds; Today shows it; delete it", 
   await signIn(page);
   await planIt(page, null, "HYROX", "");
   await page.getByRole("button", { name: "+ Add block" }).click();
-  await page.getByRole("button", { name: "MAIN", exact: true }).click();
+  const blockSheet = page.getByRole("dialog", { name: "Edit block" });
+  await blockSheet.getByLabel("Rounds").fill("2");
+  await blockSheet.getByLabel("Rounds").blur();
+  await blockSheet.getByRole("button", { name: "DONE" }).click();
   for (const st of ["Run", "Wall balls"]) {
     await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByLabel("Exercise name (block)").fill(st);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
+    await page.getByRole("dialog", { name: "Edit exercise" }).getByRole("button", { name: "DONE" }).click();
   }
-  await page.getByLabel("Rounds").fill("2");
-  await page.getByLabel("Rounds").blur();
   await shot(page, "plan-hyrox");
   await expect.poll(async () => (await mine())?.payload.items?.map((x) => `${x.round}:${x.label}`))
     .toEqual(["1:Run", "1:Wall balls", "2:Run", "2:Wall balls"]);

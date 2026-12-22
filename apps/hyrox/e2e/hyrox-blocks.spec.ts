@@ -24,39 +24,37 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
   await sheet.getByLabel("Name (optional)").fill("Engine");
   await sheet.getByRole("button", { name: "PLAN IT" }).click();
 
-  const addEx = async (name: string) => {
+  const blockSheet = page.getByRole("dialog", { name: "Edit block" });
+  const exSheet = page.getByRole("dialog", { name: "Edit exercise" });
+  const typeIn = async (where: typeof blockSheet, label: string, v: string) => { await where.getByLabel(label).fill(v); await where.getByLabel(label).blur(); };
+  const addBlock = async (name: string, opts: { rounds?: string; rest?: string; optional?: boolean } = {}) => {
+    await page.getByRole("button", { name: "+ Add block" }).click();
+    await typeIn(blockSheet, "Block name", name);
+    if (opts.rounds) await typeIn(blockSheet, "Rounds", opts.rounds);
+    if (opts.rest) await typeIn(blockSheet, "Rest after each round", opts.rest);
+    if (opts.optional) await blockSheet.getByLabel(/Optional/).check();
+    await blockSheet.getByRole("button", { name: "DONE" }).click();
+  };
+  const addEx = async (name: string, set: { unit?: string; amount?: string; kg?: string; note?: string } = {}) => {
     await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByLabel("Exercise name (block)").fill(name);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
+    if (set.unit) await exSheet.getByRole("group", { name: "Unit" }).getByRole("button", { name: set.unit }).click();
+    if (set.amount) await typeIn(exSheet, "Amount", set.amount);
+    if (set.kg) await typeIn(exSheet, "Kg", set.kg);
+    if (set.note) await typeIn(exSheet, "Note", set.note);
+    await exSheet.getByRole("button", { name: "DONE" }).click();
   };
-  // Warm-up: Air Squats 20 s
-  await page.getByRole("button", { name: "+ Add block" }).click();
-  await page.getByRole("button", { name: "WARM-UP", exact: true }).click();
-  await addEx("Air Squats");
-  await page.getByRole("group", { name: "Air Squats unit" }).getByRole("button", { name: "TIME" }).click();
-  await page.getByLabel("Air Squats amount").fill("20");
-  await page.getByLabel("Air Squats amount").blur();
-  // Main: 3 rounds, rest 1:30; Row 1000 m @2k+10"; Wall Balls 21,15,9 @ 6 kg
-  await page.getByRole("button", { name: "+ Add block" }).click();
-  await page.getByRole("button", { name: "MAIN", exact: true }).click();
-  await page.getByLabel("Block name").fill("Row Conditioning");
-  await page.getByLabel("Block name").blur();
-  await addEx("Row");
-  await page.getByLabel("Row amount").fill("1000");
-  await page.getByLabel("Row amount").blur();
-  await page.getByLabel("Row note").fill('@2k+10"');
-  await page.getByLabel("Row note").blur();
-  await addEx("Wall Balls");
-  await page.getByLabel("Wall Balls amount").fill("21,15,9");
-  await page.getByLabel("Wall Balls amount").blur();
-  await page.getByLabel("Wall Balls kg").fill("6");
-  await page.getByLabel("Wall Balls kg").blur();
-  await page.getByLabel("Rounds").fill("3");
-  await page.getByLabel("Rounds").blur();
-  await page.getByLabel("Rest after each round").fill("1:30");
-  await page.getByLabel("Rest after each round").blur();
-  await page.getByRole("button", { name: "+ Add block" }).click();
-  await page.getByRole("button", { name: "COOL-DOWN", exact: true }).click();
+  // 1 Warm-up (optional): Air Squats 20 s
+  await addBlock("Warm-up", { optional: true });
+  await addEx("Air Squats", { unit: "TIME", amount: "20" });
+  // 2 Row Conditioning: 3 rounds, rest 1:30; Row 1000 m @2k+10"; Wall Balls 21,15,9 @ 6 kg
+  await addBlock("Row Conditioning", { rest: "1:30" });
+  await addEx("Row", { amount: "1000", note: '@2k+10"' });
+  await addEx("Wall Balls", { amount: "21,15,9", kg: "6" });
+  await expect(page.getByRole("button", { name: "Edit Wall Balls" })).toContainText("21, 15, 9 reps · 6 kg");
+  // 3 Cool-down (optional)
+  await addBlock("Cool-down", { optional: true });
   await shot(page, "hyrox-blocks-builder");
 
   await expect.poll(async () => (await mine())?.payload.blocks?.map((b) => [b.name, b.rounds, b.rest_seconds, b.optional]))
@@ -76,7 +74,7 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
   await expect(page.getByText('1000 m · @2k+10"').first()).toBeVisible();
   await expect(page.getByText("6 kg · 21 reps")).toBeVisible();
   await expect(page.getByText("6 kg · 9 reps")).toBeVisible();
-  await expect(page.getByText(/rest 1:30 after each round/)).toBeVisible();
+  await expect(page.getByText(/3 rounds · Rest 1:30 after each round/)).toBeVisible();
   await shot(page, "hyrox-blocks-live", true);
   await expect.poll(async () => { const l = await mine(); return l && [l.status, l.payload.items!.find((x) => x.label === "Air Squats")?.done]; })
     .toEqual(["in_progress", true]);

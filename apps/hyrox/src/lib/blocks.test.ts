@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
-  addBlock, addBlockItem, amountsText, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
   setItemKg, skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
 import { resultsFromLog } from "../../supabase/functions/_shared/watch";
@@ -36,17 +36,15 @@ describe("blocksOf: old payloads are derived", () => {
 });
 
 describe("building blocks", () => {
-  it("presets: warm-up first (optional), cool-down last, main in between", () => {
-    let l = addBlock(plan(), "main", "b1", T);
-    l = addBlock(l, "cooldown", "b2", T);
-    l = addBlock(l, "warmup", "b0", T);
-    l = addBlock(l, "custom", "b3", T);
-    expect(l.payload.blocks!.map((b) => [b.id, b.name, b.section, b.optional])).toEqual([
-      ["b0", "Warm-up", "warmup", true], ["b1", "Main", "main", false], ["b3", "Block", "main", false], ["b2", "Cool-down", "cooldown", true]]);
+  it("a new block is called Workout and goes last", () => {
+    let l = addBlock(plan(), "b1", T);
+    l = addBlock(l, "b2", T);
+    expect(l.payload.blocks!.map((b) => [b.id, b.name, b.optional, b.rounds, b.rest_seconds])).toEqual([
+      ["b1", "Workout", false, 1, 0], ["b2", "Workout", false, 1, 0]]);
   });
 
   it("exercises are added to every round; rounds copy round 1 and drop extra rounds", () => {
-    let l = addBlock(plan(), "main", "b1", T);
+    let l = addBlock(plan(), "b1", T);
     l = addBlockItem(l, "b1", "Row", T);
     l = addBlockItem(l, "b1", { title: "Bench Press (Barbell)", template_id: "BENCH" }, T);
     l = setBlockRounds(l, "b1", 3, T);
@@ -64,14 +62,14 @@ describe("building blocks", () => {
   });
 
   it("amounts: one value for all rounds or one per round (the last repeats); kg; unit and note on every round", () => {
-    let l = setBlockRounds(addBlockItem(addBlock(plan(), "main", "b1", T), "b1", "Wall Balls", T), "b1", 4, T);
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "b1", T), "b1", "Wall Balls", T), "b1", 4, T);
     l = setAmounts(l, "b1", 0, [21, 15, 9], T);
     expect(l.payload.items!.map((x) => x.reps)).toEqual([21, 15, 9, 9]);
     expect(amountsText(l, "b1", 0)).toBe("21,15,9,9");
     l = setAmounts(l, "b1", 0, [20], T);
     expect(amountsText(l, "b1", 0)).toBe("20");
     // more amounts than rounds: the block gets those rounds; added rounds copy the last round
-    let g = setAmounts(addBlockItem(addBlock(plan(), "main", "g", T), "g", "Wall Balls", T), "g", 0, [21, 15, 9], T);
+    let g = setAmounts(addBlockItem(addBlock(plan(), "g", T), "g", "Wall Balls", T), "g", 0, [21, 15, 9], T);
     expect([g.payload.blocks![0].rounds, amountsText(g, "g", 0)]).toEqual([3, "21,15,9"]);
     g = setBlockRounds(g, "g", 4, T);
     expect(amountsText(g, "g", 0)).toBe("21,15,9,9");
@@ -86,7 +84,7 @@ describe("building blocks", () => {
   });
 
   it("block settings; rest after an item: its own, or the block's at the end of a round, none at the very end", () => {
-    let l = addBlock(plan(), "main", "b1", T);
+    let l = addBlock(plan(), "b1", T);
     l = updateBlock(l, "b1", { name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60 }, T);
     l = addBlockItem(addBlockItem(l, "b1", "Bench Press", T), "b1", "Pike Push Ups", T);
     l = updateBlockItem(l, "b1", 0, { rest_seconds: 60 }, T);
@@ -96,7 +94,7 @@ describe("building blocks", () => {
   });
 
   it("START: amounts typed while planning become placeholders, also time and calories", () => {
-    let l = addBlockItem(addBlockItem(addBlock(plan(), "main", "b1", T), "b1", "Air Squats", T), "b1", "SkiErg", T);
+    let l = addBlockItem(addBlockItem(addBlock(plan(), "b1", T), "b1", "Air Squats", T), "b1", "SkiErg", T);
     l = updateBlockItem(l, "b1", 0, { unit: "seconds" }, T);
     l = setAmounts(l, "b1", 0, [20], T);
     l = updateBlockItem(l, "b1", 1, { unit: "calories" }, T);
@@ -110,14 +108,14 @@ describe("building blocks", () => {
 
 describe("live", () => {
   it("skipBlock: an optional block's items are marked done without a time", () => {
-    let l = addBlockItem(addBlock(plan(), "warmup", "w", T), "w", "Air Squats", T);
-    l = addBlockItem(addBlock(l, "main", "m", T), "m", "Wall Balls", T);
+    let l = addBlockItem(addBlock(plan(), "w", T), "w", "Air Squats", T);
+    l = addBlockItem(addBlock(l, "m", T), "m", "Wall Balls", T);
     l = skipBlock(l, "w", T);
     expect(l.payload.items!.map((x) => [x.label, x.done, x.duration_seconds])).toEqual([["Air Squats", true, null], ["Wall Balls", false, null]]);
   });
 
   it("the station board / watch read stations and runs only, never other exercises", () => {
-    let l = addBlockItem(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Bench Press", T), "m", "SkiErg", T);
+    let l = addBlockItem(addBlockItem(addBlock(plan(), "m", T), "m", "Bench Press", T), "m", "SkiErg", T);
     l = { ...l, status: "done", payload: { ...l.payload, items: l.payload.items!.map((x) => ({ ...x, done: true, duration_seconds: 60 })) } };
     expect(resultsFromLog(l as never).map((r) => r.station)).toEqual(["skierg"]);
   });
@@ -125,7 +123,7 @@ describe("live", () => {
 
 describe("review fixes", () => {
   it("a coach station planned in reps stays reps; an own farmers carry is metres", () => {
-    const base = addBlockItem(addBlock(plan(), "main", "m", T), "m", "Farmers Carry", T).payload.items![0];
+    const base = addBlockItem(addBlock(plan(), "m", T), "m", "Farmers Carry", T).payload.items![0];
     expect(itemUnit(base)).toBe("distance");
     const coach = { ...base, unit: undefined, ph: { ...base.ph, reps: 20, distance_meters: null } };
     expect(itemUnit(coach)).toBe("reps");
@@ -133,7 +131,7 @@ describe("review fixes", () => {
   });
 
   it("live add: only rounds not done yet get the new exercise", () => {
-    let l = setBlockRounds(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Row", T), "m", 3, T);
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "m", T), "m", "Row", T), "m", 3, T);
     l = { ...l, payload: { ...l.payload, items: l.payload.items!.map((x, i) => ({ ...x, done: i < 2 })) } };
     const a = addBlockItem(l, "m", "Wall Balls", T, { live: true });
     expect(a.payload.items!.map((x) => `${x.round}:${x.label}:${x.done}`)).toEqual(
@@ -143,17 +141,48 @@ describe("review fixes", () => {
   });
 
   it("switching the unit clears the other amounts (no phantom reps on a timed item)", () => {
-    let l = setAmounts(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Wall Balls", T), "m", 0, [20], T);
+    let l = setAmounts(addBlockItem(addBlock(plan(), "m", T), "m", "Wall Balls", T), "m", 0, [20], T);
     l = updateBlockItem(l, "m", 0, { unit: "seconds" }, T);
     const x = l.payload.items![0];
     expect([x.unit, x.reps, x.ph.reps, x.duration_seconds]).toEqual(["seconds", null, null, null]);
   });
 
   it("an item without a block (older app) joins the last main block instead of being lost", () => {
-    let l = addBlockItem(addBlock(plan(), "main", "m", T), "m", "Row", T);
+    let l = addBlockItem(addBlock(plan(), "m", T), "m", "Row", T);
     const stray = { ...l.payload.items![0], block_id: undefined, label: "Stray" };
     l = { ...l, payload: { ...l.payload, items: [...l.payload.items!, stray] } };
     expect(blocksOf(l)[0].items.map(({ x }) => x.label)).toEqual(["Row", "Stray"]);
     expect(addBlockItem(l, "m", "Ski", T).payload.items!.map((x) => x.label)).toContain("Stray");
+  });
+});
+
+describe("lean display", () => {
+  it("amountLine: ENDUR style", () => {
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "b", T), "b", "Wall Balls", T), "b", 3, T);
+    l = setItemKg(setAmounts(l, "b", 0, [21, 15, 9], T), "b", 0, 6, T);
+    l = updateBlockItem(l, "b", 0, { target_text: "Pro weight" }, T);
+    expect(amountLine(l, "b", 0)).toBe("21, 15, 9 reps · 6 kg · Pro weight");
+    l = addBlockItem(l, "b", "Easy Run", T);
+    l = updateBlockItem(l, "b", 1, { unit: "seconds" }, T);
+    l = setAmounts(l, "b", 1, [300], T);
+    expect(amountLine(l, "b", 1)).toBe("5 min");
+    l = setAmounts(l, "b", 1, [90], T);
+    expect(amountLine(l, "b", 1)).toBe("90 s");
+    l = updateBlockItem(l, "b", 1, { unit: "max" }, T);
+    expect(amountLine(l, "b", 1)).toBe("max reps");
+  });
+
+  it("blockMinutes: timed blocks, EMOM, AMRAP; null when a part has no time", () => {
+    let l = setBlockRounds(addBlockItem(addBlockItem(addBlock(plan(), "b", T), "b", "Tempo Bike", T), "b", "Easy Bike", T), "b", 10, T);
+    l = updateBlockItem(updateBlockItem(l, "b", 0, { unit: "seconds" }, T), "b", 1, { unit: "seconds" }, T);
+    l = setAmounts(setAmounts(l, "b", 0, [90], T), "b", 1, [30], T);
+    expect(blockMinutes(l, "b")).toBe(20);
+    l = updateBlock(l, "b", { rest_seconds: 60 }, T);
+    expect(blockMinutes(l, "b")).toBe(29);
+    expect(blockMinutes(updateBlock(l, "b", { type: "amrap", cap_seconds: 600 }, T), "b")).toBe(10);
+    expect(blockMinutes(updateBlock(l, "b", { type: "emom", interval_seconds: 60 }, T), "b")).toBe(10);
+    expect(blockMinutes(addBlockItem(l, "b", "Bench Press", T), "b")).toBeNull();
+    const short = setAmounts(updateBlockItem(addBlockItem(addBlock(plan(), "s", T), "s", "Air Squats", T), "s", 0, { unit: "seconds" }, T), "s", 0, [20], T);
+    expect(blockMinutes(short, "s")).toBe(1);
   });
 });

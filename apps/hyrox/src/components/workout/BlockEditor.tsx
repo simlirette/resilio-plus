@@ -1,22 +1,23 @@
-// Builder of a HYROX session in blocks (ENDUR format): planning mode, saved sessions. Blocks fold to one line; the
-// open one shows its settings (name, rounds, rest, optional, Normal / EMOM / AMRAP) and its exercises (unit, amount or
-// one amount per round, kg, each side, note, own rest). "+ Add exercise" uses the same picker as lifting.
+// HYROX session builder, lean (ENDUR screens): numbered block cards (name · Optional · min); one open at a time
+// shows "N rounds · Rest after each round ✎" and its exercises ("Tempo Bike   90 s"). Editing happens in two small
+// sheets: the block (name, rounds, rest, optional, Normal / EMOM / AMRAP) and the exercise (unit, amount or one per
+// round, kg, note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
 import { useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amountsText, blocksOf, itemUnit, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem, setAmounts,
-  setBlockRounds, setItemKg, updateBlock, updateBlockItem,
+  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
+  setAmounts, setBlockRounds, setItemKg, updateBlock, updateBlockItem,
 } from "../../lib/blocks";
 import { fmtS, parseDuration } from "../../lib/dates";
 import type { HyroxBlock, ItemUnit, LastIndex, SessionLog } from "../../lib/types";
 import { NumInput } from "../ui";
 import ExercisePicker from "./ExercisePicker";
-import { ConfirmSheet } from "./parts";
+import { Sheet2 } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
 const UNITS: { u: ItemUnit; label: string }[] = [
-  { u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "METRES" }, { u: "calories", label: "CAL" }, { u: "max", label: "MAX" },
+  { u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }, { u: "calories", label: "CAL" }, { u: "max", label: "MAX" },
 ];
 
 /** "1:30" → 90 s; a plain number is seconds ("40" → 0:40); "" → null. */
@@ -27,24 +28,37 @@ const secs = (t: string): number | null => {
 };
 const mmss = (s: number | null | undefined) => (s ? fmtS(s) : "");
 
-/** A text box that commits on blur / Enter (names, notes, "21,15,9", "1:30"). */
-function TextIn({ label, value, placeholder, onCommit, mode = "text" }: {
-  label: string; value: string; placeholder?: string; onCommit: (v: string) => void; mode?: "text" | "decimal";
-}) {
+/** A text box that commits on blur / Enter. */
+function TextIn({ label, value, placeholder, onCommit }: { label: string; value: string; placeholder?: string; onCommit: (v: string) => void }) {
   const [t, setT] = useState<string | null>(null);
   return (
-    <input className="bk-in" aria-label={label} placeholder={placeholder} inputMode={mode} autoComplete="off" value={t ?? value}
+    <input className="bk-in" aria-label={label} placeholder={placeholder} inputMode="text" autoComplete="off" value={t ?? value}
       onFocus={() => setT(value)} onChange={(e) => setT(e.target.value)}
       onBlur={() => { if (t != null && t !== value) onCommit(t); setT(null); }}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
 }
 
-function blockTags(b: HyroxBlock): string {
-  const t = [b.rounds > 1 ? `${b.rounds} rounds` : "1 round", b.rest_seconds ? `rest ${fmtS(b.rest_seconds)}` : "",
-    b.type === "emom" ? `EMOM ${mmss(b.interval_seconds) || ""}` : b.type === "amrap" ? `AMRAP ${mmss(b.cap_seconds) || ""}` : "",
-    b.optional ? "optional" : ""];
-  return t.filter(Boolean).join(" · ");
+/** "10 rounds · No rest after each round", "3 rounds · Rest 2:00 after each round · EMOM every 1:00". */
+export function blockLine(b: HyroxBlock): string {
+  return [`${b.rounds} round${b.rounds === 1 ? "" : "s"}`, b.rest_seconds ? `Rest ${fmtS(b.rest_seconds)} after each round` : "No rest after each round",
+    b.type === "emom" ? `EMOM every ${fmtS(b.interval_seconds ?? 60)}` : b.type === "amrap" ? `AMRAP${b.cap_seconds ? ` ${fmtS(b.cap_seconds)}` : ""}` : ""]
+    .filter(Boolean).join(" · ");
+}
+
+/** Numbered block header: "3  Bike Conditioning  Optional   27 min". */
+export function BlockHead({ n, b, min, open, onTap }: { n: number; b: HyroxBlock; min: number | null; open?: boolean; onTap?: () => void }) {
+  const inner = (
+    <>
+      <span className="num">{n}</span>
+      <span className="nm">{b.name}</span>
+      {b.optional && <span className="opt">Optional</span>}
+      {min != null && <span className="min">{min} min</span>}
+    </>
+  );
+  return onTap
+    ? <button className="bk2-head" aria-expanded={open} aria-label={`${n}. ${b.name}${b.optional ? ", optional" : ""}`} onClick={onTap}>{inner}</button>
+    : <div className="bk2-head">{inner}</div>;
 }
 
 export default function BlockEditor({ log, bank, last, commit }: {
@@ -53,111 +67,122 @@ export default function BlockEditor({ log, bank, last, commit }: {
   const views = blocksOf(log);
   const [openId, setOpenId] = useState<string | null>(views[0]?.block.id ?? null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [drop, setDrop] = useState<{ id: string; k?: number } | null>(null);
-  const [presets, setPresets] = useState(false);
+  const [editBlock, setEditBlock] = useState<string | null>(null);
+  const [editEx, setEditEx] = useState<{ id: string; k: number } | null>(null);
   const now = nowIso;
-  const add = (p: "warmup" | "main" | "cooldown" | "custom") => {
-    const id = newId();
-    commit(addBlock(log, p, id, now()));
-    setOpenId(id);
-    setPresets(false);
-  };
+
+  const eb = views.find((v) => v.block.id === editBlock)?.block;
+  const ev = editEx ? views.find((v) => v.block.id === editEx.id) : undefined;
+  const ex = ev && editEx ? ev.items.filter(({ x }) => x.round === 1)[editEx.k]?.x : undefined;
+  const u = ex ? itemUnit(ex, true) : "reps";
 
   return (
     <>
-      {views.map(({ block: b, items }) => {
+      {views.map(({ block: b, items }, n) => {
         const round1 = items.filter(({ x }) => x.round === 1).map(({ x }) => x);
-        if (openId !== b.id)
-          return (
-            <button key={b.id} className="bk-fold" onClick={() => setOpenId(b.id)} aria-label={`${b.name}: ${blockTags(b)}. Open`}>
-              <span className="nm">{b.name}</span>
-              <span className="meta">{round1.length} exercise{round1.length === 1 ? "" : "s"} · {blockTags(b)}</span>
-            </button>
-          );
+        const isOpen = openId === b.id;
         return (
-          <section key={b.id} className="bk-card" aria-label={`Block ${b.name}`}>
-            <TextIn label="Block name" value={b.name} onCommit={(v) => commit(updateBlock(log, b.id, { name: v.trim() || b.name }, now()))} />
-            <div className="bk-grid">
-              <label><span>ROUNDS</span>
-                <NumInput label="Rounds" className="sin" decimal={false} value={b.rounds}
-                  onCommit={(v) => { if (v != null && v >= 1) commit(setBlockRounds(log, b.id, Math.min(v, MAX_BLOCK_ROUNDS), now())); }} /></label>
-              <label><span>REST AFTER ROUND</span>
-                <TextIn label="Rest after each round" value={mmss(b.rest_seconds)} placeholder="0:00"
-                  onCommit={(v) => commit(updateBlock(log, b.id, { rest_seconds: secs(v) ?? 0 }, now()))} /></label>
-            </div>
-            <div className="seg bk-type" role="group" aria-label="Block type">
-              {(["normal", "emom", "amrap"] as const).map((t) => (
-                <button key={t} aria-pressed={b.type === t} onClick={() => commit(updateBlock(log, b.id, { type: t }, now()))}>{t.toUpperCase()}</button>
-              ))}
-            </div>
-            {b.type === "emom" && <label className="bk-row"><span>EVERY</span>
-              <TextIn label="EMOM interval" value={mmss(b.interval_seconds ?? 60)} placeholder="1:00"
-                onCommit={(v) => commit(updateBlock(log, b.id, { interval_seconds: secs(v) ?? 60 }, now()))} /></label>}
-            {b.type === "amrap" && <label className="bk-row"><span>TIME CAP</span>
-              <TextIn label="AMRAP time cap" value={mmss(b.cap_seconds)} placeholder="10:00"
-                onCommit={(v) => commit(updateBlock(log, b.id, { cap_seconds: secs(v) }, now()))} /></label>}
-            <label className="toggle"><input type="checkbox" checked={b.optional}
-              onChange={(e) => commit(updateBlock(log, b.id, { optional: e.target.checked }, now()))} /> Optional (can be skipped)</label>
-
-            {round1.map((x, k) => {
-              const u = itemUnit(x, true);
-              return (
-                <div key={`${k}-${x.label}`} className="bk-ex" role="group" aria-label={`Exercise ${x.label}`}>
-                  <div className="bk-ex-head"><b>{x.label}</b>
-                    <button className="dashed" aria-label={`Remove ${x.label}`} onClick={() => setDrop({ id: b.id, k })}>✕</button></div>
-                  <div className="seg bk-unit" role="group" aria-label={`${x.label} unit`}>
-                    {UNITS.map(({ u: v, label }) => (
-                      <button key={v} aria-pressed={u === v} onClick={() => commit(updateBlockItem(log, b.id, k, { unit: v }, now()))}>{label}</button>
-                    ))}
-                  </div>
-                  <div className="bk-grid">
-                    {u !== "max" && <label><span>{u === "seconds" ? "TIME" : u === "distance" ? "METRES" : u === "calories" ? "CAL" : "REPS"}</span>
-                      <TextIn label={`${x.label} amount`} placeholder={u === "seconds" ? "0:40 or 40,30,20" : "20 or 21,15,9"}
-                        value={u === "seconds" ? amountsText(log, b.id, k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",") : amountsText(log, b.id, k)}
-                        onCommit={(v) => {
-                          const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
-                            .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
-                          if (vals.length || !v.trim()) commit(setAmounts(log, b.id, k, vals, now())); // "abc" changes nothing
-                        }} /></label>}
-                    {x.segment_type !== "run" && <label><span>KG</span>
-                      <NumInput label={`${x.label} kg`} className="sin" value={x.weight_kg} onCommit={(v) => commit(setItemKg(log, b.id, k, v, now()))} /></label>}
-                  </div>
-                  <TextIn label={`${x.label} note`} value={x.target_text} placeholder={'Note, e.g. RPE 7, @2k+10", Pro weight'}
-                    onCommit={(v) => commit(updateBlockItem(log, b.id, k, { target_text: v.trim() }, now()))} />
-                  <div className="bk-grid">
-                    <label className="toggle"><input type="checkbox" checked={!!x.each_side}
-                      onChange={(e) => commit(updateBlockItem(log, b.id, k, { each_side: e.target.checked }, now()))} /> Each side</label>
-                    <label><span>OWN REST</span>
-                      <TextIn label={`${x.label} rest`} value={mmss(x.rest_seconds)} placeholder="0:00"
-                        onCommit={(v) => commit(updateBlockItem(log, b.id, k, { rest_seconds: secs(v) ?? 0 }, now()))} /></label>
-                  </div>
-                </div>
-              );
-            })}
-            <button className="dashed lg" onClick={() => setAdding(b.id)}>+ Add exercise</button>
-            <button className="quiet" onClick={() => setDrop({ id: b.id })}>Remove this block</button>
+          <section key={b.id} className={`bk2 ${isOpen ? "open" : ""}`} aria-label={`Block ${b.name}`}>
+            <BlockHead n={n + 1} b={b} min={blockMinutes(log, b.id)} open={isOpen} onTap={() => setOpenId(isOpen ? null : b.id)} />
+            {isOpen && (
+              <div className="bk2-body">
+                <button className="bk2-line" aria-label={`Edit block ${b.name}`} onClick={() => setEditBlock(b.id)}>
+                  <span>{blockLine(b)}</span><span aria-hidden="true">✎</span>
+                </button>
+                {round1.map((x, k) => (
+                  <button key={`${k}-${x.label}`} className="bk2-ex" aria-label={`Edit ${x.label}`} onClick={() => setEditEx({ id: b.id, k })}>
+                    <span className="nm">{x.label}</span><span className="amt">{amountLine(log, b.id, k) || "Set the amount"}</span>
+                  </button>
+                ))}
+                <button className="dashed" onClick={() => setAdding(b.id)}>+ Add exercise</button>
+              </div>
+            )}
           </section>
         );
       })}
-
-      {presets ? (
-        <div className="bk-presets" role="group" aria-label="Add a block">
-          {([["warmup", "WARM-UP"], ["main", "MAIN"], ["cooldown", "COOL-DOWN"], ["custom", "CUSTOM"]] as const).map(([p, t]) => (
-            <button key={p} className="btn-2" onClick={() => add(p)}>{t}</button>
-          ))}
-        </div>
-      ) : <button className="dashed lg" onClick={() => setPresets(true)}>+ Add block</button>}
+      <button className="dashed lg" onClick={() => { const id = newId(); commit(addBlock(log, id, now())); setOpenId(id); setEditBlock(id); }}>+ Add block</button>
 
       <ExercisePicker open={adding != null} title="Add exercise" inputLabel="Exercise name (block)" action="ADD" bank={bank} last={last}
-        onClose={() => setAdding(null)} onPick={(p) => { if (adding) commit(addBlockItem(log, adding, p, now())); setAdding(null); }} />
-      <ConfirmSheet open={!!drop} title={drop?.k != null ? "Remove this exercise?" : "Remove this block?"}
-        sub={drop?.k != null ? "It is taken out of every round." : "The block and its exercises are taken out."}
-        no="KEEP" yes="REMOVE" onNo={() => setDrop(null)}
-        onYes={() => {
-          if (drop) commit(drop.k != null ? removeBlockItem(log, drop.id, drop.k, now()) : removeBlock(log, drop.id, now()));
-          if (drop && drop.k == null) setOpenId(views.find((v) => v.block.id !== drop.id)?.block.id ?? null);
-          setDrop(null);
+        onClose={() => setAdding(null)}
+        onPick={(p) => {
+          if (!adding) return;
+          const k = views.find((v) => v.block.id === adding)?.items.filter(({ x }) => x.round === 1).length ?? 0;
+          commit(addBlockItem(log, adding, p, now()));
+          setEditEx({ id: adding, k });
+          setAdding(null);
         }} />
+
+      <Sheet2 open={!!eb} onClose={() => setEditBlock(null)} label="Edit block">
+        {eb && (
+          <>
+            <div className="sh-head"><h2 className="sh-title">Block</h2></div>
+            <TextIn label="Block name" value={eb.name} placeholder="e.g. Bike Conditioning"
+              onCommit={(v) => commit(updateBlock(log, eb.id, { name: v.trim() || eb.name }, now()))} />
+            <div className="bk-grid">
+              <label><span>ROUNDS</span>
+                <NumInput label="Rounds" className="sin" decimal={false} value={eb.rounds}
+                  onCommit={(v) => { if (v != null && v >= 1) commit(setBlockRounds(log, eb.id, Math.min(v, MAX_BLOCK_ROUNDS), now())); }} /></label>
+              <label><span>REST AFTER EACH ROUND</span>
+                <TextIn label="Rest after each round" value={mmss(eb.rest_seconds)} placeholder="0:00"
+                  onCommit={(v) => commit(updateBlock(log, eb.id, { rest_seconds: secs(v) ?? 0 }, now()))} /></label>
+            </div>
+            <label className="toggle"><input type="checkbox" checked={eb.optional}
+              onChange={(e) => commit(updateBlock(log, eb.id, { optional: e.target.checked }, now()))} /> Optional (warm-up, cool-down)</label>
+            <div className="seg bk-type" role="group" aria-label="Block type">
+              {(["normal", "emom", "amrap"] as const).map((t) => (
+                <button key={t} aria-pressed={eb.type === t} onClick={() => commit(updateBlock(log, eb.id, { type: t }, now()))}>{t.toUpperCase()}</button>
+              ))}
+            </div>
+            {eb.type === "emom" && <label className="bk-row"><span>EVERY</span>
+              <TextIn label="EMOM interval" value={mmss(eb.interval_seconds ?? 60)} placeholder="1:00"
+                onCommit={(v) => commit(updateBlock(log, eb.id, { interval_seconds: secs(v) ?? 60 }, now()))} /></label>}
+            {eb.type === "amrap" && <label className="bk-row"><span>TIME CAP</span>
+              <TextIn label="AMRAP time cap" value={mmss(eb.cap_seconds)} placeholder="10:00"
+                onCommit={(v) => commit(updateBlock(log, eb.id, { cap_seconds: secs(v) }, now()))} /></label>}
+            <div className="sh-btns">
+              <button className="btn-2" onClick={() => {
+                commit(removeBlock(log, eb.id, now()));
+                setOpenId(views.find((v) => v.block.id !== eb.id)?.block.id ?? null);
+                setEditBlock(null);
+              }}>REMOVE BLOCK</button>
+              <button className="btn-1" onClick={() => setEditBlock(null)}>DONE</button>
+            </div>
+          </>
+        )}
+      </Sheet2>
+
+      <Sheet2 open={!!ex} onClose={() => setEditEx(null)} label="Edit exercise">
+        {ex && editEx && (
+          <>
+            <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
+            <div className="seg bk-unit" role="group" aria-label="Unit">
+              {UNITS.map(({ u: v, label }) => (
+                <button key={v} aria-pressed={u === v} onClick={() => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: v }, now()))}>{label}</button>
+              ))}
+            </div>
+            <div className="bk-grid">
+              {u !== "max" && <label><span>{u === "seconds" ? "TIME" : u === "distance" ? "METRES" : u === "calories" ? "CAL" : "REPS"}</span>
+                <TextIn label="Amount" placeholder={u === "seconds" ? "90 or 1:30" : "15 or 21,15,9"}
+                  value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",")
+                    : amountsText(log, editEx.id, editEx.k)}
+                  onCommit={(v) => {
+                    const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
+                      .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
+                    if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
+                  }} /></label>}
+              {ex.segment_type !== "run" && <label><span>KG</span>
+                <NumInput label="Kg" className="sin" value={ex.weight_kg} onCommit={(v) => commit(setItemKg(log, editEx.id, editEx.k, v, now()))} /></label>}
+            </div>
+            <p className="mute bk-help">One number for every round, or one per round: 21,15,9.</p>
+            <TextIn label="Note" value={ex.target_text} placeholder={'Note: RPE 7, @2k+10", Pro weight'}
+              onCommit={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { target_text: v.trim() }, now()))} />
+            <div className="sh-btns">
+              <button className="btn-2" onClick={() => { commit(removeBlockItem(log, editEx.id, editEx.k, now())); setEditEx(null); }}>REMOVE</button>
+              <button className="btn-1" onClick={() => setEditEx(null)}>DONE</button>
+            </div>
+          </>
+        )}
+      </Sheet2>
     </>
   );
 }

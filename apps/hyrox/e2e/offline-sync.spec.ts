@@ -16,7 +16,6 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
   await expect(clock).toHaveText("0:00");
   await expect(clock).toHaveText(/^0:0[2-9]$/, { timeout: 8_000 });
   await page.getByRole("button", { name: "+ Add block" }).click();
-  await page.getByRole("button", { name: "MAIN", exact: true }).click();
   await page.getByRole("button", { name: "+ Add exercise" }).click();
   await page.getByLabel("Exercise name (block)").fill("Wall balls");
   await page.getByRole("button", { name: "ADD", exact: true }).click();

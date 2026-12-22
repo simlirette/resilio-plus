@@ -4,16 +4,16 @@
 // Own sessions (no coach plan) can add a block or an exercise live; coach sessions show their derived blocks.
 import { useEffect, useState } from "react";
 import type { BankRow } from "../../lib/bank";
-import { addBlock, addBlockItem, blocksOf, itemUnit, restAfter, skipBlock } from "../../lib/blocks";
+import { addBlock, addBlockItem, blockMinutes, blocksOf, itemUnit, restAfter, skipBlock } from "../../lib/blocks";
 import { fmtS } from "../../lib/dates";
 import { stopItemTimer, undoItem, updateItem } from "../../lib/logs";
-import type { HyroxBlock, HyroxItem, LastIndex, SessionLog } from "../../lib/types";
+import type { HyroxItem, LastIndex, SessionLog } from "../../lib/types";
 import { currentItem, itemPlanTarget, itemSummary, nextAfterItem, prevRoundTime, shortStation } from "../../lib/workout";
 import { useTimers } from "../../state/Timers";
 import { NumInput } from "../ui";
-import BlockEditor from "./BlockEditor";
+import BlockEditor, { BlockHead, blockLine } from "./BlockEditor";
 import ExercisePicker from "./ExercisePicker";
-import { CoachNote, ConfirmSheet, SectionHead, TimerButton, type TimerState } from "./parts";
+import { CoachNote, ConfirmSheet, TimerButton, type TimerState } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const itemKey = (id: string, i: number) => `h:${id}:${i}`;
@@ -23,9 +23,6 @@ const NO_LOAD = new Set(["skierg", "rowing", "burpee_broad_jumps"]);
 /** What the item asks for, from the plan / builder (placeholders), never from what was typed live. */
 const targetOf = (x: HyroxItem): string =>
   x.unit ? itemPlanTarget({ ...x, weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null }) : x.target_text;
-
-const blockBadge = (b: HyroxBlock): string =>
-  b.type === "emom" ? `EMOM · every ${fmtS(b.interval_seconds ?? 60)}` : b.type === "amrap" ? `AMRAP${b.cap_seconds ? ` · ${fmtS(b.cap_seconds)}` : ""}` : "";
 
 function StationCard({ log, i, isCurrent, commit, onUndo }: {
   log: SessionLog; i: number; isCurrent: boolean; commit: (l: SessionLog) => void; onUndo: () => void;
@@ -143,7 +140,6 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
   const open = picked ?? cur;
   const [undo, setUndo] = useState<number | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [presets, setPresets] = useState(false);
   const own = !log.planned_session_id;
   const { sw } = useTimers();
   /** A timer is keyed by an item's index: no structural change while one runs on this session. */
@@ -157,17 +153,13 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
 
   return (
     <>
-      {blocksOf(log).map(({ block: b, items: its }) => {
+      {blocksOf(log).map(({ block: b, items: its }, n) => {
         const done = its.filter(({ x }) => x.done).length;
         const rounds = [...new Set(its.map(({ x }) => x.round))].sort((a, c) => a - c);
-        const badge = blockBadge(b);
-        const sub = [badge, b.rounds > 1 ? `${b.rounds} rounds` : "", b.rest_seconds ? `rest ${fmtS(b.rest_seconds)} after each round` : "",
-          b.optional ? "optional" : ""].filter(Boolean).join(" · ");
         return (
-          <section className="sec" key={b.id} aria-label={b.name}>
-            <SectionHead title={b.name} done={its.length > 0 && done === its.length} lg={b.section === "main"}
-              count={its.length ? `${done} / ${its.length}` : undefined} />
-            {sub && <span className="bk-sub">{sub}</span>}
+          <section className="sec bk2 open bk2-live" key={b.id} aria-label={b.name}>
+            <BlockHead n={n + 1} b={b} min={blockMinutes(log, b.id)} />
+            <span className="bk-sub">{blockLine(b)}{its.length ? ` · ${done} / ${its.length} done` : ""}</span>
             {b.optional && done < its.length && (
               <button className="quiet-link" onClick={() => commit(skipBlock(log, b.id, nowIso()))}>Skip {b.name.toLowerCase()}</button>
             )}
@@ -194,13 +186,7 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
           </section>
         );
       })}
-      {own && (presets ? (
-        <div className="bk-presets" role="group" aria-label="Add a block">
-          {([["warmup", "WARM-UP"], ["main", "MAIN"], ["cooldown", "COOL-DOWN"], ["custom", "CUSTOM"]] as const).map(([p, t]) => (
-            <button key={p} className="btn-2" onClick={() => { commit(addBlock(log, p, newId(), nowIso())); setPresets(false); }}>{t}</button>
-          ))}
-        </div>
-      ) : <button className="dashed lg" disabled={locked} onClick={() => setPresets(true)}>+ Add block</button>)}
+      {own && <button className="dashed lg" disabled={locked} onClick={() => commit(addBlock(log, newId(), nowIso()))}>+ Add block</button>}
 
       <ExercisePicker open={adding != null} title="Add exercise" inputLabel="Exercise name (block)" action="ADD" bank={bank} last={last}
         onClose={() => setAdding(null)} onPick={(p) => { if (adding) commit(addBlockItem(log, adding, p, nowIso(), { live: true })); setAdding(null); }} />

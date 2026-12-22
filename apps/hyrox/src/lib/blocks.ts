@@ -42,7 +42,7 @@ export function blocksOf(l: SessionLog): BlockView[] {
   const cool = at.filter(({ x }) => x.section === "cooldown");
   const out: BlockView[] = [];
   if (warm.length) out.push({ block: block("warmup", "Warm-up", "warmup", 1), derived: true, items: warm });
-  if (main.length) out.push({ block: block("main", "Main", "main", Math.max(1, ...main.map(({ x }) => x.round))), derived: true, items: main });
+  if (main.length) out.push({ block: block("main", "Workout", "main", Math.max(1, ...main.map(({ x }) => x.round))), derived: true, items: main });
   if (cool.length) out.push({ block: block("cooldown", "Cool-down", "cooldown", 1), derived: true, items: cool });
   return out;
 }
@@ -89,22 +89,9 @@ function put(c: SessionLog, id: string, rs: HyroxItem[][]) {
   c.payload.items = c.payload.blocks!.flatMap((bb) => (bb.id === id ? fresh : (c.payload.items ?? []).filter((x) => x.block_id === bb.id)));
 }
 
-const PRESET: Record<"warmup" | "main" | "cooldown" | "custom", (id: string) => HyroxBlock> = {
-  warmup: (id) => block(id, "Warm-up", "warmup", 1, true),
-  main: (id) => block(id, "Main", "main", 1),
-  cooldown: (id) => block(id, "Cool-down", "cooldown", 1, true),
-  custom: (id) => block(id, "Block", "main", 1),
-};
-
-/** Warm-up goes before the first non-warm-up block, cool-down last, others before the cool-downs. */
-export function addBlock(l: SessionLog, preset: keyof typeof PRESET, id: string, now: string): SessionLog {
-  return edit(l, now, (c) => {
-    const bs = c.payload.blocks!;
-    const b = PRESET[preset](id);
-    const idx = b.section === "warmup" ? bs.findIndex((x) => x.section !== "warmup")
-      : b.section === "cooldown" ? -1 : bs.findIndex((x) => x.section === "cooldown");
-    bs.splice(idx < 0 ? bs.length : idx, 0, b);
-  });
+/** "+ Add block": a block named "Workout" at the end (warm-up and cool-down are ordinary blocks marked optional). */
+export function addBlock(l: SessionLog, id: string, now: string): SessionLog {
+  return edit(l, now, (c) => { c.payload.blocks!.push(block(id, "Workout", "main", 1)); });
 }
 
 export function updateBlock(l: SessionLog, id: string, patch: Partial<Omit<HyroxBlock, "id" | "rounds">>, now: string): SessionLog {
@@ -230,4 +217,39 @@ export function restAfter(l: SessionLog, i: number): number {
 /** Live: skip an optional block (warm-up, cool-down): its items count as done, with no time. */
 export function skipBlock(l: SessionLog, id: string, now: string): SessionLog {
   return edit(l, now, (c) => { for (const x of c.payload.items ?? []) if (x.block_id === id && !x.done) x.done = true; });
+}
+
+const UNIT_WORD: Record<ItemUnit, string> = { reps: "reps", seconds: "", distance: "m", calories: "cal", max: "max reps" };
+/** As ENDUR says it: 300 → "5 min", 90 → "90 s". */
+const timeWord = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+
+/** The exercise line of a block, ENDUR style: "21, 15, 9 reps · 6 kg · Pro weight", "5 min", "1000 m", "max reps". */
+export function amountLine(l: SessionLog, id: string, k: number): string {
+  const x = rows(withBlocks(l), id)[0]?.[k];
+  if (!x) return "";
+  const u = itemUnit(x, true);
+  const vals = amountsText(l, id, k).split(",").filter(Boolean).map(Number);
+  const amount = u === "max" ? "max reps" : !vals.length ? "" : u === "seconds" ? vals.map(timeWord).join(", ")
+    : `${vals.join(", ")} ${UNIT_WORD[u]}`;
+  const w = x.weight_kg ?? x.ph.weight_kg;
+  return [amount, w ? `${w} kg` : "", x.target_text].filter(Boolean).join(" · ");
+}
+
+/** Block time in minutes, as ENDUR shows it: EMOM = interval × rounds, AMRAP = the cap, else the time amounts of
+ *  every round + the rests between rounds; null when an exercise has no time. */
+export function blockMinutes(l: SessionLog, id: string): number | null {
+  const c = withBlocks(l);
+  const b = c.payload.blocks?.find((x) => x.id === id);
+  if (!b) return null;
+  if (b.type === "emom") return Math.round(((b.interval_seconds ?? 60) * b.rounds) / 60);
+  if (b.type === "amrap") return b.cap_seconds ? Math.round(b.cap_seconds / 60) : null;
+  const rs = rows(c, id);
+  if (!rs.length || !rs[0].length) return null;
+  let secs = 0;
+  for (const row of rs) for (const x of row) {
+    const t = itemUnit(x, true) === "seconds" ? x.duration_seconds ?? x.ph.duration_seconds ?? null : null;
+    if (!t) return null;
+    secs += t;
+  }
+  return Math.max(1, Math.round((secs + b.rest_seconds * (rs.length - 1)) / 60)); // a 20 s warm-up reads "1 min"
 }

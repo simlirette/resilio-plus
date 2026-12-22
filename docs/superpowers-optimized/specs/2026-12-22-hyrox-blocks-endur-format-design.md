@@ -48,3 +48,11 @@ strength, warm-up drills, stretches, cardio: all in the exercise bank.
 
 ## Parts (one PR) — each checked on the iPhone
 A model + builder + live by blocks · B timers (countdown, EMOM, AMRAP) · C coach volume + watch check.
+
+## Lean rework (athlete review of Part A, 2026-12-22)
+- Like the ENDUR screens: numbered block cards (name · Optional · minutes); one open, read-only
+  ("10 rounds · No rest after each round ✎", exercise lines "Tempo Bike 90 s"); editing in two small sheets
+  (block: name, rounds, rest after each round, optional, Normal / EMOM / AMRAP; exercise: REPS · TIME · DISTANCE · CAL ·
+  MAX, amount or one per round, kg, note).
+- No Warm-up / Main / Cool-down presets: "+ Add block" makes "Workout"; warm-up and cool-down are blocks marked optional.
+- Removed from the UI: "each side" and an exercise's own rest (the block's rest after each round is the only rest).

@@ -75,7 +75,26 @@
   .bk-ex { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
   .bk-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .bk-ex-head b { font-weight: 600; font-size: 16px; }
-  .bk-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bk2 { display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface-2); overflow: hidden; }
+  .bk2.open { border-color: var(--line-strong); }
+  .bk2.bk2-live { padding-bottom: 10px; gap: 8px; }
+  .bk2.bk2-live > :not(.bk2-head) { margin: 0 12px; }
+  .bk2-head { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 60px; padding: 10px 14px;
+    background: transparent; border: 0; color: var(--text); text-align: left; width: 100%; }
+  .bk2-head .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--text-2);
+    font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+  .bk2.open .bk2-head .num { background: var(--accent); color: var(--on-accent); }
+  .bk2-head .nm { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk2-head .opt { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--text-3); }
+  .bk2-head .min { font-size: 14px; color: var(--text-2); white-space: nowrap; }
+  .bk2-body { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 12px; border-top: 1px solid var(--line); }
+  .bk2-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 2px;
+    background: transparent; border: 0; color: var(--text-3); font-size: 14px; text-align: left; }
+  .bk2-ex { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); text-align: left; }
+  .bk2-ex .nm { font-weight: 600; font-size: 16px; }
+  .bk2-ex .amt { font-size: 14px; color: var(--text-2); text-align: right; }
+  .bk-help { margin: -4px 0 0; font-size: 13px; }
   .wrow .tm { font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
   .wrow svg { flex: none; }
   .wrow > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
