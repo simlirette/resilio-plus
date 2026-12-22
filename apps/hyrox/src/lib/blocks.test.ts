@@ -122,3 +122,38 @@ describe("live", () => {
     expect(resultsFromLog(l as never).map((r) => r.station)).toEqual(["skierg"]);
   });
 });
+
+describe("review fixes", () => {
+  it("a coach station planned in reps stays reps; an own farmers carry is metres", () => {
+    const base = addBlockItem(addBlock(plan(), "main", "m", T), "m", "Farmers Carry", T).payload.items![0];
+    expect(itemUnit(base)).toBe("distance");
+    const coach = { ...base, unit: undefined, ph: { ...base.ph, reps: 20, distance_meters: null } };
+    expect(itemUnit(coach)).toBe("reps");
+    expect(itemUnit(coach, true)).toBe("distance");
+  });
+
+  it("live add: only rounds not done yet get the new exercise", () => {
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Row", T), "m", 3, T);
+    l = { ...l, payload: { ...l.payload, items: l.payload.items!.map((x, i) => ({ ...x, done: i < 2 })) } };
+    const a = addBlockItem(l, "m", "Wall Balls", T, { live: true });
+    expect(a.payload.items!.map((x) => `${x.round}:${x.label}:${x.done}`)).toEqual(
+      ["1:Row:true", "2:Row:true", "3:Row:false", "3:Wall Balls:false"]);
+    const allDone = { ...l, payload: { ...l.payload, items: l.payload.items!.map((x) => ({ ...x, done: true })) } };
+    expect(addBlockItem(allDone, "m", "Wall Balls", T, { live: true }).payload.items!.filter((x) => x.label === "Wall Balls").map((x) => x.round)).toEqual([3]);
+  });
+
+  it("switching the unit clears the other amounts (no phantom reps on a timed item)", () => {
+    let l = setAmounts(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Wall Balls", T), "m", 0, [20], T);
+    l = updateBlockItem(l, "m", 0, { unit: "seconds" }, T);
+    const x = l.payload.items![0];
+    expect([x.unit, x.reps, x.ph.reps, x.duration_seconds]).toEqual(["seconds", null, null, null]);
+  });
+
+  it("an item without a block (older app) joins the last main block instead of being lost", () => {
+    let l = addBlockItem(addBlock(plan(), "main", "m", T), "m", "Row", T);
+    const stray = { ...l.payload.items![0], block_id: undefined, label: "Stray" };
+    l = { ...l, payload: { ...l.payload, items: [...l.payload.items!, stray] } };
+    expect(blocksOf(l)[0].items.map(({ x }) => x.label)).toEqual(["Row", "Stray"]);
+    expect(addBlockItem(l, "m", "Ski", T).payload.items!.map((x) => x.label)).toContain("Stray");
+  });
+});

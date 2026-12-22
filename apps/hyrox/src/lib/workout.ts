@@ -1,6 +1,7 @@
 // What the workout screen shows: one-line texts, the current exercise / station, progress, the
 // "next" label of the rest bar and the "where" of the live bar. Pure; reads logs, never edits them.
 import { fmtS, roundKg, shortDate } from "./dates";
+import { blocksOf } from "./blocks";
 import { exerciseBlocks, isBand } from "./logs";
 import type { HyroxItem, LastEntry, LogExercise, LogSet, SessionLog } from "./types";
 
@@ -214,7 +215,7 @@ export function whereText(l: SessionLog): string {
     const items = l.payload.items ?? [];
     const i = currentItem(l);
     if (i < 0) return `${l.title} · ${items.length ? "all done" : "no station yet"}`;
-    const rounds = new Set(items.filter(inRound).map((x) => x.round)).size;
+    const rounds = blocksOf(l).find((v) => v.items.some((it) => it.i === i))?.block.rounds ?? 1;
     const x = items[i];
     const where = x.section === "warmup" ? "warm-up, " : x.section === "cooldown" ? "cool-down, " : rounds > 1 ? `round ${x.round}, ` : "";
     return `${l.title} · ${where}${x.label.toLowerCase()}`;

@@ -80,7 +80,7 @@ export default function BlockEditor({ log, bank, last, commit }: {
             <div className="bk-grid">
               <label><span>ROUNDS</span>
                 <NumInput label="Rounds" className="sin" decimal={false} value={b.rounds}
-                  onCommit={(v) => { if (v != null && v >= 1 && v <= MAX_BLOCK_ROUNDS) commit(setBlockRounds(log, b.id, v, now())); }} /></label>
+                  onCommit={(v) => { if (v != null && v >= 1) commit(setBlockRounds(log, b.id, Math.min(v, MAX_BLOCK_ROUNDS), now())); }} /></label>
               <label><span>REST AFTER ROUND</span>
                 <TextIn label="Rest after each round" value={mmss(b.rest_seconds)} placeholder="0:00"
                   onCommit={(v) => commit(updateBlock(log, b.id, { rest_seconds: secs(v) ?? 0 }, now()))} /></label>
@@ -100,7 +100,7 @@ export default function BlockEditor({ log, bank, last, commit }: {
               onChange={(e) => commit(updateBlock(log, b.id, { optional: e.target.checked }, now()))} /> Optional (can be skipped)</label>
 
             {round1.map((x, k) => {
-              const u = itemUnit(x);
+              const u = itemUnit(x, true);
               return (
                 <div key={`${k}-${x.label}`} className="bk-ex" role="group" aria-label={`Exercise ${x.label}`}>
                   <div className="bk-ex-head"><b>{x.label}</b>
@@ -112,10 +112,13 @@ export default function BlockEditor({ log, bank, last, commit }: {
                   </div>
                   <div className="bk-grid">
                     {u !== "max" && <label><span>{u === "seconds" ? "TIME" : u === "distance" ? "METRES" : u === "calories" ? "CAL" : "REPS"}</span>
-                      <TextIn label={`${x.label} amount`} mode="decimal" placeholder={u === "seconds" ? "0:40 or 40,30,20" : "20 or 21,15,9"}
+                      <TextIn label={`${x.label} amount`} placeholder={u === "seconds" ? "0:40 or 40,30,20" : "20 or 21,15,9"}
                         value={u === "seconds" ? amountsText(log, b.id, k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",") : amountsText(log, b.id, k)}
-                        onCommit={(v) => commit(setAmounts(log, b.id, k, v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
-                          .filter((n): n is number => n != null && Number.isFinite(n) && n > 0), now()))} /></label>}
+                        onCommit={(v) => {
+                          const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
+                            .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
+                          if (vals.length || !v.trim()) commit(setAmounts(log, b.id, k, vals, now())); // "abc" changes nothing
+                        }} /></label>}
                     {x.segment_type !== "run" && <label><span>KG</span>
                       <NumInput label={`${x.label} kg`} className="sin" value={x.weight_kg} onCommit={(v) => commit(setItemKg(log, b.id, k, v, now()))} /></label>}
                   </div>
@@ -152,6 +155,7 @@ export default function BlockEditor({ log, bank, last, commit }: {
         no="KEEP" yes="REMOVE" onNo={() => setDrop(null)}
         onYes={() => {
           if (drop) commit(drop.k != null ? removeBlockItem(log, drop.id, drop.k, now()) : removeBlock(log, drop.id, now()));
+          if (drop && drop.k == null) setOpenId(views.find((v) => v.block.id !== drop.id)?.block.id ?? null);
           setDrop(null);
         }} />
     </>

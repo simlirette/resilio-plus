@@ -37,7 +37,7 @@ function StationCard({ log, i, isCurrent, commit, onUndo }: {
   const prev = prevRoundTime(log.payload.items!, i);
   const st: TimerState = running ? "running" : x.done ? "done" : isCurrent ? "ready" : "idle";
   const look = running || (isCurrent && !x.done) ? "cur" : x.done ? "done" : "";
-  const u = itemUnit(x);
+  const u = itemUnit(x, !log.planned_session_id);
   // No load on a run, an erg or burpee broad jumps (unless one was planned or typed).
   const kgBox = x.segment_type !== "run" && x.segment_type !== "prep"
     && !(NO_LOAD.has(x.station ?? "") && x.ph.weight_kg == null && x.weight_kg == null);
@@ -145,6 +145,9 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
   const [adding, setAdding] = useState<string | null>(null);
   const [presets, setPresets] = useState(false);
   const own = !log.planned_session_id;
+  const { sw } = useTimers();
+  /** A timer is keyed by an item's index: no structural change while one runs on this session. */
+  const locked = !!sw?.key.startsWith(`h:${log.id}:`);
 
   if (planning && own) return <BlockEditor log={log} bank={bank} last={last} commit={commit} />;
 
@@ -171,7 +174,7 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
             {rounds.map((r) => {
               const idx = its.filter(({ x }) => x.round === r);
               const rDone = idx.every(({ x }) => x.done);
-              const folded = b.rounds > 1 && rDone && idx.length > 0 && !idx.some(({ i }) => i === open);
+              const folded = (b.rounds > 1 || b.section === "main") && rDone && idx.length > 0 && !idx.some(({ i }) => i === open);
               const secs = idx.reduce((a, { x }) => a + (x.duration_seconds ?? 0), 0);
               return (
                 <div key={r} className="bk-round">
@@ -187,7 +190,7 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
                 </div>
               );
             })}
-            {own && <button className="dashed" onClick={() => setAdding(b.id)}>+ Add exercise</button>}
+            {own && <button className="dashed" disabled={locked} onClick={() => setAdding(b.id)}>+ Add exercise</button>}
           </section>
         );
       })}
@@ -197,10 +200,10 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
             <button key={p} className="btn-2" onClick={() => { commit(addBlock(log, p, newId(), nowIso())); setPresets(false); }}>{t}</button>
           ))}
         </div>
-      ) : <button className="dashed lg" onClick={() => setPresets(true)}>+ Add block</button>)}
+      ) : <button className="dashed lg" disabled={locked} onClick={() => setPresets(true)}>+ Add block</button>)}
 
       <ExercisePicker open={adding != null} title="Add exercise" inputLabel="Exercise name (block)" action="ADD" bank={bank} last={last}
-        onClose={() => setAdding(null)} onPick={(p) => { if (adding) commit(addBlockItem(log, adding, p, nowIso())); setAdding(null); }} />
+        onClose={() => setAdding(null)} onPick={(p) => { if (adding) commit(addBlockItem(log, adding, p, nowIso(), { live: true })); setAdding(null); }} />
       <ConfirmSheet open={undo != null} title="Undo this?" sub="It goes back to ▶ and its time is cleared. What you typed stays."
         no="KEEP" yes="UNDO" onNo={() => setUndo(null)}
         onYes={() => { if (undo != null) commit(undoItem(log, undo, nowIso())); setUndo(null); }} />
