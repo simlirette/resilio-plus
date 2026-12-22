@@ -59,7 +59,10 @@ def load_app_config(repo_root: Optional[Path] = None) -> AppLinkConfig:
 
 def _in(values: Iterable[str]) -> str:
     """PostgREST ``in.(…)`` list with every value quoted."""
-    return "in.(" + ",".join('"' + v.replace('"', '\\"') + '"' for v in values) + ")"
+    def q(v: str) -> str:
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    return "in.(" + ",".join(q(v) for v in values) + ")"
 
 
 class SupabaseRest:

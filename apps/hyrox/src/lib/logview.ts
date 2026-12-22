@@ -29,6 +29,7 @@ export function volumeText(l: SessionLog): string {
 
 /** Row meta: "82 min · 16 sets · RPE 7", "13 min · 6:51 /km". */
 export function logMeta(l: SessionLog): string {
+  if (l.status === "planned") return "Planned";
   if (l.status === "missed") return "Missed";
   if (l.status === "in_progress") return "In progress";
   const d = logDuration(l);
@@ -114,7 +115,8 @@ function weekTitle(start: string, today: string): string {
 }
 
 export function weekGroups(logs: LogMap, today: string, filter: LogFilter) {
-  const list = live(logs).filter((l) => filter === "all" || l.kind === filter).sort(newestFirst);
+  // The Log tab is what happened: a session planned ahead is not in it until it is started.
+  const list = live(logs).filter((l) => l.status !== "planned" && (filter === "all" || l.kind === filter)).sort(newestFirst);
   const groups: { start: string; title: string; summary: string; rows: LogRow[] }[] = [];
   for (const l of list) {
     const start = monday(l.date);

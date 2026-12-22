@@ -3,7 +3,7 @@ import { addDays, dayLabel } from "../lib/dates";
 import { movedLine } from "../lib/overrides";
 import { planNotice, sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
 import {
-  cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
+  cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, selfPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
 } from "../lib/planview";
 import type { WellnessData } from "../lib/wellnessdata";
 import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
@@ -34,9 +34,11 @@ export function NoPlan() {
 }
 
 function Card({ s, today }: { s: SessionRef; today: string }) {
+  const { logs } = useApp();
   let rows: PreviewRow[] = [];
   let more = "";
-  if (s.planned && s.kind === "strength") ({ rows, more } = todayPreview(s.planned as StrengthSession));
+  if (s.byYou && logs[s.logId]) ({ rows, more } = selfPreview(logs[s.logId]));
+  else if (s.planned && s.kind === "strength") ({ rows, more } = todayPreview(s.planned as StrengthSession));
   else if (s.planned && s.kind === "hyrox") ({ rows, more } = hyroxPreview(s.planned as HyroxSession));
   else if (s.planned) rows = runPreview(s.planned as RunWorkout);
   return (
@@ -52,8 +54,8 @@ function Card({ s, today }: { s: SessionRef; today: string }) {
   );
 }
 
-export default function Today({ today, onExtra, onDetail, onSettings, wellness, onWellness, ...act }: {
-  today: string; onExtra: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
+export default function Today({ today, onNew, onDetail, onSettings, wellness, onWellness, ...act }: {
+  today: string; onNew: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
   wellness: WellnessData | null; onWellness: () => void;
 } & ActionHandlers) {
   const { plan, logs } = useApp();
@@ -106,7 +108,7 @@ export default function Today({ today, onExtra, onDetail, onSettings, wellness, 
           <Icon name="chevron-right" size={16} color="var(--text-3)" />
         </button>
       )}
-      <button className="dashed lg" onClick={onExtra}>+ Log an extra session</button>
+      <button className="dashed lg" onClick={onNew}>+ New session</button>
 
       {week && km && prog && (
         <div className={`stats3${h.hasRace ? "" : " two"}`}>

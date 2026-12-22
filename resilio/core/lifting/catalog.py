@@ -190,7 +190,8 @@ def catalog_entry(t: ExerciseTemplate) -> CatalogEntry:
         g = HEVY_TO_GROUP.get(m)
         if g and g != primary and g not in secondary:
             secondary.append(g)
-    pattern = classify_pattern(t.title)
+    base_title = t.source_title or t.title
+    pattern = classify_pattern(base_title)
     return CatalogEntry(
         template_id=t.id,
         title=t.title,
@@ -199,7 +200,7 @@ def catalog_entry(t: ExerciseTemplate) -> CatalogEntry:
         secondary_groups=secondary,
         pattern=MovementPattern(pattern),
         lower_body=(t.primary_muscle_group or "") in LOWER_BODY_MUSCLES,
-        sfr_tier=sfr_tier(t.title, t.equipment, pattern),
+        sfr_tier=sfr_tier(base_title, t.equipment, pattern),
         equipment=t.equipment,
     )
 

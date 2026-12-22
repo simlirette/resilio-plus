@@ -82,7 +82,7 @@ export function StravaSheet({ s, onClose, onLogged, onManual }: {
   return (
     <Sheet2 open onClose={onClose} label="Log from Strava">
       <div className="sh-head"><h2 className="sh-title">Log from Strava</h2>
-        <span className="sh-sub">Your runs from the last 3 days. Tap the one you did for {s.title}.</span></div>
+        <span className="sh-sub">Your runs from the last 3 days. Tap the one you did{s.planned ? ` for ${s.title}` : ""}.</span></div>
       {st.k === "loading" && <p className="sh-state" role="status">Looking for your runs on Strava…</p>}
       {st.k === "attaching" && <p className="sh-state" role="status">Attaching the run…</p>}
       {st.k === "error" && (

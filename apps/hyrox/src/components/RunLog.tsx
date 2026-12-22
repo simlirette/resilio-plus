@@ -20,7 +20,7 @@ export default function RunLog({ log, run, commit }: { log: SessionLog; run: Run
           {run.notes && <div className="note">{run.notes}</div>}
         </>
       )}
-      <p className="mute">Record it on your Garmin as usual. Adding what you did here is optional; Strava matching comes in a later version.</p>
+      <p className="mute">Record it on your Forerunner as usual. Type the distance and time here only when Strava doesn't have the run.</p>
       <div className="sets" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <span className="h">Distance (km)</span><span className="h">Time (mm:ss)</span>
         <NumInput label="Distance in km" value={log.payload.distance_km ?? null} placeholder={run?.distance_km}

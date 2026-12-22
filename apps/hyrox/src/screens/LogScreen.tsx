@@ -1,6 +1,7 @@
 // Runs and missed sessions (lifting and HYROX open in the full-screen workout). Redesigned in UI3 (08, 12).
 import { useMemo, useState } from "react";
 import { dayLabel } from "../lib/dates";
+import { nameIndex } from "../lib/bank";
 import { buildLastIndex } from "../lib/history";
 import { discardLog, finishLog, newPlannedLog, patchLog } from "../lib/logs";
 import { findPlanned } from "../lib/plan";
@@ -8,6 +9,7 @@ import type { RunWorkout, SessionLog } from "../lib/types";
 import RunLog from "../components/RunLog";
 import { Rpe, Sheet, SyncDot } from "../components/ui";
 import { useApp } from "../state/AppState";
+import { useBank } from "../state/useBank";
 import { useTimers } from "../state/Timers";
 
 const nowIso = () => new Date().toISOString();
@@ -18,7 +20,9 @@ export default function LogScreen({ log, saved, commit, onBack }: {
   const { plan, logs } = useApp();
   const { clearAll } = useTimers();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const last = useMemo(() => buildLastIndex(logs, log.id), [logs, log.id]);
+  const bank = useBank();
+  const byName = useMemo(() => nameIndex(bank), [bank]);
+  const last = useMemo(() => buildLastIndex(logs, log.id, byName), [logs, log.id, byName]);
   const planned = plan && log.planned_session_id ? findPlanned(plan, log.planned_session_id) : null;
   const done = log.status === "done";
 

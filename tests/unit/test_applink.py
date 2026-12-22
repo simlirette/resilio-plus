@@ -352,6 +352,13 @@ def test_week_signals_missed_flagged_notes_in_window():
     assert sig.done_planned_ids == ["s_1", "w_1"]  # an extra session has no planned id
 
 
+def test_week_signals_ignore_self_planned_sessions():
+    logs = [_log(id="x_p", planned_session_id=None, date="2026-12-02", title="Push", status="planned",
+                 flag_for_coach=True, notes="plan note")]
+    sig = week_signals(logs, date(2026, 11, 30), date(2026, 12, 6))
+    assert (sig.missed, sig.flagged, sig.notes, sig.done_planned_ids) == ([], [], [], [])
+
+
 # ------------------------------------------------------------------ moves (session_overrides)
 
 
@@ -450,3 +457,92 @@ def test_watch_session_ended_early_reaches_the_coach_flagged_with_its_note():
     sig = week_signals([early], date(2026, 11, 30), date(2026, 12, 5))
     assert [(s.log_id, s.notes) for s in sig.flagged] == [("log_h_8", "ended early at step 4")]
     assert sig.done_planned_ids == ["h_8"]
+
+
+def test_plan_rows_use_bank_names_for_planned_exercises():
+    plan = _plan()
+    s = plan["weeks"][0]["strength_sessions"][0]
+    s["exercises"] = [{"exercise_template_id": "H1", "title": "Goblet Squat", "sets": 3},
+                      {"exercise_template_id": None, "title": "Plank", "sets": 2}]
+    rows = plan_rows(plan, AID, "t", None, None, bank_names={"H1": "Goblet Squats"})
+    pay = next(r for r in rows["sessions"] if r["kind"] == "strength")["payload"]
+    assert [e["title"] for e in pay["exercises"]] == ["Goblet Squats", "Plank"]
+    assert s["exercises"][0]["title"] == "Goblet Squat"  # the plan dict is not modified
+
+
+class BankDb:
+    """Fake table: remembers rows by id; records the order of deletes and upserts."""
+
+    def __init__(self, rows):
+        self.rows = {r["id"]: dict(r) for r in rows}
+        self.calls: list[tuple] = []
+
+    def select(self, table, params):
+        return [{"id": i, "name": r["name"]} for i, r in self.rows.items()]
+
+    def delete(self, table, params):
+        ids = [v.strip('"') for v in params["id"][len("in.("):-1].split(",")]
+        assert params["id"].startswith("in.(") and len(ids) <= 100
+        self.calls.append(("delete", ids))
+        for i in ids:
+            self.rows.pop(i, None)
+        return len(ids)
+
+    def upsert(self, table, rows, on_conflict):
+        assert on_conflict == "id"
+        names = {r["name"]: i for i, r in self.rows.items()}
+        for r in rows:  # the table's unique name: a row may not take a name another id still has
+            assert names.get(r["name"], r["id"]) == r["id"], f"unique name {r['name']}"
+            self.rows[r["id"]] = r
+            names[r["name"]] = r["id"]
+        self.calls.append(("upsert", len(rows)))
+        return len(rows)
+
+
+def _bx(i, name):
+    from resilio.core.lifting.bank import BankExercise
+
+    return BankExercise(id=i, name=name)
+
+
+def test_push_bank_removes_stale_and_renamed_rows_before_upserting():
+    from resilio.core.applink.push import push_bank
+
+    db = BankDb([{"id": "H1", "name": "Devil Press"}, {"id": "H2", "name": "Gone"},
+                 {"id": "H3", "name": "Goblet Squat"}])
+    rep = push_bank(db, [_bx("b_devil-press", "Devil Press"), _bx("H3", "Goblet Squats")], now="t")
+    assert db.calls[0] == ("delete", ["H1", "H2", "H3"]) and db.calls[-1] == ("upsert", 2)
+    assert set(db.rows) == {"b_devil-press", "H3"} and db.rows["H3"]["name"] == "Goblet Squats"
+    assert rep == {"upserted": 2, "removed": 2}  # H3 is rewritten, not removed
+
+
+def test_push_bank_unchanged_rows_are_not_deleted():
+    from resilio.core.applink.push import push_bank
+
+    db = BankDb([{"id": "H1", "name": "Goblet Squats"}])
+    push_bank(db, [_bx("H1", "Goblet Squats")], now="t")
+    assert db.calls == [("upsert", 1)]
+
+
+def test_push_bank_deletes_in_chunks_of_100():
+    from resilio.core.applink.push import push_bank
+
+    db = BankDb([{"id": f"b_{i}", "name": f"Old {i}"} for i in range(250)])
+    rep = push_bank(db, [_bx("H1", "New")], now="t")
+    assert [len(c[1]) for c in db.calls if c[0] == "delete"] == [100, 100, 50]
+    assert rep["removed"] == 250
+
+
+def test_push_bank_refuses_an_empty_bank():
+    from resilio.core.applink.push import push_bank
+
+    db = BankDb([{"id": "H1", "name": "Goblet Squats"}])
+    with pytest.raises(ValueError, match="empty"):
+        push_bank(db, [], now="t")
+    assert db.calls == []
+
+
+def test_in_list_escapes_backslash_and_quote():
+    from resilio.core.applink.client import _in
+
+    assert _in(['a"b', "c\\"]) == 'in.("a\\"b","c\\\\")'

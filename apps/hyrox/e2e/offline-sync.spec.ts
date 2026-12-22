@@ -7,7 +7,8 @@ test("real clock: the workout clock runs; an extra session can be Lifting or HYR
   await rest("session_logs?source=eq.app", { method: "DELETE" });
   await rest("app_feedback?text=like.e2e*", { method: "DELETE" });
   await signIn(page);
-  await page.getByRole("button", { name: "+ Log an extra session" }).click();
+  await page.getByRole("button", { name: "+ New session" }).click();
+  await page.getByRole("button", { name: /^LOG NOW/ }).click();
   await page.getByRole("radio", { name: /^HYROX/ }).click();
   await page.getByRole("button", { name: "START", exact: true }).click();
   await expect(page.locator(".wk-name")).toHaveText("Extra HYROX session");
@@ -70,8 +71,9 @@ test("log a lifting session offline and sync it when back online", async ({ page
   await expect(page.getByText("Undo this set?")).toBeVisible();
   await page.getByRole("button", { name: "KEEP" }).click();
   await page.getByRole("region", { name: "Cool-down" }).getByRole("button", { name: "+ Add exercise" }).click();
-  await page.getByLabel("Exercise name (cooldown)").fill("Couch stretch");
-  await page.getByRole("button", { name: "ADD", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add exercise" });
+  await add.getByLabel("Exercise name (cooldown)").fill("Couch stretch");
+  await add.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Couch stretch/ })).toBeVisible();
 
   // Finish sheet: RPE, notes, save.

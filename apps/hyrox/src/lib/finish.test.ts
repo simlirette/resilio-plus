@@ -46,6 +46,7 @@ describe("feel and pain set the coach flag", () => {
 describe("outboxLabel", () => {
   it("words for each queued kind", () => {
     expect(outboxLabel({ key: "log:a", type: "log", stamp: T, row: log({ title: "Legs", date: "2026-12-01", status: "done" }) }).sub).toBe("2026-12-01 · done");
+    expect(outboxLabel({ key: "log:p", type: "log", stamp: T, row: log({ date: "2026-12-03", status: "planned" }) }).sub).toBe("2026-12-03 · planned");
     expect(outboxLabel({ key: "ov:a", type: "override", stamp: T, row: { planned_session_id: "a", new_date: "2026-12-04", moved_at: T, note: "", deleted: false, updated_at: T } }).title).toBe("Moved session");
     expect(outboxLabel({ key: "fb:a", type: "feedback", stamp: T, row: { id: "a", text: "x", screen: "Workout · Legs", created_at: T } }).title).toBe("Note for the coach");
   });

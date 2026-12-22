@@ -134,7 +134,7 @@ export interface Plan {
 
 // ---- logs ----
 
-export type LogStatus = "in_progress" | "done" | "missed";
+export type LogStatus = "planned" | "in_progress" | "done" | "missed";
 export type LogSource = "app" | "hevy" | "strava" | "watch";
 
 /** Hevy field names (weight_kg, reps, duration_seconds, distance_meters) + app extras. */
@@ -246,6 +246,17 @@ export interface SessionOverride {
 }
 export type OverrideMap = Record<string, SessionOverride>;
 
+/** A saved session ("My sessions"): lifting or HYROX, targets typed as values; copied into a log when used. */
+export interface SessionTemplate {
+  id: string;
+  kind: "strength" | "hyrox";
+  title: string;
+  payload: SessionLog["payload"];
+  deleted: boolean;
+  updated_at: string;
+}
+export type TemplateMap = Record<string, SessionTemplate>;
+
 /** A row on Today / Plan: a planned session, or an extra session logged in the app. */
 export interface SessionRef {
   id: string; // planned id, or the log id for extras
@@ -257,6 +268,8 @@ export interface SessionRef {
   time: string | null;
   planned: PlannedSession | null;
   logId: string;
+  /** An unplanned log the athlete planned ahead (status planned). */
+  byYou?: boolean;
 }
 
 export interface LastEntry {

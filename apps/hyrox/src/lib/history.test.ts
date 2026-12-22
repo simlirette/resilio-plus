@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { normName } from "./bank";
 import { log } from "./fixtures";
-import { buildLastIndex, exerciseTitles, historyList, lastText, logSummary } from "./history";
-import type { HyroxItem, LogSet } from "./types";
+import { buildLastIndex, historyList, lastText, logSummary } from "./history";
+import type { HyroxItem, LogMap, LogSet } from "./types";
 
 const set = (o: Partial<LogSet>): LogSet => ({ type: "normal", weight_kg: null, reps: null, duration_seconds: null, distance_meters: null, done: true, ...o });
 const item = (o: Partial<HyroxItem>): HyroxItem => ({
@@ -46,10 +47,6 @@ describe("last-time index", () => {
     expect(lastText({ date: "2026-04-04", title: "Cable Crunch", sets: [set({ weight_kg: 77.11079460405875, reps: 12 })] }))
       .toBe("Last (4 Apr): 77×12");
   });
-
-  it("lists exercise titles for the add-exercise picker", () => {
-    expect(exerciseTitles(buildLastIndex({ hevy_1: hevy, log_s_0: olderApp }))).toEqual(["Incline Bench Press (Dumbbell)", "Plank"]);
-  });
 });
 
 describe("history list", () => {
@@ -64,5 +61,23 @@ describe("history list", () => {
     expect(logSummary(hevy)).toBe("2 sets · 465 kg moved");
     expect(logSummary(run)).toBe("3.6 km · 23:30");
     expect(logSummary(hx)).toBe("1/2 stations");
+  });
+});
+
+const doneLog = (id: string, date: string, title: string, template_id: string | null) =>
+  log({
+    id, date, started_at: `${date}T10:00:00Z`, title: "Lift", updated_at: `${date}T11:00:00Z`,
+    payload: { exercises: [{ template_id, title, sets: [set({ weight_kg: 16, reps: 10 })] }] },
+  });
+
+describe("buildLastIndex with the bank's names", () => {
+  it("a past custom name the bank knows is indexed under the bank id", () => {
+    const logs: LogMap = { a: doneLog("a", "2026-12-01", "devil press", null), b: doneLog("b", "2026-12-02", "Couch stretch", null) };
+    const idx = buildLastIndex(logs, undefined, { [normName("Devil Press")]: "b_devil-press" });
+    expect(Object.keys(idx)).toEqual(["b_devil-press"]);
+    expect(idx["b_devil-press"].title).toBe("devil press");
+  });
+  it("without the index nothing changes", () => {
+    expect(buildLastIndex({ a: doneLog("a", "2026-12-01", "devil press", null) })).toEqual({});
   });
 });

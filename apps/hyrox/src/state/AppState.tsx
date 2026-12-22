@@ -5,7 +5,8 @@ import { applyOverrides } from "../lib/overrides";
 import { openStore, type OutboxEntry } from "../lib/store";
 import { supabase, supabaseRemote } from "../lib/supabase";
 import { createSync, mergeRemote, type SyncStatus } from "../lib/sync";
-import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride } from "../lib/types";
+import { mergeTemplates } from "../lib/templates";
+import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride, SessionTemplate, TemplateMap } from "../lib/types";
 
 export type AuthPhase = "booting" | "signed_out" | "ready";
 
@@ -19,6 +20,9 @@ interface AppCtx {
   loaded: boolean; // a refresh finished (or failed) since boot
   save: (log: SessionLog) => void;
   saveOverride: (o: SessionOverride) => void;
+  /** Saved sessions ("My sessions"). */
+  templates: TemplateMap;
+  saveTemplate: (t: SessionTemplate) => void;
   feedback: (text: string, screen: string) => void;
   refresh: () => Promise<void>;
   /** Writes waiting for the network (the sync badge). */
@@ -34,6 +38,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<AuthPhase>("booting");
   const [rawPlan, setPlan] = useState<Plan | null>(null);
   const [overrides, setOverrides] = useState<OverrideMap>({});
+  const [templates, setTemplates] = useState<TemplateMap>({});
   const plan = useMemo(() => (rawPlan ? applyOverrides(rawPlan, overrides) : null), [rawPlan, overrides]);
   const [logs, setLogs] = useState<LogMap>({});
   const [sync, setSync] = useState<SyncStatus>("ok");
@@ -52,6 +57,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (got) {
       if (got.plan) setPlan(got.plan);
       setOverrides(got.overrides);
+      // Merge, not replace: an edit made while the pull ran (the editor saves on every change) must stay.
+      setTemplates((cur) => mergeTemplates(cur, Object.values(got.templates), new Set()));
       // Keep any in-memory edit newer than what the pull returned.
       setLogs((cur) => mergeRemote(cur, Object.values(got.logs), new Set()));
     }
@@ -60,10 +67,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [engine]);
 
   const loadCacheAndRefresh = useCallback(async () => {
-    const [p, l, o] = await Promise.all([store.getPlan(), store.getLogs(), store.getOverrides()]);
+    const [p, l, o, t] = await Promise.all([store.getPlan(), store.getLogs(), store.getOverrides(), store.getTemplates()]);
     setPlan(p);
     setLogs(l);
     setOverrides(o);
+    setTemplates(t);
     setPhase("ready");
     setSync(navigator.onLine ? ((await store.outbox()).length ? "saving" : "ok") : "offline");
     await refresh();
@@ -114,13 +122,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void store.saveOverride(o).then(() => { engine.schedule(700); refreshPending(); });
   }, [engine, refreshPending]);
 
+  const saveTemplate = useCallback((t: SessionTemplate) => {
+    setTemplates((m) => ({ ...m, [t.id]: t }));
+    setSync(navigator.onLine ? "saving" : "offline");
+    void store.saveTemplate(t).then(() => { engine.schedule(700); refreshPending(); });
+  }, [engine, refreshPending]);
+
   const feedback = useCallback((text: string, screen: string) => {
     void store.saveFeedback({ id: crypto.randomUUID(), text, screen, created_at: new Date().toISOString() })
       .then(() => { engine.schedule(0); refreshPending(); });
   }, [engine, refreshPending]);
 
-  const value = useMemo(() => ({ phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh, pending, syncNow }),
-    [phase, plan, overrides, logs, sync, loaded, save, saveOverride, feedback, refresh, pending, syncNow]);
+  const value = useMemo(() => ({ phase, plan, overrides, logs, sync, loaded, save, saveOverride, templates, saveTemplate, feedback, refresh, pending, syncNow }),
+    [phase, plan, overrides, logs, sync, loaded, save, saveOverride, templates, saveTemplate, feedback, refresh, pending, syncNow]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

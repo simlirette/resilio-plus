@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { nameIndex } from "./lib/bank";
 import { addDays, parseIso, todayIso } from "./lib/dates";
 import { buildLastIndex } from "./lib/history";
-import { markMissed, newExtraLog, newPlannedLog } from "./lib/logs";
+import { extraRef, markMissed, newExtraLog, newPlannedLog, newSelfPlan, startPlanned, type ExtraKind } from "./lib/logs";
+import { fromTemplate, logToTemplate, newTemplate, templateAsLog } from "./lib/templates";
 import { weekIndexOf } from "./lib/plan";
 import { supabaseConfigured } from "./lib/supabase";
 import { keepAwake, unlockAudio } from "./lib/timers";
@@ -9,7 +11,7 @@ import type { LogMap, SessionLog, SessionRef } from "./lib/types";
 import AppNoteSheet from "./components/AppNoteSheet";
 import { Icon, type IconName } from "./components/Icon";
 import LiveBar from "./components/LiveBar";
-import ExtraSheet from "./components/ExtraSheet";
+import NewSessionSheet from "./components/NewSessionSheet";
 import { CancelSheet, MoveSheet, StravaSheet } from "./components/PlannedActions";
 import { Sheet2 } from "./components/workout/parts";
 import WorkoutScreen from "./components/workout/WorkoutScreen";
@@ -29,6 +31,7 @@ import Today from "./screens/Today";
 import Wellness from "./screens/Wellness";
 import { AppProvider, useApp } from "./state/AppState";
 import { TimersProvider, useTimers } from "./state/Timers";
+import { useBank } from "./state/useBank";
 import { useWellness } from "./state/useWellness";
 
 type View = "today" | "plan" | "history" | "progress" | "wellness";
@@ -80,10 +83,12 @@ function useToday() {
 }
 
 function Shell() {
-  const { plan, logs, save } = useApp();
+  const { plan, logs, save, templates, saveTemplate } = useApp();
   const { stopSw, sw } = useTimers();
   const today = useToday();
   const wellness = useWellness(today);
+  const bank = useBank();
+  const byName = useMemo(() => nameIndex(bank), [bank]);
   /** Day selected in the Wellness tab; back to today when the app wakes up on a new day. */
   const [wDay, setWDay] = useState(today);
   useEffect(() => setWDay(today), [today]);
@@ -104,7 +109,10 @@ function Shell() {
   const [moveRef, setMoveRef] = useState<SessionRef | null>(null);
   const [missText, setMissText] = useState("");
   const [fbOpen, setFbOpen] = useState(false);
-  const [extraOpen, setExtraOpen] = useState(false);
+  /** "+ New session": the sheet's first day for PLAN (today, or the day picked on Plan). */
+  const [newDay, setNewDay] = useState<string | null>(null);
+  /** A saved session open in the editor (the planning screen). */
+  const [tplOpen, setTplOpen] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
@@ -122,8 +130,10 @@ function Shell() {
   const openRef = (s: SessionRef, start = false) => {
     const cur = existing(s.logId);
     window.scrollTo(0, 0);
+    // START on a session planned ahead: its targets become the placeholders, it runs from now, today.
+    if (cur?.status === "planned" && start) { save(startPlanned(cur, nowIso(), today)); setOpen({ id: cur.id, draft: null }); return; }
     if (cur) { setOpen({ id: s.logId, draft: null }); return; }
-    const fresh = newPlannedLog(s, buildLastIndex(logs, s.logId), nowIso());
+    const fresh = newPlannedLog(s, buildLastIndex(logs, s.logId, byName), nowIso());
     if (start && s.kind !== "run") { save(fresh); setOpen({ id: fresh.id, draft: null }); }
     else setOpen({ id: s.logId, draft: { ...fresh, started_at: null } });
   };
@@ -132,13 +142,32 @@ function Shell() {
     save(first);
     if (open?.draft) setOpen({ id: l.id, draft: null });
   };
-  const startExtra = (kind: "strength" | "hyrox") => {
-    const l = newExtraLog(today, `x_${crypto.randomUUID()}`, nowIso(), kind);
-    save(l);
-    setExtraOpen(false);
-    setOpen({ id: l.id, draft: null });
+  const openNow = (l: SessionLog) => { save(l); setOpen({ id: l.id, draft: null }); window.scrollTo(0, 0); };
+  /** LOG NOW: a run is logged (Strava or by hand), not started; lifting / HYROX start now, empty or from a saved session. */
+  const logNow = (kind: ExtraKind, templateId: string | null) => {
+    setNewDay(null);
+    const id = `x_${crypto.randomUUID()}`;
+    if (kind === "run") { setLogRef(extraRef(today, id, "run")); return; }
+    const t = templateId && !templates[templateId]?.deleted ? templates[templateId] : null;
+    openNow(t ? startPlanned(fromTemplate(t, today, id, nowIso()), nowIso(), today) : newExtraLog(today, id, nowIso(), kind));
+  };
+  /** PLAN: a copy of the saved session (or an empty one) on that day, opened in the planning screen. */
+  const planAhead = (date: string, kind: "strength" | "hyrox", name: string, templateId: string | null) => {
+    setNewDay(null);
+    const id = `x_${crypto.randomUUID()}`;
+    const t = templateId && !templates[templateId]?.deleted ? templates[templateId] : null;
+    const l = t ? fromTemplate(t, date, id, nowIso()) : newSelfPlan(date, id, nowIso(), kind, name);
+    openNow(t && name.trim() ? { ...l, title: name.trim() } : l);
+  };
+  const createTemplate = (kind: "strength" | "hyrox", name: string) => {
+    setNewDay(null);
+    const t = newTemplate(`t_${crypto.randomUUID()}`, kind, name, nowIso());
+    saveTemplate(t);
+    setTplOpen(t.id);
     window.scrollTo(0, 0);
   };
+  const editTemplate = (id: string) => { setNewDay(null); setTplOpen(id); window.scrollTo(0, 0); };
+  const tpl = tplOpen && templates[tplOpen] && !templates[tplOpen].deleted ? templates[tplOpen] : null;
 
   /** Done → its log page (08 / 12); missed or still running → the log itself. */
   const viewLog = (id: string, from: string) => {
@@ -172,6 +201,11 @@ function Shell() {
   const logPageLog = logPage ? existing(logPage.id) : null;
   const editLogPage = () => { if (logPage) { setOpen({ id: logPage.id, draft: null }); setLogPage(null); window.scrollTo(0, 0); } };
 
+  if (tpl)
+    return (
+      <WorkoutScreen key={tpl.id} log={templateAsLog(tpl, today)} saved commit={(l) => saveTemplate(logToTemplate(tpl, l, nowIso()))}
+        template onMinimise={() => setTplOpen(null)} onLeave={() => { setTplOpen(null); window.scrollTo(0, 0); }} onNote={() => setFbOpen(true)} />
+    );
   if (workout)
     return (
       <>
@@ -186,10 +220,10 @@ function Shell() {
       {openLog ? (
         <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
       ) : view === "today" ? (
-        <Today today={today} {...act} onMissed={onMissed} onExtra={() => setExtraOpen(true)} onSettings={() => setSettingsOpen(true)}
+        <Today today={today} {...act} onMissed={onMissed} onNew={() => setNewDay(today)} onSettings={() => setSettingsOpen(true)}
           onDetail={(s) => setDetail({ s, from: "Today" })} wellness={wellness.data} onWellness={() => go("wellness")} />
       ) : view === "plan" ? (
-        <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} />
+        <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} onNew={setNewDay} />
       ) : view === "progress" ? (
         <Progress today={today} onLift={setLiftPage} onStation={setStationPage} />
       ) : view === "wellness" ? (
@@ -235,7 +269,8 @@ function Shell() {
         onManual={(s) => { setLogRef(null); setDetail(null); openRef(s); }} />
       <MoveSheet s={moveRef} today={today} onClose={() => setMoveRef(null)} />
 
-      <ExtraSheet open={extraOpen} onClose={() => setExtraOpen(false)} onStart={startExtra} />
+      <NewSessionSheet open={newDay != null} today={today} day={newDay ?? today} onClose={() => setNewDay(null)}
+        onNow={logNow} onPlan={planAhead} onCreate={createTemplate} onEdit={editTemplate} />
 
     </>
   );

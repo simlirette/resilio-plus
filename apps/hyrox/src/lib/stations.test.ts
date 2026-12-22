@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildSteps, lastBySteps, resultsFromLog, stationKey, variantKey } from "../../supabase/functions/_shared/watch";
-import { daysTrained, setsByMuscle, weekMet, weekStartOf, weekStreak } from "./consistency";
+import { daysTrained, muscleOf, setsByMuscle, weekMet, weekStartOf, weekStreak } from "./consistency";
+import type { BankRow } from "./bank";
 import { log } from "./fixtures";
 import { allResults, signedTime, stationBoard, targets } from "./stations";
 import type { HyroxItem, LogMap, Plan, SessionLog } from "./types";
 
+const bankRow = (id: string, kind: BankRow["kind"], m: string | null): BankRow =>
+  ({ id, name: id, aliases: [], primary_muscle: m, other_muscles: [], equipment: [], kind });
 const item = (station: string | null, secs: number | null, over: Partial<HyroxItem> = {}): HyroxItem => ({
   round: 1, segment_index: 0, segment_type: station ? "station" : "run", station, label: station ?? "Run", target_text: "", notes: "", rest_seconds: 0,
   ph: { weight_kg: null, reps: null, distance_meters: 1000 }, weight_kg: null, reps: null, distance_meters: null,
@@ -141,7 +144,12 @@ describe("consistency", () => {
   it("sets per muscle: this week vs last, lifting only, unknown exercises left out", () => {
     // 3BC06AD3 = 21s Bicep Curl (biceps), B4F2FF72 = Ab Scissors (abdominals)
     const l = map(strength("a", "2026-12-01", [["3BC06AD3", 3], ["B4F2FF72", 2], ["UNKNOWN", 4]]), strength("b", "2026-11-25", [["3BC06AD3", 5]]), strength("c", "2026-11-10", [["3BC06AD3", 9]]));
-    expect(setsByMuscle(l, T)).toEqual([{ group: "biceps", now: 3, prev: 5 }, { group: "abdominals", now: 2, prev: 0 }]);
+    const of = muscleOf([bankRow("3BC06AD3", "strength", "biceps"), bankRow("B4F2FF72", "strength", "abdominals")]);
+    expect(setsByMuscle(l, T, of)).toEqual([{ group: "biceps", now: 3, prev: 5 }, { group: "abdominals", now: 2, prev: 0 }]);
+  });
+  it("muscleOf: strength rows give their primary muscle; cardio / warm-up / mobility / full body give none", () => {
+    const of = muscleOf([bankRow("a", "strength", "chest"), bankRow("b", "cardio", "quadriceps"), bankRow("c", "strength", "full_body"), bankRow("d", "mobility", "hamstrings")]);
+    expect([of("a"), of("b"), of("c"), of("d"), of("zz")]).toEqual(["chest", undefined, undefined, undefined, undefined]);
   });
 });
 

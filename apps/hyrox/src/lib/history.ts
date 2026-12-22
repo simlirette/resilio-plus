@@ -1,4 +1,5 @@
 // "Last time" numbers and the History list. Hevy imports and app logs are treated the same.
+import { normName } from "./bank";
 import { fmtS, roundKg, shortDate } from "./dates";
 import type { LastEntry, LastIndex, LogMap, LogSet, SessionLog } from "./types";
 
@@ -7,17 +8,19 @@ const newestFirst = (a: SessionLog, b: SessionLog) =>
 
 const working = (sets: LogSet[]) => sets.filter((s) => s.done && s.type !== "warmup");
 
-/** Newest done working sets per exercise template. `excludeId` = the log being edited. */
-export function buildLastIndex(logs: LogMap, excludeId?: string): LastIndex {
+/** Newest done working sets per exercise template. `excludeId` = the log being edited. `byName` (bank name
+ *  index) gives past exercises logged without an id the bank's id when the bank knows the name. */
+export function buildLastIndex(logs: LogMap, excludeId?: string, byName?: Record<string, string>): LastIndex {
   const idx: LastIndex = {};
   const done = Object.values(logs)
     .filter((l) => !l.deleted && l.status === "done" && l.kind === "strength" && l.id !== excludeId && l.payload.exercises)
     .sort(newestFirst);
   for (const l of done)
     for (const e of l.payload.exercises!) {
-      if (!e.template_id || idx[e.template_id]) continue;
+      const id = e.template_id ?? (byName ? byName[normName(e.title)] : undefined);
+      if (!id || idx[id]) continue;
       const w = working(e.sets);
-      if (w.length) idx[e.template_id] = { date: l.date, title: e.title, sets: w };
+      if (w.length) idx[id] = { date: l.date, title: e.title, sets: w };
     }
   return idx;
 }
@@ -28,10 +31,6 @@ const setText = (x: LogSet) =>
 export function lastText(e: LastEntry | undefined): string {
   if (!e) return "No history";
   return `Last (${shortDate(e.date)}): ${e.sets.map(setText).join(", ")}`;
-}
-
-export function exerciseTitles(idx: LastIndex): string[] {
-  return [...new Set(Object.values(idx).map((e) => e.title))].sort((a, b) => a.localeCompare(b));
 }
 
 export function historyList(logs: LogMap): SessionLog[] {

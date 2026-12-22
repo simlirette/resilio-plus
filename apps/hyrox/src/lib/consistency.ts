@@ -1,9 +1,16 @@
 // Consistency strip (Progress): week streak, days trained this week, working sets per muscle group (lifting only).
 import { addDays, parseIso, toIso } from "./dates";
-import muscles from "./muscles.json";
+import type { BankRow } from "./bank";
 import type { LogMap, Plan, SessionLog } from "./types";
 
-const MUSCLES = muscles as Record<string, string>;
+const NOT_A_GROUP = new Set(["other", "cardio", "full_body"]);
+
+/** template id -> primary muscle group, from the bank (strength rows only). */
+export function muscleOf(bank: BankRow[]): (id: string) => string | undefined {
+  const m = new Map(bank.filter((r) => r.kind === "strength" && r.primary_muscle && !NOT_A_GROUP.has(r.primary_muscle))
+    .map((r) => [r.id, r.primary_muscle as string]));
+  return (id) => m.get(id);
+}
 
 /** Monday of the week holding `iso`. */
 export const weekStartOf = (iso: string): string => addDays(iso, -((parseIso(iso).getDay() + 6) % 7));
@@ -50,7 +57,7 @@ export interface MuscleRow { group: string; now: number; prev: number }
 
 /** Working sets (done, not warm-up) per primary muscle group: this week vs last. Lifting sessions only; an exercise
  *  with no known muscle group is left out (never guessed). */
-export function setsByMuscle(logs: LogMap, today: string): MuscleRow[] {
+export function setsByMuscle(logs: LogMap, today: string, muscle: (id: string) => string | undefined): MuscleRow[] {
   const thisW = weekStartOf(today), lastW = addDays(thisW, -7);
   const acc = new Map<string, { now: number; prev: number }>();
   for (const l of Object.values(logs)) {
@@ -58,7 +65,7 @@ export function setsByMuscle(logs: LogMap, today: string): MuscleRow[] {
     const slot = l.date >= thisW && l.date <= addDays(thisW, 6) ? "now" : l.date >= lastW && l.date < thisW ? "prev" : null;
     if (!slot) continue;
     for (const e of l.payload.exercises ?? []) {
-      const g = e.template_id ? MUSCLES[e.template_id] : undefined;
+      const g = e.template_id ? muscle(e.template_id) : undefined;
       if (!g) continue;
       const n = e.sets.filter((s) => s.done && s.type !== "warmup").length;
       if (!n) continue;

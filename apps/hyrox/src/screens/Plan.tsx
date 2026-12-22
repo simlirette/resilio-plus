@@ -53,7 +53,7 @@ function WeekView({ plan, ui, set, today, onDetail }: { plan: PlanT; ui: PlanUi;
           <span className="s">{sum.range}{sum.generated ? ` · ${sum.done} / ${sum.planned} done · ${sum.km}` : ""}</span></div>
         <button className="nav-btn" aria-label="Next week" disabled={i >= plan.weeks.length - 1} onClick={() => set({ week: i + 1 })}><Icon name="chevron-right" size={18} /></button>
       </div>
-      {sum.generated ? (
+      {sum.shown ? (
         <div className="days">
           {Array.from({ length: 7 }, (_, d) => {
             const date = addDays(w.start_date, d);
@@ -114,8 +114,10 @@ function MonthView({ plan, ui, set, today, onDetail }: { plan: PlanT; ui: PlanUi
   );
 }
 
-export default function Plan({ today, ui, setUi, onDetail }: {
+export default function Plan({ today, ui, setUi, onDetail, onNew }: {
   today: string; ui: PlanUi; setUi: (p: Partial<PlanUi>) => void; onDetail: (s: SessionRef) => void;
+  /** "+ New session", PLAN opening on the day selected (today when it is past). */
+  onNew: (day: string) => void;
 }) {
   const { plan } = useApp();
   if (!plan || !plan.weeks.length) return <div className="scr plan"><h1 className="scr-title">PLAN</h1><NoPlan /></div>;
@@ -134,6 +136,7 @@ export default function Plan({ today, ui, setUi, onDetail }: {
       {ui.view === "week"
         ? <WeekView plan={plan} ui={ui} set={setUi} today={today} onDetail={onDetail} />
         : <MonthView plan={plan} ui={ui} set={setUi} today={today} onDetail={onDetail} />}
+      <button className="dashed lg" onClick={() => onNew(ui.day < today ? today : ui.day)}>+ New session</button>
     </div>
   );
 }

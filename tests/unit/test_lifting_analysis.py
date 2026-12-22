@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
+from resilio.core.lifting import bank
 from resilio.core.lifting.analysis import (
     e1rm,
     exercise_history,
@@ -246,3 +247,56 @@ def test_kg_loads_still_round_to_half_kg():
     ws = [_w("a", 8, [("INC", "Incline", [("normal", 22.5, 10)] * 3)])]
     h = exercise_history(ws, "INC", title="Incline", weeks=8, today=date(2026, 10, 14))
     assert progression(h, [8, 10], 2.5, today=date(2026, 10, 14)).suggested_load_kg == 25.0
+
+
+def _wk(*exs):
+    return HevyWorkout.model_validate(
+        {
+            "id": "w1",
+            "title": "W",
+            "start_time": datetime(2026, 12, 22, 10, tzinfo=timezone.utc),
+            "end_time": datetime(2026, 12, 22, 11, tzinfo=timezone.utc),
+            "exercises": [
+                {
+                    "index": i,
+                    "title": t,
+                    "exercise_template_id": tid,
+                    "sets": [{"index": 0, "type": "normal", "weight_kg": 20, "reps": 10}] * 3,
+                }
+                for i, (tid, t) in enumerate(exs)
+            ],
+        }
+    )
+
+
+def test_volume_counts_bank_only_exercise_and_skips_mobility():
+    rows = [
+        bank.BankExercise(
+            id="b_devil-press", name="Devil Press", primary_muscle="shoulders",
+            other_muscles=["chest"],
+        ),
+        bank.BankExercise(id="b_forward-bend", name="Forward Bend", kind="mobility"),
+    ]
+    cat = build_catalog({r.id: r.as_template() for r in rows})
+    rep = weekly_volume(
+        [_wk(("b_devil-press", "Devil Press"), ("b_forward-bend", "Forward Bend"))],
+        cat,
+        date(2026, 12, 21),
+    )
+    sets = {g.group: g.hard_sets for g in rep.groups}
+    assert sets["shoulders"] == 3 and sets["chest"] == 1.5
+    assert "Forward Bend" not in rep.unmapped_exercises
+
+
+def test_volume_matches_a_custom_name_through_the_bank_index():
+    rows = [
+        bank.BankExercise(
+            id="b_devil-press", name="Devil Press", primary_muscle="shoulders",
+            aliases=["DB Devil Press"],
+        )
+    ]
+    cat = build_catalog({r.id: r.as_template() for r in rows})
+    rep = weekly_volume(
+        [_wk(("", "db devil press"))], cat, date(2026, 12, 21), by_name=bank.name_index(rows)
+    )
+    assert {g.group: g.hard_sets for g in rep.groups}["shoulders"] == 3

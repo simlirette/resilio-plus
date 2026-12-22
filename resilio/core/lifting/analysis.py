@@ -125,11 +125,13 @@ def weekly_volume(
     week_start: date,
     hybrid: bool = True,
     extra_sets: Optional[dict[str, float]] = None,
+    by_name: Optional[dict[str, str]] = None,
 ) -> VolumeReport:
     """Hard (non-warm-up) sets per landmark group for the Monday-Sunday week.
 
     Primary group counts 1 per set, each secondary group 0.5. With ``hybrid`` the MRV is
     reduced by the landmark's ``hybrid_reduction`` (running already loads the legs).
+    ``by_name`` (normalised name -> bank id) finds exercises logged without a known id.
     """
     week_end = week_start + timedelta(days=6)
     landmarks = load_landmarks()
@@ -145,6 +147,10 @@ def weekly_volume(
             if n == 0:
                 continue
             entry = catalog.get(ex.exercise_template_id)
+            if entry is None and by_name:
+                from resilio.core.lifting.bank import norm_name
+
+                entry = catalog.get(by_name.get(norm_name(ex.title), ""))
             if entry is None:
                 if ex.title not in unmapped:
                     unmapped.append(ex.title)

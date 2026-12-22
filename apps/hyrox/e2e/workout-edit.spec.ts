@@ -84,10 +84,10 @@ test("replace: before any set it takes the place; after a done set the new one g
   await page.getByRole("button", { name: "Replace Bulgarian Split Squat (Dumbbell)" }).click();
   const sheet = page.getByRole("dialog", { name: "Replace exercise" });
   await expect(sheet).toContainText("the new exercise takes its place. Only this workout changes, not the plan.");
-  await expect(sheet.getByRole("button", { name: "REPLACE" })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "REPLACE", exact: true })).toBeDisabled();
   await shot(page, "01-replace-sheet");
   await sheet.getByLabel("New exercise").fill("Reverse lunge");
-  await sheet.getByRole("button", { name: "REPLACE" }).click();
+  await sheet.getByRole("button", { name: "REPLACE", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   // The new exercise stays open in the same place.
   await expect(page.getByRole("heading", { name: "Reverse lunge" })).toBeVisible();
@@ -105,7 +105,7 @@ test("replace: before any set it takes the place; after a done set the new one g
   await page.getByRole("button", { name: "Replace Goblet Squat" }).click();
   await expect(sheet).toContainText("your done sets stay with it, the new exercise takes the rest.");
   await sheet.getByLabel("New exercise").fill("Leg press");
-  await sheet.getByRole("button", { name: "REPLACE" }).click();
+  await sheet.getByRole("button", { name: "REPLACE", exact: true }).click();
   ex = await saved((x) => x.some((e) => e.title === "Leg press"));
   const gi = ex.findIndex((e) => e.title === "Goblet Squat");
   expect(ex[gi].sets.map((s) => s.done)).toEqual([true]);

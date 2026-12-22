@@ -195,11 +195,12 @@ def week_signals(
 ) -> AppWeekSignals:
     """Missed / flagged / noted app sessions dated ``start``..``end`` (any source, not deleted), and
     the sessions the athlete moved (``moved``, from :func:`moved_sessions`). A run cancelled in the
-    app is a missed log with the athlete's note, flagged for the coach."""
+    app is a missed log with the athlete's note, flagged for the coach. Self-planned sessions (status
+    ``planned``) are the athlete's intentions, not events: skipped."""
     out = AppWeekSignals(start=start, end=end, moved=moved or [])
     for log in sorted(logs, key=lambda x: (str(x.get("date")), str(x.get("id")))):
         d = date.fromisoformat(str(log["date"])[:10])
-        if log.get("deleted") or not (start <= d <= end):
+        if log.get("deleted") or log.get("status") == "planned" or not (start <= d <= end):
             continue
         sig = AppSessionSignal(
             log_id=log["id"], planned_session_id=log.get("planned_session_id"), date=d, kind=log.get("kind", ""),
