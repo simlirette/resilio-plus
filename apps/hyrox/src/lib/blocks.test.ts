@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { PLAN } from "./fixtures";
+import {
+  addBlock, addBlockItem, amountsText, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  setItemKg, updateBlock, updateBlockItem, withBlocks,
+} from "./blocks";
+import { newPlannedLog, newSelfPlan, startPlanned } from "./logs";
+import { sessionsOn } from "./plan";
+
+const T = "2026-12-01T08:00:00.000Z";
+const coachHyrox = () => newPlannedLog(sessionsOn(PLAN, {}, "2026-12-02")[0], {}, T);
+const plan = () => newSelfPlan("2026-12-03", "x_h", T, "hyrox", "Engine");
+const labels = (l: ReturnType<typeof plan>) => (l.payload.items ?? []).map((x) => `${x.block_id}:${x.round}:${x.label}`);
+
+describe("blocksOf: old payloads are derived", () => {
+  it("a coach HYROX session: warm-up, main with its rounds, cool-down", () => {
+    const l = coachHyrox();
+    const b = blocksOf(l);
+    expect(b.map((v) => [v.block.id, v.block.section, v.block.rounds, v.derived])).toEqual(
+      b.map((v) => [v.block.id, v.block.section, v.block.rounds, true]));
+    const main = b.find((v) => v.block.id === "main")!;
+    expect(main.block.rounds).toBe(Math.max(...(l.payload.items ?? []).filter((x) => !x.section).map((x) => x.round)));
+    expect(main.items.every(({ x }) => !x.section)).toBe(true);
+    expect(b.reduce((a, v) => a + v.items.length, 0)).toBe(l.payload.items!.length);
+  });
+
+  it("an empty own session has no block; withBlocks materialises and is idempotent", () => {
+    expect(blocksOf(plan())).toEqual([]);
+    const m = withBlocks(coachHyrox());
+    expect(m.payload.blocks!.map((x) => x.id)).toEqual(blocksOf(coachHyrox()).map((v) => v.block.id));
+    expect(m.payload.items!.every((x) => !!x.block_id)).toBe(true);
+    expect(withBlocks(m)).toEqual(m);
+    expect(blocksOf(m).every((v) => !v.derived)).toBe(true);
+  });
+});
+
+describe("building blocks", () => {
+  it("presets: warm-up first (optional), cool-down last, main in between", () => {
+    let l = addBlock(plan(), "main", "b1", T);
+    l = addBlock(l, "cooldown", "b2", T);
+    l = addBlock(l, "warmup", "b0", T);
+    l = addBlock(l, "custom", "b3", T);
+    expect(l.payload.blocks!.map((b) => [b.id, b.name, b.section, b.optional])).toEqual([
+      ["b0", "Warm-up", "warmup", true], ["b1", "Main", "main", false], ["b3", "Block", "main", false], ["b2", "Cool-down", "cooldown", true]]);
+  });
+
+  it("exercises are added to every round; rounds copy round 1 and drop extra rounds", () => {
+    let l = addBlock(plan(), "main", "b1", T);
+    l = addBlockItem(l, "b1", "Row", T);
+    l = addBlockItem(l, "b1", { title: "Bench Press (Barbell)", template_id: "BENCH" }, T);
+    l = setBlockRounds(l, "b1", 3, T);
+    expect(labels(l)).toEqual(["b1:1:Row", "b1:1:Bench Press (Barbell)", "b1:2:Row", "b1:2:Bench Press (Barbell)", "b1:3:Row", "b1:3:Bench Press (Barbell)"]);
+    const [row, bench] = l.payload.items!;
+    expect([row.segment_type, row.station, itemUnit(row)]).toEqual(["station", "rowing", "distance"]);
+    expect([bench.segment_type, bench.template_id, itemUnit(bench)]).toEqual(["exercise", "BENCH", "reps"]);
+    expect(l.payload.blocks![0].rounds).toBe(3);
+    l = addBlockItem(l, "b1", "Wall Balls", T); // added to all 3 rounds
+    expect(l.payload.items!.filter((x) => x.label === "Wall Balls").map((x) => x.round)).toEqual([1, 2, 3]);
+    expect(setBlockRounds(l, "b1", 1, T).payload.items!.map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(setBlockRounds(l, "b1", 99, T).payload.blocks![0].rounds).toBe(20);
+    expect(removeBlockItem(l, "b1", 0, T).payload.items!.some((x) => x.label === "Row")).toBe(false);
+    expect(removeBlock(l, "b1", T).payload).toMatchObject({ blocks: [], items: [] });
+  });
+
+  it("amounts: one value for all rounds or one per round (the last repeats); kg; unit and note on every round", () => {
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "main", "b1", T), "b1", "Wall Balls", T), "b1", 4, T);
+    l = setAmounts(l, "b1", 0, [21, 15, 9], T);
+    expect(l.payload.items!.map((x) => x.reps)).toEqual([21, 15, 9, 9]);
+    expect(amountsText(l, "b1", 0)).toBe("21,15,9,9");
+    l = setAmounts(l, "b1", 0, [20], T);
+    expect(amountsText(l, "b1", 0)).toBe("20");
+    l = setItemKg(l, "b1", 0, 6, T);
+    l = updateBlockItem(l, "b1", 0, { unit: "seconds", target_text: "Pro weight", each_side: true }, T);
+    l = setAmounts(l, "b1", 0, [40], T);
+    expect(l.payload.items!.map((x) => [x.weight_kg, x.unit, x.target_text, x.each_side, x.duration_seconds])).toEqual(
+      Array(4).fill([6, "seconds", "Pro weight", true, 40]));
+    l = updateBlockItem(l, "b1", 0, { unit: "calories" }, T);
+    l = setAmounts(l, "b1", 0, [12], T);
+    expect(l.payload.items![0].calories).toBe(12);
+  });
+
+  it("block settings; rest after an item: its own, or the block's at the end of a round, none at the very end", () => {
+    let l = addBlock(plan(), "main", "b1", T);
+    l = updateBlock(l, "b1", { name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60 }, T);
+    l = addBlockItem(addBlockItem(l, "b1", "Bench Press", T), "b1", "Pike Push Ups", T);
+    l = updateBlockItem(l, "b1", 0, { rest_seconds: 60 }, T);
+    l = setBlockRounds(l, "b1", 2, T);
+    expect(l.payload.blocks![0]).toMatchObject({ name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60 });
+    expect([0, 1, 2, 3].map((i) => restAfter(l, i))).toEqual([60, 120, 60, 0]);
+  });
+
+  it("START: amounts typed while planning become placeholders, also time and calories", () => {
+    let l = addBlockItem(addBlockItem(addBlock(plan(), "main", "b1", T), "b1", "Air Squats", T), "b1", "SkiErg", T);
+    l = updateBlockItem(l, "b1", 0, { unit: "seconds" }, T);
+    l = setAmounts(l, "b1", 0, [20], T);
+    l = updateBlockItem(l, "b1", 1, { unit: "calories" }, T);
+    l = setAmounts(l, "b1", 1, [12], T);
+    const s = startPlanned(l, T, "2026-12-03");
+    expect(s.payload.items!.map((x) => [x.duration_seconds, x.calories ?? null, x.ph.duration_seconds, x.ph.calories])).toEqual([
+      [null, null, 20, null], [null, null, null, 12]]);
+    expect(s.payload.blocks).toEqual(l.payload.blocks);
+  });
+});

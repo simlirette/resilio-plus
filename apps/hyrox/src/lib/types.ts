@@ -161,18 +161,45 @@ export interface LogExercise {
   sets: LogSet[];
 }
 
+/** How an item's amount is given (ENDUR format): reps, a time, metres, calories, or max reps. */
+export type ItemUnit = "reps" | "seconds" | "distance" | "calories" | "max";
+
+/** A block of a HYROX session (ENDUR format): its items are repeated for `rounds`, with `rest_seconds` after each round. */
+export interface HyroxBlock {
+  id: string;
+  name: string;
+  section: "warmup" | "main" | "cooldown";
+  rounds: number;
+  rest_seconds: number;
+  optional: boolean;
+  type: "normal" | "emom" | "amrap";
+  /** EMOM: one round every interval. */
+  interval_seconds?: number | null;
+  /** AMRAP: time cap; rounds done are counted in `amrap_rounds`. */
+  cap_seconds?: number | null;
+  amrap_rounds?: number | null;
+}
+
 export interface HyroxItem {
   /** Warm-up / cool-down item (round 0); absent for a round's run or station. */
   section?: "warmup" | "cooldown";
   round: number;
   segment_index: number;
-  segment_type: "run" | "station" | "prep";
+  /** exercise = any other exercise (strength, drill, stretch, cardio machine) in a block. */
+  segment_type: "run" | "station" | "prep" | "exercise";
+  /** The block it belongs to (payload.blocks); absent on old payloads (see blocksOf). */
+  block_id?: string;
+  /** Exercise bank id when picked from the bank. */
+  template_id?: string | null;
+  unit?: ItemUnit;
+  each_side?: boolean;
+  calories?: number | null;
   station: string | null;
   label: string;
   target_text: string;
   notes: string;
   rest_seconds: number;
-  ph: { weight_kg: number | null; reps: number | null; distance_meters: number | null };
+  ph: { weight_kg: number | null; reps: number | null; distance_meters: number | null; duration_seconds?: number | null; calories?: number | null };
   weight_kg: number | null;
   reps: number | null;
   distance_meters: number | null;
@@ -193,6 +220,8 @@ export interface RunLap {
 export interface LogPayload {
   exercises?: LogExercise[];
   items?: HyroxItem[];
+  /** HYROX blocks (ENDUR format); absent on old payloads and coach sessions (derived by blocksOf). */
+  blocks?: HyroxBlock[];
   distance_km?: number | null;
   duration_seconds?: number | null;
   /** Run attached from Strava (source = strava). */

@@ -1,0 +1,198 @@
+// HYROX sessions in blocks (ENDUR format): name, rounds, rest after each round, optional, EMOM / AMRAP, and the
+// exercises of a round. Items stay one flat list in payload.items (one copy per round, in order), so "current"
+// walks the session; payload.blocks holds the block settings. Old payloads and coach sessions have no blocks:
+// blocksOf derives Warm-up / Main / Cool-down, and editing an own session materialises them (withBlocks).
+import type { ExercisePick } from "./bank";
+import type { HyroxBlock, HyroxItem, ItemUnit, SessionLog } from "./types";
+
+export interface BlockView { block: HyroxBlock; derived: boolean; items: { x: HyroxItem; i: number }[] }
+
+const DISTANCE_STATIONS = new Set(["skierg", "sled_push", "sled_pull", "burpee_broad_jumps", "rowing", "farmers_carry", "sandbag_lunges"]);
+/** Bank / typed names of the race stations → station key. */
+const STATION_NAMES: [RegExp, string][] = [
+  [/^ski\s?erg$/i, "skierg"], [/^sled push$/i, "sled_push"], [/^sled pull$/i, "sled_pull"],
+  [/^burpee broad jumps?$/i, "burpee_broad_jumps"], [/^row(ing)?$/i, "rowing"], [/^farmers? carry$/i, "farmers_carry"],
+  [/^sandbag lunges?$/i, "sandbag_lunges"], [/^wall balls?$/i, "wall_balls"],
+];
+
+const block = (id: string, name: string, section: HyroxBlock["section"], rounds: number, optional = false): HyroxBlock =>
+  ({ id, name, section, rounds, rest_seconds: 0, optional, type: "normal" });
+
+/** How an item's amount is given: its unit, else metres for runs and distance stations, else reps. */
+export function itemUnit(x: HyroxItem): ItemUnit {
+  if (x.unit) return x.unit;
+  if (x.segment_type === "run" || x.ph.distance_meters != null) return "distance";
+  return x.station && DISTANCE_STATIONS.has(x.station) && x.segment_type !== "prep" ? "distance" : "reps";
+}
+
+export function blocksOf(l: SessionLog): BlockView[] {
+  const items = l.payload.items ?? [];
+  const at = items.map((x, i) => ({ x, i }));
+  if (l.payload.blocks)
+    return l.payload.blocks.map((b) => ({ block: b, derived: false, items: at.filter(({ x }) => x.block_id === b.id) }));
+  const warm = at.filter(({ x }) => x.section === "warmup");
+  const main = at.filter(({ x }) => !x.section);
+  const cool = at.filter(({ x }) => x.section === "cooldown");
+  const out: BlockView[] = [];
+  if (warm.length) out.push({ block: block("warmup", "Warm-up", "warmup", 1), derived: true, items: warm });
+  if (main.length) out.push({ block: block("main", "Main", "main", Math.max(1, ...main.map(({ x }) => x.round))), derived: true, items: main });
+  if (cool.length) out.push({ block: block("cooldown", "Cool-down", "cooldown", 1), derived: true, items: cool });
+  return out;
+}
+
+/** The same log with its blocks stored (own sessions, before an edit). Unchanged when they already are. */
+export function withBlocks(l: SessionLog): SessionLog {
+  if (l.payload.blocks) return l;
+  const views = blocksOf(l);
+  const c = structuredClone(l);
+  c.payload.blocks = views.map((v) => v.block);
+  for (const v of views) for (const { i } of v.items) c.payload.items![i].block_id = v.block.id;
+  return c;
+}
+
+/** Edit a materialised copy: blocks stored, updated_at = now. */
+function edit(l: SessionLog, now: string, fn: (c: SessionLog) => void): SessionLog {
+  const c = structuredClone(withBlocks(l));
+  c.payload.items ??= [];
+  fn(c);
+  c.updated_at = now;
+  return c;
+}
+
+/** A block's items as rows by round (round 1 first). */
+function rows(c: SessionLog, id: string): HyroxItem[][] {
+  const mine = (c.payload.items ?? []).filter((x) => x.block_id === id);
+  const rounds = [...new Set(mine.map((x) => x.round))].sort((a, b) => a - b);
+  return rounds.map((r) => mine.filter((x) => x.round === r));
+}
+
+/** Write a block's rows back in block order, renumbered (round, segment_index, section). */
+function put(c: SessionLog, id: string, rs: HyroxItem[][]) {
+  const b = c.payload.blocks!.find((x) => x.id === id)!;
+  b.rounds = Math.max(1, rs.length);
+  const section = b.section === "main" ? undefined : b.section;
+  const fresh = rs.flatMap((row, r) => row.map((x, k) => ({ ...x, block_id: id, round: r + 1, segment_index: k, section })));
+  c.payload.items = c.payload.blocks!.flatMap((bb) => (bb.id === id ? fresh : (c.payload.items ?? []).filter((x) => x.block_id === bb.id)));
+}
+
+const PRESET: Record<"warmup" | "main" | "cooldown" | "custom", (id: string) => HyroxBlock> = {
+  warmup: (id) => block(id, "Warm-up", "warmup", 1, true),
+  main: (id) => block(id, "Main", "main", 1),
+  cooldown: (id) => block(id, "Cool-down", "cooldown", 1, true),
+  custom: (id) => block(id, "Block", "main", 1),
+};
+
+/** Warm-up goes before the first non-warm-up block, cool-down last, others before the cool-downs. */
+export function addBlock(l: SessionLog, preset: keyof typeof PRESET, id: string, now: string): SessionLog {
+  return edit(l, now, (c) => {
+    const bs = c.payload.blocks!;
+    const b = PRESET[preset](id);
+    const idx = b.section === "warmup" ? bs.findIndex((x) => x.section !== "warmup")
+      : b.section === "cooldown" ? -1 : bs.findIndex((x) => x.section === "cooldown");
+    bs.splice(idx < 0 ? bs.length : idx, 0, b);
+  });
+}
+
+export function updateBlock(l: SessionLog, id: string, patch: Partial<Omit<HyroxBlock, "id" | "rounds">>, now: string): SessionLog {
+  return edit(l, now, (c) => {
+    Object.assign(c.payload.blocks!.find((b) => b.id === id)!, patch);
+    if (patch.section) put(c, id, rows(c, id)); // items take the block's section
+  });
+}
+
+export const MAX_BLOCK_ROUNDS = 20;
+
+/** New rounds copy round 1 (targets kept, nothing done); extra rounds are dropped. */
+export function setBlockRounds(l: SessionLog, id: string, n: number, now: string): SessionLog {
+  const k = Math.min(MAX_BLOCK_ROUNDS, Math.max(1, Math.round(n) || 1));
+  return edit(l, now, (c) => {
+    const rs = rows(c, id);
+    if (!rs.length) { c.payload.blocks!.find((b) => b.id === id)!.rounds = k; return; }
+    const out = rs.slice(0, k);
+    while (out.length < k) out.push(structuredClone(rs[0]).map((x) => ({ ...x, done: false, duration_seconds: null })));
+    put(c, id, out);
+  });
+}
+
+export function removeBlock(l: SessionLog, id: string, now: string): SessionLog {
+  return edit(l, now, (c) => {
+    c.payload.blocks = c.payload.blocks!.filter((b) => b.id !== id);
+    c.payload.items = (c.payload.items ?? []).filter((x) => x.block_id !== id);
+  });
+}
+
+/** Run, a race station, or any other exercise; added at the end of every round of the block. */
+export function addBlockItem(l: SessionLog, id: string, pick: string | ExercisePick, now: string): SessionLog {
+  const title = (typeof pick === "string" ? pick : pick.title).trim();
+  if (!title) return l;
+  const templateId = typeof pick === "string" ? null : pick.template_id;
+  const run = /^run$/i.test(title);
+  const station = run ? null : STATION_NAMES.find(([re]) => re.test(title))?.[1] ?? null;
+  return edit(l, now, (c) => {
+    const b = c.payload.blocks!.find((x) => x.id === id)!;
+    const rs = rows(c, id);
+    while (rs.length < b.rounds) rs.push([]);
+    const base: HyroxItem = {
+      round: 1, segment_index: 0, segment_type: run ? "run" : station ? "station" : "exercise", station, label: title,
+      template_id: templateId, target_text: "", notes: "", rest_seconds: 0,
+      ph: { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null },
+      weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null, done: false,
+    };
+    base.unit = itemUnit(base);
+    for (const row of rs) row.push(structuredClone(base));
+    put(c, id, rs);
+  });
+}
+
+type ItemPatch = Partial<Pick<HyroxItem, "label" | "template_id" | "unit" | "each_side" | "target_text" | "rest_seconds" | "notes">>;
+
+/** Same change on the k-th item of every round. */
+export function updateBlockItem(l: SessionLog, id: string, k: number, patch: ItemPatch, now: string): SessionLog {
+  return edit(l, now, (c) => { for (const row of rows(c, id)) if (row[k]) Object.assign(row[k], patch); });
+}
+
+export function removeBlockItem(l: SessionLog, id: string, k: number, now: string): SessionLog {
+  return edit(l, now, (c) => put(c, id, rows(c, id).map((row) => row.filter((_, j) => j !== k))));
+}
+
+const AMOUNT_FIELD: Record<ItemUnit, "reps" | "duration_seconds" | "distance_meters" | "calories" | null> = {
+  reps: "reps", seconds: "duration_seconds", distance: "distance_meters", calories: "calories", max: null,
+};
+
+/** One value for every round, or one per round ("21,15,9"); the last value repeats for later rounds. */
+export function setAmounts(l: SessionLog, id: string, k: number, values: number[], now: string): SessionLog {
+  return edit(l, now, (c) => {
+    rows(c, id).forEach((row, r) => {
+      const x = row[k];
+      const f = x && AMOUNT_FIELD[itemUnit(x)];
+      if (f) x[f] = values.length ? values[Math.min(r, values.length - 1)] : null;
+    });
+  });
+}
+
+/** "21,15,9" (per round) or "20" (same every round); "" when none. */
+export function amountsText(l: SessionLog, id: string, k: number): string {
+  const vals = rows(withBlocks(l), id).map((row) => {
+    const x = row[k];
+    const f = x && AMOUNT_FIELD[itemUnit(x)];
+    return f ? x[f] ?? x.ph[f] ?? null : null;
+  });
+  if (vals.every((v) => v == null)) return "";
+  return vals.every((v) => v === vals[0]) ? String(vals[0]) : vals.map((v) => v ?? "").join(",");
+}
+
+export function setItemKg(l: SessionLog, id: string, k: number, kg: number | null, now: string): SessionLog {
+  return edit(l, now, (c) => { for (const row of rows(c, id)) if (row[k]) row[k].weight_kg = kg; });
+}
+
+/** Rest after item i: the block's rest when it ends a round of its block, else its own; none after the last item. */
+export function restAfter(l: SessionLog, i: number): number {
+  const items = l.payload.items ?? [];
+  const x = items[i];
+  if (!x || i === items.length - 1) return 0;
+  const n = items[i + 1];
+  const endsRound = n.block_id !== x.block_id || n.round !== x.round || n.section !== x.section;
+  if (!endsRound) return x.rest_seconds;
+  const b = blocksOf(l).find((v) => v.items.some((it) => it.i === i))?.block;
+  return b?.rest_seconds || x.rest_seconds;
+}
