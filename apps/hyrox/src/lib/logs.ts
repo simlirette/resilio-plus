@@ -359,6 +359,7 @@ const fillItem = (x: HyroxItem) => {
   x.weight_kg ??= x.ph.weight_kg;
   x.reps ??= x.ph.reps;
   x.distance_meters ??= x.ph.distance_meters;
+  if (x.ph.calories != null) x.calories ??= x.ph.calories;
 };
 
 export function toggleItem(log: SessionLog, i: number, now: string): EditResult {

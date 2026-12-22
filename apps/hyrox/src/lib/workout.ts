@@ -33,10 +33,15 @@ export function planTarget(e: LogExercise): string {
   return reps ? `${n} × ${reps}${w ? ` @ ${kg(w)} kg` : ""}` : `${n} set${n === 1 ? "" : "s"}`;
 }
 
-/** A station planned ahead: "6 kg · 100 reps", "1000 m". */
+/** A station or block exercise: "6 kg · 100 reps", "1000 m", "0:20 · each side", "12 cal", "max reps · RPE 9".
+ *  Typed values first, else the placeholders. The note shows for block items (they have a unit). */
 export function itemPlanTarget(x: HyroxItem): string {
   const w = x.weight_kg ?? x.ph.weight_kg, m = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps;
-  return [w ? `${kg(w)} kg` : "", m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
+  const sec = x.duration_seconds ?? x.ph.duration_seconds ?? null, cal = x.calories ?? x.ph.calories ?? null;
+  const amount = x.unit === "seconds" ? (sec ? fmtS(sec) : "") : x.unit === "calories" ? (cal ? `${cal} cal` : "")
+    : x.unit === "max" ? "max reps" : x.unit === "distance" ? (m ? `${m} m` : "") : x.unit === "reps" ? (r ? `${r} reps` : "")
+    : [m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
+  return [w ? `${kg(w)} kg` : "", amount, x.each_side ? "each side" : "", x.unit ? x.target_text : ""].filter(Boolean).join(" · ");
 }
 
 /** HYROX stations done over a distance (race format); wall balls are reps. */
@@ -176,7 +181,7 @@ export const currentItem = (l: SessionLog): number => (l.payload.items ?? []).fi
 export function prevRoundTime(items: HyroxItem[], i: number): { round: number; seconds: number } | null {
   const x = items[i];
   if (!inRound(x)) return null;
-  const p = items.find((y) => inRound(y) && y.round === x.round - 1 && y.segment_index === x.segment_index);
+  const p = items.find((y) => inRound(y) && y.block_id === x.block_id && y.round === x.round - 1 && y.segment_index === x.segment_index);
   return p?.done && p.duration_seconds ? { round: p.round, seconds: p.duration_seconds } : null;
 }
 

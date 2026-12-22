@@ -67,13 +67,15 @@ test("plan a lifting session for Thursday, then START it today: targets become t
 test("plan a HYROX session for today with 2 rounds; Today shows it; delete it", async ({ page }) => {
   await signIn(page);
   await planIt(page, null, "HYROX", "");
+  await page.getByRole("button", { name: "+ Add block" }).click();
+  await page.getByRole("button", { name: "MAIN", exact: true }).click();
   for (const st of ["Run", "Wall balls"]) {
-    await page.getByRole("button", { name: /^\+ Add station/ }).click();
-    await page.getByLabel("Station name").fill(st);
+    await page.getByRole("button", { name: "+ Add exercise" }).click();
+    await page.getByLabel("Exercise name (block)").fill(st);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
   }
   await page.getByLabel("Rounds").fill("2");
-  await expect(page.getByRole("region", { name: "Round 2" })).toBeVisible();
+  await page.getByLabel("Rounds").blur();
   await shot(page, "plan-hyrox");
   await expect.poll(async () => (await mine())?.payload.items?.map((x) => `${x.round}:${x.label}`))
     .toEqual(["1:Run", "1:Wall balls", "2:Run", "2:Wall balls"]);

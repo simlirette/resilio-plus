@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
   addBlock, addBlockItem, amountsText, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
-  setItemKg, updateBlock, updateBlockItem, withBlocks,
+  setItemKg, skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
+import { resultsFromLog } from "../../supabase/functions/_shared/watch";
 import { newPlannedLog, newSelfPlan, startPlanned } from "./logs";
 import { sessionsOn } from "./plan";
 
@@ -69,6 +70,11 @@ describe("building blocks", () => {
     expect(amountsText(l, "b1", 0)).toBe("21,15,9,9");
     l = setAmounts(l, "b1", 0, [20], T);
     expect(amountsText(l, "b1", 0)).toBe("20");
+    // more amounts than rounds: the block gets those rounds; added rounds copy the last round
+    let g = setAmounts(addBlockItem(addBlock(plan(), "main", "g", T), "g", "Wall Balls", T), "g", 0, [21, 15, 9], T);
+    expect([g.payload.blocks![0].rounds, amountsText(g, "g", 0)]).toEqual([3, "21,15,9"]);
+    g = setBlockRounds(g, "g", 4, T);
+    expect(amountsText(g, "g", 0)).toBe("21,15,9,9");
     l = setItemKg(l, "b1", 0, 6, T);
     l = updateBlockItem(l, "b1", 0, { unit: "seconds", target_text: "Pro weight", each_side: true }, T);
     l = setAmounts(l, "b1", 0, [40], T);
@@ -99,5 +105,20 @@ describe("building blocks", () => {
     expect(s.payload.items!.map((x) => [x.duration_seconds, x.calories ?? null, x.ph.duration_seconds, x.ph.calories])).toEqual([
       [null, null, 20, null], [null, null, null, 12]]);
     expect(s.payload.blocks).toEqual(l.payload.blocks);
+  });
+});
+
+describe("live", () => {
+  it("skipBlock: an optional block's items are marked done without a time", () => {
+    let l = addBlockItem(addBlock(plan(), "warmup", "w", T), "w", "Air Squats", T);
+    l = addBlockItem(addBlock(l, "main", "m", T), "m", "Wall Balls", T);
+    l = skipBlock(l, "w", T);
+    expect(l.payload.items!.map((x) => [x.label, x.done, x.duration_seconds])).toEqual([["Air Squats", true, null], ["Wall Balls", false, null]]);
+  });
+
+  it("the station board / watch read stations and runs only, never other exercises", () => {
+    let l = addBlockItem(addBlockItem(addBlock(plan(), "main", "m", T), "m", "Bench Press", T), "m", "SkiErg", T);
+    l = { ...l, status: "done", payload: { ...l.payload, items: l.payload.items!.map((x) => ({ ...x, done: true, duration_seconds: 60 })) } };
+    expect(resultsFromLog(l as never).map((r) => r.station)).toEqual(["skierg"]);
   });
 });

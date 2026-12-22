@@ -102,14 +102,15 @@ export function updateBlock(l: SessionLog, id: string, patch: Partial<Omit<Hyrox
 
 export const MAX_BLOCK_ROUNDS = 20;
 
-/** New rounds copy round 1 (targets kept, nothing done); extra rounds are dropped. */
+/** New rounds copy the last round (targets kept, nothing done: "the last value repeats"); extra rounds are dropped. */
 export function setBlockRounds(l: SessionLog, id: string, n: number, now: string): SessionLog {
   const k = Math.min(MAX_BLOCK_ROUNDS, Math.max(1, Math.round(n) || 1));
   return edit(l, now, (c) => {
     const rs = rows(c, id);
     if (!rs.length) { c.payload.blocks!.find((b) => b.id === id)!.rounds = k; return; }
     const out = rs.slice(0, k);
-    while (out.length < k) out.push(structuredClone(rs[0]).map((x) => ({ ...x, done: false, duration_seconds: null })));
+    const lastRow = rs[rs.length - 1];
+    while (out.length < k) out.push(structuredClone(lastRow).map((x) => ({ ...x, done: false })));
     put(c, id, out);
   });
 }
@@ -159,8 +160,11 @@ const AMOUNT_FIELD: Record<ItemUnit, "reps" | "duration_seconds" | "distance_met
   reps: "reps", seconds: "duration_seconds", distance: "distance_meters", calories: "calories", max: null,
 };
 
-/** One value for every round, or one per round ("21,15,9"); the last value repeats for later rounds. */
+/** One value for every round, or one per round ("21,15,9"); the last value repeats for later rounds. More values
+ *  than rounds add the rounds (ENDUR "21,15,9" = 3 rounds). */
 export function setAmounts(l: SessionLog, id: string, k: number, values: number[], now: string): SessionLog {
+  const b = withBlocks(l).payload.blocks?.find((x) => x.id === id);
+  if (b && values.length > b.rounds) l = setBlockRounds(l, id, values.length, now);
   return edit(l, now, (c) => {
     rows(c, id).forEach((row, r) => {
       const x = row[k];
@@ -195,4 +199,9 @@ export function restAfter(l: SessionLog, i: number): number {
   if (!endsRound) return x.rest_seconds;
   const b = blocksOf(l).find((v) => v.items.some((it) => it.i === i))?.block;
   return b?.rest_seconds || x.rest_seconds;
+}
+
+/** Live: skip an optional block (warm-up, cool-down): its items count as done, with no time. */
+export function skipBlock(l: SessionLog, id: string, now: string): SessionLog {
+  return edit(l, now, (c) => { for (const x of c.payload.items ?? []) if (x.block_id === id && !x.done) x.done = true; });
 }

@@ -58,6 +58,24 @@
   .wrow.next .nm { font-weight: 500; }
   .wrow.next .meta { color: var(--text-3); font-size: 14px; white-space: nowrap; }
   .wrow.copy { opacity: 0.7; }
+  .bk-sub { font-size: 13px; color: var(--text-3); margin-top: -4px; }
+  .bk-round { display: flex; flex-direction: column; gap: 8px; }
+  .bk-rh { font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: var(--text-3); text-transform: uppercase; }
+  .bk-fold { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 60px; padding: 10px 14px; border-radius: 14px;
+    border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); text-align: left; }
+  .bk-fold .nm { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: 0.04em; }
+  .bk-fold .meta { font-size: 13px; color: var(--text-3); }
+  .bk-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; border: 1px solid var(--accent); background: var(--surface-2); }
+  .bk-in { width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-size: 16px; }
+  .bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+  .bk-grid label, .bk-row { display: flex; flex-direction: column; gap: 4px; }
+  .bk-grid label > span, .bk-row > span { font-family: var(--font-display); font-weight: 600; font-size: 11px; letter-spacing: 0.12em; color: var(--text-3); }
+  .bk-type, .bk-unit { display: flex; }
+  .bk-type button, .bk-unit button { flex: 1; }
+  .bk-ex { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+  .bk-ex-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bk-ex-head b { font-weight: 600; font-size: 16px; }
+  .bk-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .wrow .tm { font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
   .wrow svg { flex: none; }
   .wrow > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

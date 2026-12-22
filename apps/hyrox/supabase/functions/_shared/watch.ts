@@ -336,7 +336,8 @@ export function resultsFromLog(log: ResultLog, plannedSession?: HyroxPayload | n
   const out: StationResult[] = [];
   for (const it of p.items ?? []) {
     const secs = num(it.duration_seconds);
-    if (!it.done || !secs || it.section || it.segment_type === "prep") continue;
+    // Stations and runs only: warm-up / cool-down, prep and other exercises of a block (strength, drills) are not results.
+    if (!it.done || !secs || it.section || it.segment_type === "prep" || it.segment_type === "exercise") continue;
     const run = it.segment_type === "run";
     const station: StationKey = run ? "run" : stationKey(it.station ?? it.label);
     out.push({

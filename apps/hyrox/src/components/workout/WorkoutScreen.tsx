@@ -65,7 +65,7 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
         <div className="wk-body">
           <p className="wk-plan-hint">{template ? "Targets for every time you use it. Changes don't touch sessions already planned."
             : "Type the targets: they show as the numbers to beat when you START."}</p>
-          {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} planning />
+          {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} planning bank={bank} last={last} />
             : <LiftingWorkout log={log} last={last} bank={bank} commit={commit} planning />}
           <button className="quiet" onClick={() => setDiscard(true)}>{template ? "Delete this saved session" : "Delete this plan"}</button>
         </div>
@@ -98,7 +98,7 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
 
       <div className="wk-body">
         <SessionNote note={planned?.notes as string | null | undefined} />
-        {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} /> : <LiftingWorkout log={log} last={last} bank={bank} commit={commit} />}
+        {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} bank={bank} last={last} /> : <LiftingWorkout log={log} last={last} bank={bank} commit={commit} />}
         {saved && <button className="quiet" onClick={() => setDiscard(true)}>Discard this session</button>}
       </div>
 
