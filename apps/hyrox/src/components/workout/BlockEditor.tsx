@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
+  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, hasLoad, itemUnit, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
   setAmounts, setBlockRounds, setItemKg, updateBlock, updateBlockItem,
 } from "../../lib/blocks";
 import { fmtS, parseDuration } from "../../lib/dates";
@@ -155,22 +155,25 @@ export default function BlockEditor({ log, bank, last, commit }: {
         {ex && editEx && (
           <>
             <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
-            <div className="seg bk-unit" role="group" aria-label="Unit">
-              {UNITS.map(({ u: v, label }) => (
-                <button key={v} aria-pressed={u === v} onClick={() => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: v }, now()))}>{label}</button>
-              ))}
-            </div>
             <div className="bk-grid">
-              {u !== "max" && <label><span>{u === "seconds" ? "TIME" : u === "distance" ? "METRES" : u === "calories" ? "CAL" : "REPS"}</span>
-                <TextIn label="Amount" placeholder={u === "seconds" ? "90 or 1:30" : "15 or 21,15,9"}
-                  value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",")
-                    : amountsText(log, editEx.id, editEx.k)}
-                  onCommit={(v) => {
-                    const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
-                      .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
-                    if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
-                  }} /></label>}
-              {ex.segment_type !== "run" && <label><span>KG</span>
+              <label className="bk-amount">
+                {/* The measure is the box's title: tap it to change REPS / TIME / DISTANCE / CAL / MAX. */}
+                <select className="bk-measure" aria-label="Measure" value={u}
+                  onChange={(e) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: e.target.value as ItemUnit }, now()))}>
+                  {UNITS.map(({ u: v, label }) => <option key={v} value={v}>{label}</option>)}
+                </select>
+                {u === "max" ? <span className="bk-max">Max reps</span> : (
+                  <TextIn label="Amount" placeholder={u === "seconds" ? "90 or 1:30" : u === "distance" ? "1000 (m)" : "15 or 21,15,9"}
+                    value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",")
+                      : amountsText(log, editEx.id, editEx.k)}
+                    onCommit={(v) => {
+                      const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
+                        .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
+                      if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
+                    }} />
+                )}
+              </label>
+              {hasLoad(ex, bank.find((r) => r.id === ex.template_id)?.kind) && <label><span>KG</span>
                 <NumInput label="Kg" className="sin" value={ex.weight_kg} onCommit={(v) => commit(setItemKg(log, editEx.id, editEx.k, v, now()))} /></label>}
             </div>
             <p className="mute bk-help">One number for every round, or one per round: 21,15,9.</p>

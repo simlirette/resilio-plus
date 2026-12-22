@@ -48,32 +48,40 @@ export function muscleText(r: BankRow): string {
 }
 
 export interface DoneOption { template_id: string; title: string; date: string; row: BankRow | null }
-export interface PickerOptions { doneBefore: DoneOption[]; bank: BankRow[]; custom: string | null }
+/** `best`: the exact match (bank name / alias or history title), shown on top and left out of its list. */
+export interface PickerOptions { best: ExercisePick | null; doneBefore: DoneOption[]; bank: BankRow[]; custom: string | null }
 
 const BANK_LIMIT = 40;
 
-/** Done before (history, newest first; bank name when known), then bank matches, then the custom name. */
+/** The exact match on top; then done before (history: best match first, then newest; bank name when known), then bank
+ *  matches (best match first), then the custom name. */
 export function pickerOptions(query: string, bank: BankRow[], last: LastIndex): PickerOptions {
   const q = normName(query);
   const byId = new Map(bank.map((r) => [r.id, r]));
   const names = (r: BankRow | null, title: string) => (r ? [r.name, ...r.aliases] : [title]).map(normName);
   const hit = (keys: string[]) => !q || keys.some((k) => k.includes(q));
-  const doneBefore = Object.entries(last)
-    .map(([id, e]) => ({ template_id: id, title: byId.get(id)?.name ?? e.title, date: e.date, row: byId.get(id) ?? null }))
-    .filter((d) => hit([...names(d.row, d.title), normName(last[d.template_id].title)]))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (!q) return { doneBefore, bank: [], custom: null };
-  const seen = new Set(doneBefore.map((d) => d.template_id));
-  const rank = (r: BankRow) => {
-    const keys = names(r, r.name);
-    if (keys.some((k) => k.startsWith(q))) return 0;
-    if (keys.some((k) => k.split(" ").some((w) => w.startsWith(q)))) return 1;
-    return 2;
+  /** 0 exact, 1 starts with, 2 a word starts with, 3 contains. */
+  const rank = (keys: string[]) =>
+    keys.some((k) => k === q) ? 0 : keys.some((k) => k.startsWith(q)) ? 1 : keys.some((k) => k.split(" ").some((w) => w.startsWith(q))) ? 2 : 3;
+  const doneAll = Object.entries(last)
+    .map(([id, e]) => ({ template_id: id, title: byId.get(id)?.name ?? e.title, date: e.date, row: byId.get(id) ?? null,
+      keys: [...names(byId.get(id) ?? null, e.title), normName(e.title)] }))
+    .filter((d) => hit(d.keys))
+    .sort((a, b) => (q ? rank(a.keys) - rank(b.keys) : 0) || b.date.localeCompare(a.date));
+  if (!q) return { best: null, doneBefore: doneAll.map(({ keys: _k, ...d }) => d), bank: [], custom: null };
+  const seen = new Set(doneAll.map((d) => d.template_id));
+  const foundAll = bank.filter((r) => !seen.has(r.id) && hit(names(r, r.name)))
+    .sort((a, b) => rank(names(a, a.name)) - rank(names(b, b.name)) || a.name.localeCompare(b.name));
+  const exactDone = doneAll.find((d) => rank(d.keys) === 0);
+  const exactBank = exactDone ? undefined : foundAll.find((r) => rank(names(r, r.name)) === 0);
+  const best: ExercisePick | null = exactDone ? { title: exactDone.title, template_id: exactDone.template_id }
+    : exactBank ? { title: exactBank.name, template_id: exactBank.id } : null;
+  return {
+    best,
+    doneBefore: doneAll.filter((d) => d !== exactDone).map(({ keys: _k, ...d }) => d),
+    bank: foundAll.filter((r) => r !== exactBank).slice(0, BANK_LIMIT),
+    custom: best ? null : query.trim(),
   };
-  const found = bank.filter((r) => !seen.has(r.id) && hit(names(r, r.name)))
-    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)).slice(0, BANK_LIMIT);
-  const exact = [...doneBefore.flatMap((d) => [...names(d.row, d.title), normName(last[d.template_id].title)]), ...found.flatMap((r) => names(r, r.name))].includes(q);
-  return { doneBefore, bank: found, custom: exact ? null : query.trim() };
 }
 
 /** ADD / Enter with typed text: exact bank name or alias, else an exact history title, else a custom name. */

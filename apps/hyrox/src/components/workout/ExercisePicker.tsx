@@ -28,6 +28,13 @@ export default function ExercisePicker({ open, title, sub, inputLabel, action, b
         <button type="submit" className="btn-1" disabled={!q.trim()}>{action}</button>
       </form>
       <div className="pk-list">
+        {o.best && (
+          <button type="button" className="pk-row pk-best" onClick={() => pick(o.best!)}>
+            <b>{o.best.title}</b>
+            <span>{o.best.template_id && last[o.best.template_id] ? lastText(last[o.best.template_id])
+              : (() => { const r = bank.find((x) => x.id === o.best!.template_id); return r ? [muscleText(r), r.equipment.join(", ")].filter(Boolean).join(" · ") : ""; })()}</span>
+          </button>
+        )}
         {o.doneBefore.length > 0 && <div className="pk-h">DONE BEFORE</div>}
         {o.doneBefore.slice(0, 30).map((d) => (
           <button key={d.template_id} type="button" className="pk-row" onClick={() => pick({ title: d.title, template_id: d.template_id })}>

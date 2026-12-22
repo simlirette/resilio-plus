@@ -69,8 +69,28 @@ describe("pickerOptions", () => {
 
   it("finds by alias and hides custom on an exact name", () => {
     const o = pickerOptions("running", BANK, LAST);
-    expect(o.bank.map((b) => b.id)).toEqual(["H4"]);
+    expect(o.best).toEqual({ title: "Run", template_id: "H4" });
+    expect(o.bank).toEqual([]);
     expect(o.custom).toBeNull();
+  });
+});
+
+describe("pickerOptions: the match on top", () => {
+  const bank = [...BANK, row("ROW", "Row", { kind: "cardio" }), row("BOR", "Bent Over Row (Barbell)")];
+  const last: LastIndex = {
+    BOR: { date: "2026-12-01", title: "Bent Over Row (Barbell)", sets: [] },
+    "b_x": { date: "2026-11-01", title: "Rowing Sprint", sets: [] },
+  };
+  it("an exact name goes first (even from the bank), then the best matches", () => {
+    const o = pickerOptions("row", bank, last);
+    expect(o.best).toEqual({ title: "Row", template_id: "ROW" });
+    expect(o.bank.map((b) => b.id)).not.toContain("ROW");
+    // done before: starts-with before a word inside, whatever the date
+    expect(o.doneBefore.map((d) => d.title)).toEqual(["Rowing Sprint", "Bent Over Row (Barbell)"]);
+    expect(o.custom).toBeNull();
+  });
+  it("no exact match: no best", () => {
+    expect(pickerOptions("ro", bank, last).best).toBeNull();
   });
 });
 
@@ -90,6 +110,6 @@ describe("exactPick", () => {
     const last: LastIndex = { "b_devil-press": { ...LAST.H1, title: "my devil thing" } };
     expect(exactPick("my devil thing", BANK, last)).toEqual({ title: "Devil Press", template_id: "b_devil-press" });
     const o = pickerOptions("my devil thing", BANK, last);
-    expect([o.doneBefore.map((d) => d.title), o.custom]).toEqual([["Devil Press"], null]);
+    expect([o.best, o.doneBefore.map((d) => d.title), o.custom]).toEqual([{ title: "Devil Press", template_id: "b_devil-press" }, [], null]);
   });
 });

@@ -95,6 +95,13 @@
   .bk2-ex .nm { font-weight: 600; font-size: 16px; }
   .bk2-ex .amt { font-size: 14px; color: var(--text-2); text-align: right; }
   .bk-help { margin: -4px 0 0; font-size: 13px; }
+  .bk-amount { display: flex; flex-direction: column; gap: 4px; }
+  .bk-measure { appearance: none; -webkit-appearance: none; align-self: flex-start; padding: 2px 18px 2px 0; border: 0; background: transparent;
+    color: var(--accent); font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.12em;
+    background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+    background-position: right 6px top 55%, right 2px top 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+  .bk-max { min-height: 44px; display: flex; align-items: center; color: var(--text-2); }
+  .pk-best { border-color: var(--accent) !important; }
   .wrow .tm { font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
   .wrow svg { flex: none; }
   .wrow > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

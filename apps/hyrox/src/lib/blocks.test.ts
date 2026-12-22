@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
-  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  addBlock, addBlockItem, amountLine, hasLoad, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
   setItemKg, skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
 import { resultsFromLog } from "../../supabase/functions/_shared/watch";
@@ -184,5 +184,17 @@ describe("lean display", () => {
     expect(blockMinutes(addBlockItem(l, "b", "Bench Press", T), "b")).toBeNull();
     const short = setAmounts(updateBlockItem(addBlockItem(addBlock(plan(), "s", T), "s", "Air Squats", T), "s", 0, { unit: "seconds" }, T), "s", 0, [20], T);
     expect(blockMinutes(short, "s")).toBe(1);
+  });
+});
+
+describe("kg or not", () => {
+  it("no kg on runs, ergs, bikes, burpee broad jumps or cardio exercises; kg on strength and loaded stations", () => {
+    const item = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T).payload.items![0];
+    expect(["Run", "Row", "SkiErg", "Burpee Broad Jumps", "Tempo Bike", "Easy Bike", "BikeErg", "Assault Bike", "Treadmill"].map((n) => hasLoad(item(n))))
+      .toEqual(Array(9).fill(false));
+    expect(["Wall Balls", "Sled Push", "Farmers Carry", "Bent Over Row (Barbell)", "Bench Press"].map((n) => hasLoad(item(n))))
+      .toEqual(Array(5).fill(true));
+    expect(hasLoad(item("Sprint Intervals"), "cardio")).toBe(false);
+    expect(hasLoad({ ...item("Row"), weight_kg: 10 })).toBe(true); // a weight was typed: keep the box
   });
 });

@@ -253,3 +253,17 @@ export function blockMinutes(l: SessionLog, id: string): number | null {
   }
   return Math.max(1, Math.round((secs + b.rest_seconds * (rs.length - 1)) / 60)); // a 20 s warm-up reads "1 min"
 }
+
+const NO_LOAD_STATIONS = new Set(["skierg", "rowing", "burpee_broad_jumps"]);
+/** Ergs, bikes, treadmill by name (a custom name or a bank name): "Tempo Bike", "BikeErg", "Row". Not "Bent Over Row". */
+const NO_LOAD_NAME = /^(row(ing)?|ski\s?erg|bike\s?erg|treadmill|(assault|echo|air)\s+bike)\b|\b(bike|erg)$/i;
+
+/** Does the exercise take a load (a KG box)? Not a run, an erg / bike, burpee broad jumps or a cardio exercise of
+ *  the bank (`bankKind`), unless a weight was already planned or typed. */
+export function hasLoad(x: HyroxItem, bankKind?: string | null): boolean {
+  if (x.weight_kg != null || x.ph.weight_kg != null) return true;
+  if (x.segment_type === "run" || x.segment_type === "prep") return false;
+  if (x.station && NO_LOAD_STATIONS.has(x.station)) return false;
+  if (bankKind === "cardio") return false;
+  return !NO_LOAD_NAME.test(x.label.trim());
+}

@@ -39,10 +39,13 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
     await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByLabel("Exercise name (block)").fill(name);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
-    if (set.unit) await exSheet.getByRole("group", { name: "Unit" }).getByRole("button", { name: set.unit }).click();
+    if (set.unit) await exSheet.getByLabel("Measure").selectOption({ label: set.unit });
+    if (name === "Row") await expect(exSheet.getByLabel("Kg")).toHaveCount(0); // no load on an erg
+    if (name === "Wall Balls") await expect(exSheet.getByLabel("Measure")).toHaveValue("reps");
     if (set.amount) await typeIn(exSheet, "Amount", set.amount);
     if (set.kg) await typeIn(exSheet, "Kg", set.kg);
     if (set.note) await typeIn(exSheet, "Note", set.note);
+    if (name === "Wall Balls") await shot(page, "hyrox-exercise-sheet");
     await exSheet.getByRole("button", { name: "DONE" }).click();
   };
   // 1 Warm-up (optional): Air Squats 20 s
