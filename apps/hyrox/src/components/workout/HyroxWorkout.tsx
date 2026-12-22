@@ -4,7 +4,7 @@
 // Own sessions (no coach plan) can add a block or an exercise live; coach sessions show their derived blocks.
 import { useEffect, useState } from "react";
 import type { BankRow } from "../../lib/bank";
-import { addBlock, addBlockItem, blockMinutes, blocksOf, hasLoad, itemUnit, restAfter, skipBlock } from "../../lib/blocks";
+import { addBlock, addBlockItem, blockMinutes, blocksOf, hasLoad, itemLine, itemUnit, itemUnit2, restAfter, skipBlock } from "../../lib/blocks";
 import { fmtS } from "../../lib/dates";
 import { stopItemTimer, undoItem, updateItem } from "../../lib/logs";
 import type { HyroxItem, LastIndex, SessionLog } from "../../lib/types";
@@ -21,7 +21,7 @@ const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
 
 /** What the item asks for, from the plan / builder (placeholders), never from what was typed live. */
 const targetOf = (x: HyroxItem): string =>
-  x.unit ? itemPlanTarget({ ...x, weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null }) : x.target_text;
+  x.unit ? itemLine({ ...x, weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null }) : x.target_text;
 
 function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
   log: SessionLog; i: number; isCurrent: boolean; commit: (l: SessionLog) => void; onUndo: () => void; bank: BankRow[];
@@ -35,9 +35,13 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
   const look = running || (isCurrent && !x.done) ? "cur" : x.done ? "done" : "";
   const u = itemUnit(x, !log.planned_session_id);
   // No load on a run, an erg / bike, burpee broad jumps or a cardio exercise (unless one was planned or typed).
-  const kgBox = hasLoad(x, bank.find((r) => r.id === x.template_id)?.kind);
+  const kind = bank.find((r) => r.id === x.template_id)?.kind;
+  // Block exercises: the builder's two measures (KG box only when the second measure is kg); the time is the timer.
+  const u2 = x.unit ? itemUnit2(x, kind) : null;
+  const kgBox = u2 ? u2 === "kg" : hasLoad(x, kind);
   const second = u === "seconds" ? null : u;
-  const cols = (kgBox ? 1 : 0) + (second ? 1 : 0);
+  const extra = u2 === "distance" || u2 === "calories" ? u2 : null;
+  const cols = (kgBox ? 1 : 0) + (second ? 1 : 0) + (extra ? 1 : 0);
   const tap = () => {
     if (running) {
       const r = stopItemTimer(log, i, stopSw(), nowIso());
@@ -57,6 +61,7 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
       <div className="sgrid hgrid" style={{ gridTemplateColumns: `${cols ? `repeat(${cols}, minmax(0, 1fr)) ` : "minmax(0, 1fr) "}104px` }}>
         {kgBox && <span className="h">KG</span>}
         {second && <span className="h">{second === "distance" ? "METRES" : second === "calories" ? "CAL" : "REPS"}</span>}
+        {extra && <span className="h">{extra === "distance" ? "METRES" : "CAL"}</span>}
         {!cols && <span className="h" />}
         <span className="h">TIME</span>
         {kgBox && (
@@ -74,6 +79,14 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
         {(second === "reps" || second === "max") && (
           <NumInput label={`${x.label} reps`} className={`sin ${look}`} decimal={false} value={x.reps}
             placeholder={second === "max" ? undefined : x.ph.reps} onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
+        )}
+        {extra === "distance" && (
+          <NumInput label={`${x.label} metres`} className={`sin ${look}`} decimal={false} value={x.distance_meters}
+            placeholder={x.ph.distance_meters} onCommit={(v) => commit(updateItem(log, i, { distance_meters: v }, nowIso()))} />
+        )}
+        {extra === "calories" && (
+          <NumInput label={`${x.label} calories`} className={`sin ${look}`} decimal={false} value={x.calories ?? null}
+            placeholder={x.ph.calories ?? undefined} onCommit={(v) => commit(updateItem(log, i, { calories: v }, nowIso()))} />
         )}
         {!cols && <span />}
         <TimerButton state={st} seconds={x.duration_seconds} label={x.label} big onTap={tap} />

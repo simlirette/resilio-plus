@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
-  addBlock, addBlockItem, amountLine, hasLoad, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  addBlock, addBlockItem, amountLine, hasLoad, itemLine, itemUnit2, setAmount2, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
   setItemKg, skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
 import { resultsFromLog } from "../../supabase/functions/_shared/watch";
@@ -196,5 +196,46 @@ describe("kg or not", () => {
       .toEqual(Array(5).fill(true));
     expect(hasLoad(item("Sprint Intervals"), "cardio")).toBe(false);
     expect(hasLoad({ ...item("Row"), weight_kg: 10 })).toBe(true); // a weight was typed: keep the box
+  });
+});
+
+describe("second measure (right box)", () => {
+  const one = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T);
+  it("follows the first: reps -> kg when it takes a load, time -> none, distance -> time; can be chosen", () => {
+    let l = one("Wall Balls");
+    expect(itemUnit2(l.payload.items![0])).toBe("kg");
+    expect(itemUnit2(one("Air Squats").payload.items![0], "warmup")).toBe("kg");
+    expect(itemUnit2(one("Tempo Bike").payload.items![0])).toBe("none");
+    l = updateBlockItem(l, "b", 0, { unit: "seconds" }, T);
+    expect(itemUnit2(l.payload.items![0])).toBe("none");
+    const row = one("Row");
+    expect(itemUnit2(row.payload.items![0])).toBe("seconds");
+    l = updateBlockItem(l, "b", 0, { unit2: "distance" }, T);
+    expect(itemUnit2(l.payload.items![0])).toBe("distance");
+    // a new first measure resets the second to its default
+    expect(itemUnit2(updateBlockItem(l, "b", 0, { unit: "reps" }, T).payload.items![0])).toBe("kg");
+  });
+
+  it("its value goes to every round and shows on the line", () => {
+    let l = setBlockRounds(setAmounts(one("Row"), "b", 0, [1000], T), "b", 2, T);
+    l = setAmount2(l, "b", 0, 240, T);
+    expect(l.payload.items!.map((x) => [x.distance_meters, x.duration_seconds])).toEqual([[1000, 240], [1000, 240]]);
+    expect(amountLine(l, "b", 0)).toBe("1000 m · 4:00");
+    let w = setAmount2(setAmounts(one("Wall Balls"), "b", 0, [20], T), "b", 0, 6, T);
+    expect(amountLine(w, "b", 0)).toBe("20 reps · 6 kg");
+    w = updateBlockItem(w, "b", 0, { unit2: "none" }, T);
+    expect(amountLine(w, "b", 0)).toBe("20 reps");
+  });
+});
+
+describe("itemLine (one round, live)", () => {
+  it("this round's amount, the second measure, the note", () => {
+    let l = addBlockItem(addBlock(plan(), "b", T), "b", "Row", T);
+    l = setAmount2(setAmounts(l, "b", 0, [1000], T), "b", 0, 240, T);
+    l = updateBlockItem(l, "b", 0, { target_text: '@2k+10"' }, T);
+    expect(itemLine(l.payload.items![0])).toBe('1000 m · 4:00 · @2k+10"');
+    let w = setBlockRounds(addBlockItem(addBlock(plan(), "w", T), "w", "Wall Balls", T), "w", 3, T);
+    w = setAmount2(setAmounts(w, "w", 0, [21, 15, 9], T), "w", 0, 6, T);
+    expect(w.payload.items!.map(itemLine)).toEqual(["21 reps · 6 kg", "15 reps · 6 kg", "9 reps · 6 kg"]);
   });
 });

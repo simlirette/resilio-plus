@@ -3,7 +3,8 @@
 // walks the session; payload.blocks holds the block settings. Old payloads and coach sessions have no blocks:
 // blocksOf derives Warm-up / Main / Cool-down, and editing an own session materialises them (withBlocks).
 import type { ExercisePick } from "./bank";
-import type { HyroxBlock, HyroxItem, ItemUnit, SessionLog } from "./types";
+import { fmtS } from "./dates";
+import type { HyroxBlock, HyroxItem, ItemUnit, SessionLog, Unit2 } from "./types";
 
 export interface BlockView { block: HyroxBlock; derived: boolean; items: { x: HyroxItem; i: number }[] }
 
@@ -148,7 +149,7 @@ export function addBlockItem(l: SessionLog, id: string, pick: string | ExerciseP
   });
 }
 
-type ItemPatch = Partial<Pick<HyroxItem, "label" | "template_id" | "unit" | "each_side" | "target_text" | "rest_seconds" | "notes">>;
+type ItemPatch = Partial<Pick<HyroxItem, "label" | "template_id" | "unit" | "unit2" | "each_side" | "target_text" | "rest_seconds" | "notes">>;
 
 /** Same change on the k-th item of every round. A new unit clears the amounts of the old one (no phantom reps). */
 export function updateBlockItem(l: SessionLog, id: string, k: number, patch: ItemPatch, now: string): SessionLog {
@@ -159,6 +160,7 @@ export function updateBlockItem(l: SessionLog, id: string, k: number, patch: Ite
       if (patch.unit && patch.unit !== itemUnit(x, true)) {
         Object.assign(x, { reps: null, distance_meters: null, duration_seconds: null, calories: null });
         Object.assign(x.ph, { reps: null, distance_meters: null, duration_seconds: null, calories: null });
+        if (!patch.unit2) delete x.unit2; // the second measure goes back to the default of the new first one
       }
       Object.assign(x, patch);
     }
@@ -231,8 +233,44 @@ export function amountLine(l: SessionLog, id: string, k: number): string {
   const vals = amountsText(l, id, k).split(",").filter(Boolean).map(Number);
   const amount = u === "max" ? "max reps" : !vals.length ? "" : u === "seconds" ? vals.map(timeWord).join(", ")
     : `${vals.join(", ")} ${UNIT_WORD[u]}`;
-  const w = x.weight_kg ?? x.ph.weight_kg;
-  return [amount, w ? `${w} kg` : "", x.target_text].filter(Boolean).join(" · ");
+  return [amount, secondText(x), x.target_text].filter(Boolean).join(" · ");
+}
+
+/** The right box by default: a load for reps (when the exercise takes one), the time for a distance, else none. */
+export function itemUnit2(x: HyroxItem, bankKind?: string | null): Unit2 {
+  if (x.unit2) return x.unit2;
+  const u = itemUnit(x, true);
+  if (u === "distance") return "seconds";
+  if (u === "seconds" || u === "calories") return "none";
+  return hasLoad(x, bankKind) ? "kg" : "none";
+}
+
+const UNIT2_FIELD: Record<Unit2, "weight_kg" | "duration_seconds" | "distance_meters" | "calories" | null> = {
+  kg: "weight_kg", seconds: "duration_seconds", distance: "distance_meters", calories: "calories", none: null,
+};
+
+/** The right box's value (the same every round). */
+export function setAmount2(l: SessionLog, id: string, k: number, v: number | null, now: string): SessionLog {
+  return edit(l, now, (c) => {
+    for (const row of rows(c, id)) {
+      const x = row[k];
+      const f = x && UNIT2_FIELD[itemUnit2(x)];
+      if (f) x[f] = v;
+    }
+  });
+}
+
+export function amount2(x: HyroxItem): number | null {
+  const f = UNIT2_FIELD[itemUnit2(x)];
+  return f ? x[f] ?? x.ph[f] ?? null : null;
+}
+
+/** "6 kg", "4:00", "500 m", "20 cal" for the right box; "" when none. */
+function secondText(x: HyroxItem): string {
+  const v = amount2(x);
+  if (!v) return "";
+  const u2 = itemUnit2(x);
+  return u2 === "kg" ? `${v} kg` : u2 === "seconds" ? fmtS(v) : u2 === "distance" ? `${v} m` : u2 === "calories" ? `${v} cal` : "";
 }
 
 /** Block time in minutes, as ENDUR shows it: EMOM = interval × rounds, AMRAP = the cap, else the time amounts of
@@ -266,4 +304,13 @@ export function hasLoad(x: HyroxItem, bankKind?: string | null): boolean {
   if (x.station && NO_LOAD_STATIONS.has(x.station)) return false;
   if (bankKind === "cardio") return false;
   return !NO_LOAD_NAME.test(x.label.trim());
+}
+
+/** One item's line (one round, live): "21 reps · 6 kg", "1000 m · 4:00 · @2k+10\"", "5 min", "max reps". */
+export function itemLine(x: HyroxItem): string {
+  const u = itemUnit(x, true);
+  const f = AMOUNT_FIELD[u];
+  const v = f ? x[f] ?? x.ph[f] ?? null : null;
+  const amount = u === "max" ? "max reps" : v == null ? "" : u === "seconds" ? timeWord(v) : `${v} ${UNIT_WORD[u]}`;
+  return [amount, secondText(x), x.target_text].filter(Boolean).join(" · ");
 }

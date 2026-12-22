@@ -5,11 +5,11 @@
 import { useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, hasLoad, itemUnit, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
-  setAmounts, setBlockRounds, setItemKg, updateBlock, updateBlockItem,
+  addBlock, addBlockItem, amount2, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, itemUnit2, setAmount2, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
+  setAmounts, setBlockRounds, updateBlock, updateBlockItem,
 } from "../../lib/blocks";
 import { fmtS, parseDuration } from "../../lib/dates";
-import type { HyroxBlock, ItemUnit, LastIndex, SessionLog } from "../../lib/types";
+import type { HyroxBlock, ItemUnit, LastIndex, SessionLog, Unit2 } from "../../lib/types";
 import { NumInput } from "../ui";
 import ExercisePicker from "./ExercisePicker";
 import { Sheet2 } from "./parts";
@@ -19,6 +19,26 @@ const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
 const UNITS: { u: ItemUnit; label: string }[] = [
   { u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }, { u: "calories", label: "CAL" }, { u: "max", label: "MAX" },
 ];
+
+const UNITS2: { u: Unit2; label: string }[] = [
+  { u: "kg", label: "KG" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }, { u: "calories", label: "CAL" }, { u: "none", label: "NONE" },
+];
+/** The right box can't repeat the left one's measure. */
+const SAME: Partial<Record<ItemUnit, Unit2>> = { seconds: "seconds", distance: "distance", calories: "calories" };
+
+/** A box title you tap to choose its measure: "REPS ▾" (a native select over the label, so the ▾ sits by the word). */
+function MeasureTitle<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: { u: T; label: string }[]; onChange: (v: T) => void;
+}) {
+  return (
+    <span className="bk-mt">
+      <span aria-hidden="true">{options.find((o) => o.u === value)?.label} ▾</span>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map((o) => <option key={o.u} value={o.u}>{o.label}</option>)}
+      </select>
+    </span>
+  );
+}
 
 /** "1:30" → 90 s; a plain number is seconds ("40" → 0:40); "" → null. */
 const secs = (t: string): number | null => {
@@ -75,6 +95,7 @@ export default function BlockEditor({ log, bank, last, commit }: {
   const ev = editEx ? views.find((v) => v.block.id === editEx.id) : undefined;
   const ex = ev && editEx ? ev.items.filter(({ x }) => x.round === 1)[editEx.k]?.x : undefined;
   const u = ex ? itemUnit(ex, true) : "reps";
+  const u2: Unit2 = ex ? itemUnit2(ex, bank.find((r) => r.id === ex.template_id)?.kind) : "none";
 
   return (
     <>
@@ -156,12 +177,9 @@ export default function BlockEditor({ log, bank, last, commit }: {
           <>
             <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
             <div className="bk-grid">
-              <label className="bk-amount">
-                {/* The measure is the box's title: tap it to change REPS / TIME / DISTANCE / CAL / MAX. */}
-                <select className="bk-measure" aria-label="Measure" value={u}
-                  onChange={(e) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: e.target.value as ItemUnit }, now()))}>
-                  {UNITS.map(({ u: v, label }) => <option key={v} value={v}>{label}</option>)}
-                </select>
+              <div className="bk-amount">
+                <MeasureTitle label="Measure" value={u} options={UNITS}
+                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: v }, now()))} />
                 {u === "max" ? <span className="bk-max">Max reps</span> : (
                   <TextIn label="Amount" placeholder={u === "seconds" ? "90 or 1:30" : u === "distance" ? "1000 (m)" : "15 or 21,15,9"}
                     value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",")
@@ -172,9 +190,18 @@ export default function BlockEditor({ log, bank, last, commit }: {
                       if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
                     }} />
                 )}
-              </label>
-              {hasLoad(ex, bank.find((r) => r.id === ex.template_id)?.kind) && <label><span>KG</span>
-                <NumInput label="Kg" className="sin" value={ex.weight_kg} onCommit={(v) => commit(setItemKg(log, editEx.id, editEx.k, v, now()))} /></label>}
+              </div>
+              <div className="bk-amount">
+                <MeasureTitle label="Second measure" value={u2} options={UNITS2.filter((o) => o.u !== SAME[u])}
+                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit2: v }, now()))} />
+                {u2 === "none" ? <span className="bk-max">—</span> : u2 === "seconds" ? (
+                  <TextIn label="Second amount" placeholder="4:00" value={mmss(amount2(ex))}
+                    onCommit={(v) => commit(setAmount2(log, editEx.id, editEx.k, secs(v), now()))} />
+                ) : (
+                  <NumInput label="Second amount" className="sin" decimal={u2 === "kg"} value={amount2(ex)}
+                    onCommit={(v) => commit(setAmount2(log, editEx.id, editEx.k, v, now()))} />
+                )}
+              </div>
             </div>
             <p className="mute bk-help">One number for every round, or one per round: 21,15,9.</p>
             <TextIn label="Note" value={ex.target_text} placeholder={'Note: RPE 7, @2k+10", Pro weight'}

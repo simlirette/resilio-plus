@@ -163,6 +163,8 @@ export interface LogExercise {
 
 /** How an item's amount is given (ENDUR format): reps, a time, metres, calories, or max reps. */
 export type ItemUnit = "reps" | "seconds" | "distance" | "calories" | "max";
+/** The second measure of a block exercise (the right box): a load, a time, a distance, calories, or none. */
+export type Unit2 = "kg" | "seconds" | "distance" | "calories" | "none";
 
 /** A block of a HYROX session (ENDUR format): its items are repeated for `rounds`, with `rest_seconds` after each round. */
 export interface HyroxBlock {
@@ -192,6 +194,8 @@ export interface HyroxItem {
   /** Exercise bank id when picked from the bank. */
   template_id?: string | null;
   unit?: ItemUnit;
+  /** Second measure; absent = the default for `unit` (see itemUnit2). */
+  unit2?: Unit2;
   each_side?: boolean;
   calories?: number | null;
   station: string | null;
