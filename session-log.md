@@ -782,3 +782,15 @@ Rejected:
 - Writing targets straight into `ph` while planning (would need new input wiring).
 Open:
 - Prod migration before the athlete uses the preview (old check rejects `planned`).
+
+## 2026-12-22 19:30 [saved] — New session + saved sessions; PR #26
+Goal: Leaner session entry; reusable saved sessions; open the PR.
+Decisions:
+- One "+ New session" sheet: LOG NOW · PLAN · CREATE; runs can only be logged.
+- Saved sessions in `session_templates` (own rows), synced like overrides; used by copy, never linked.
+- Missing table never blocks the outbox: templates stay queued, other writes go up.
+- Branch squashed into one commit on `feat/base-sessions` so no working notes stay in public history.
+Rejected:
+- Storing saved sessions as `session_logs` rows (status leak risk again).
+Open:
+- Next PR: HYROX warm-up/cool-down, bank in HYROX, every ENDUR session format.
