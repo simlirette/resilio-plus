@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PLAN, log } from "./fixtures";
+import { extraRef } from "./logs";
 import {
   assemblePlan, currentPhase, exerciseTarget, findPlanned, logIdFor, planNotice, runTitle, segmentTarget,
-  sessionsOn, statusOf, weekIndexOf, weekProgress,
+  sessionSubtitle, sessionsOn, statusOf, weekIndexOf, weekProgress,
 } from "./plan";
 
 describe("plan", () => {
@@ -98,5 +99,31 @@ describe("planNotice (a week the Sunday run left empty)", () => {
     expect(planNotice(two(true), "2026-12-13", 12)).toMatchObject({ title: "Your plan ends today" });
     expect(planNotice(two(true), "2026-12-15", 8)).toMatchObject({ title: "Your plan has ended" });
     expect(planNotice(two(true), "2026-11-20", 8)).toBeNull();
+  });
+});
+
+describe("extra run", () => {
+  it("lists an unplanned run attached from Strava on its day, but not unplanned watch logs", () => {
+    const logs = {
+      x_r: log({ id: "x_r", date: "2026-12-01", kind: "run", title: "Extra run", source: "strava" }),
+      w_1: log({ id: "w_1", date: "2026-12-01", kind: "run", title: "Watch", source: "watch" }),
+    };
+    const refs = sessionsOn(PLAN, logs, "2026-12-01").filter((r) => !r.planned);
+    expect(refs.map((r) => [r.id, r.kind, r.title])).toEqual([["x_r", "run", "Extra run"]]);
+  });
+
+  it("sessionSubtitle says an extra run is not in the plan", () => {
+    expect(sessionSubtitle(extraRef("2026-12-01", "x_r", "run"))).toBe("Not in the plan");
+    expect(sessionSubtitle(extraRef("2026-12-01", "x_s", "strength"))).toBe("Extra session");
+  });
+});
+
+describe("planned by you", () => {
+  it("a self-planned log is listed on its day, marked byYou, status planned", () => {
+    const logs = { x_p: log({ id: "x_p", date: "2026-12-03", title: "Push", status: "planned", started_at: null }) };
+    const ref = sessionsOn(PLAN, logs, "2026-12-03").find((r) => r.id === "x_p")!;
+    expect(ref).toMatchObject({ title: "Push", byYou: true, planned: null });
+    expect(statusOf(ref, logs, "2026-12-01")).toBe("planned");
+    expect(sessionsOn(PLAN, { x_1: log({}) }, "2026-11-30").find((r) => r.id === "x_1")!.byYou).toBe(false);
   });
 });

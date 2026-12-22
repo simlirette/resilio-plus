@@ -2,18 +2,22 @@
 // The network part sits behind `Remote` so it can be faked in tests.
 import { mergeOverrides } from "./overrides";
 import { isNewer, type Feedback, type Store } from "./store";
-import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride } from "./types";
+import { mergeTemplates } from "./templates";
+import type { LogMap, OverrideMap, Plan, SessionLog, SessionOverride, SessionTemplate, TemplateMap } from "./types";
 
 export type SyncStatus = "ok" | "saving" | "offline" | "error";
 
 export type LogRow = SessionLog & { athlete_id: string };
 export type FeedbackRow = Feedback & { athlete_id: string };
 export type OverrideRow = SessionOverride & { athlete_id: string };
-export interface RemoteSnapshot { athleteId: string; plan: Plan | null; logs: SessionLog[]; overrides?: SessionOverride[] }
+export type TemplateRow = SessionTemplate & { athlete_id: string };
+export interface RemoteSnapshot { athleteId: string; plan: Plan | null; logs: SessionLog[]; overrides?: SessionOverride[]; templates?: SessionTemplate[] }
 
 export interface Remote {
   upsertLogs(rows: LogRow[]): Promise<void>;
   upsertOverrides(rows: OverrideRow[]): Promise<void>;
+  /** false = the table is not there yet: the rows stay queued. */
+  upsertTemplates(rows: TemplateRow[]): Promise<boolean>;
   insertFeedback(rows: FeedbackRow[]): Promise<void>;
   fetchAll(): Promise<RemoteSnapshot>;
 }
@@ -61,11 +65,14 @@ export function createSync({ store, remote, isOnline, onStatus }: SyncOptions) {
       const fbs = entries.flatMap((e) => (e.type === "feedback" ? [{ ...e.row, athlete_id: athleteId }] : []));
       const ovs = entries.flatMap((e) => (e.type === "override" ? [{ ...e.row, athlete_id: athleteId }] : []));
       if (logs.length) await remote.upsertLogs(logs);
+      const tps = entries.flatMap((e) => (e.type === "template" ? [{ ...e.row, athlete_id: athleteId }] : []));
       if (ovs.length) await remote.upsertOverrides(ovs);
+      const tplsStored = tps.length ? await remote.upsertTemplates(tps) : true;
       if (fbs.length) await remote.insertFeedback(fbs);
-      for (const e of entries) await store.dequeueIfSame(e.key, e.stamp);
+      for (const e of entries) if (e.type !== "template" || tplsStored) await store.dequeueIfSame(e.key, e.stamp);
       failures = 0;
-      const left = await store.outbox();
+      // Saved sessions waiting for their table are retried on the next edit or minute tick, not in a loop.
+      const left = (await store.outbox()).filter((e) => tplsStored || e.type !== "template");
       if (left.length) { onStatus("saving"); schedule(0); } else onStatus("ok");
       return true;
     } catch (err) {
@@ -85,7 +92,7 @@ export function createSync({ store, remote, isOnline, onStatus }: SyncOptions) {
     return running;
   }
 
-  async function pull(): Promise<{ plan: Plan | null; logs: LogMap; overrides: OverrideMap } | null> {
+  async function pull(): Promise<{ plan: Plan | null; logs: LogMap; overrides: OverrideMap; templates: TemplateMap } | null> {
     if (!isOnline()) { onStatus("offline"); return null; }
     try {
       const snap = await remote.fetchAll();
@@ -97,7 +104,10 @@ export function createSync({ store, remote, isOnline, onStatus }: SyncOptions) {
       const pendingOv = new Set(keys.filter((k) => k.startsWith("ov:")).map((k) => k.slice(3)));
       const overrides = mergeOverrides(await store.getOverrides(), snap.overrides ?? [], pendingOv);
       await store.putOverrides(overrides);
-      return { plan: snap.plan ?? (await store.getPlan()), logs: await store.getLogs(), overrides };
+      const pendingTp = new Set(keys.filter((k) => k.startsWith("tp:")).map((k) => k.slice(3)));
+      const templates = mergeTemplates(await store.getTemplates(), snap.templates ?? [], pendingTp);
+      await store.putTemplates(templates);
+      return { plan: snap.plan ?? (await store.getPlan()), logs: await store.getLogs(), overrides, templates };
     } catch (err) {
       console.warn("[hyrox] pull failed", err);
       onStatus("error");

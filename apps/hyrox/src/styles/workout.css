@@ -57,6 +57,7 @@
   .wrow.next { background: transparent; color: var(--text); }
   .wrow.next .nm { font-weight: 500; }
   .wrow.next .meta { color: var(--text-3); font-size: 14px; white-space: nowrap; }
+  .wrow.copy { opacity: 0.7; }
   .wrow .tm { font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
   .wrow svg { flex: none; }
   .wrow > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -92,6 +93,13 @@
 
   .sgrid { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 92px; gap: 8px; align-items: center; }
   .sgrid.band { grid-template-columns: 36px minmax(0, 1fr) 92px; }
+  .sgrid.plan { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); }
+  .sgrid.band.plan { grid-template-columns: 36px minmax(0, 1fr); }
+  .wk-plan-day { font-size: 14px; color: var(--text-3); }
+  .wk-plan-hint { margin: 0; font-size: 14px; color: var(--text-3); }
+  .rounds-in { display: grid; grid-template-columns: auto 88px 1fr; align-items: center; gap: 10px; }
+  .rounds-in > span:first-child { font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: var(--text-3); }
+  .rounds-in .mute { font-size: 13px; }
   .sgrid .h { font-family: var(--font-display); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; color: var(--text-3); text-align: center; }
   .sgrid .n { font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--text-4); text-align: center; }
   .sgrid .n.cur { color: var(--accent); }
@@ -134,6 +142,18 @@
     width: 100%; height: 52px; box-sizing: border-box; border-radius: 10px; border: 1.5px solid var(--accent); background: var(--bg);
     color: var(--text); padding: 0 12px; font-family: var(--font-body); font-size: 16px; text-align: left;
   }
+  /* exercise picker sheet: search row, then a scrolling list of full-width rows */
+  .pk-search { display: flex; gap: 8px; align-items: stretch; flex: none; }
+  .pk-search .sh-input { flex: 1; min-width: 0; }
+  .pk-search .btn-1 { flex: 0 0 auto; padding: 0 16px; }
+  .pk-list { display: flex; flex-direction: column; gap: 6px; max-height: min(50dvh, 420px); min-height: 120px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pk-h { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.12em; color: var(--text-3); margin: 8px 2px 0; }
+  .pk-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; flex: none; min-height: 52px; width: 100%; box-sizing: border-box;
+    text-align: left; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); font-family: var(--font-body); font-size: 15px; }
+  .pk-row b { font-weight: 600; }
+  .pk-row span { font-size: 13px; color: var(--text-3); }
+  .pk-custom { border: 1px dashed var(--line-strong); background: transparent; }
+  .pk-hint { margin: 8px 2px; font-size: 14px; color: var(--text-3); }
   .add-form { display: flex; gap: 8px; }
   .add-form input { flex: 1; height: 52px; text-align: left; padding: 0 12px; border-radius: 12px; background: var(--bg); }
   .add-form button { height: 52px; border-radius: 12px; border: 1.5px solid var(--accent); color: var(--accent); background: transparent;

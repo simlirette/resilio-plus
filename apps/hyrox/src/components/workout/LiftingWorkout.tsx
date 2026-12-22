@@ -6,21 +6,22 @@
 // because the timer is keyed by the exercise's index.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { dropTarget, LONG_PRESS_MS, pressMoved, type Pt, type SectionBox } from "../../lib/drag";
-import { exerciseTitles } from "../../lib/history";
+import type { BankRow } from "../../lib/bank";
 import {
   addExercise, addSet, completeSet, exerciseBlocks, isBand, isTimed, kgPlaceholder, moveExercise, removeExercise, removeSet,
   replaceExercise, undoSet, updateSet,
 } from "../../lib/logs";
 import type { LastIndex, LogExercise, Section, SessionLog } from "../../lib/types";
 import {
-  currentExercise, currentSet, doneSummary, lastLine, nextAfterSet, plannedMeta, sectionStats, setLabel, targetLine,
+  currentExercise, currentSet, doneSummary, lastLine, nextAfterSet, planTarget, plannedMeta, sectionStats, setLabel, targetLine,
 } from "../../lib/workout";
 import { earlierSets, isPr, priorSets } from "../../lib/pr";
 import { useApp } from "../../state/AppState";
 import { useTimers } from "../../state/Timers";
 import { Icon } from "../Icon";
 import { NumInput } from "../ui";
-import { AddForm, CoachNote, CompleteButton, ConfirmSheet, SectionHead, Sheet2, TimerButton, Title, type TimerState } from "./parts";
+import ExercisePicker from "./ExercisePicker";
+import { CoachNote, CompleteButton, ConfirmSheet, SectionHead, TimerButton, Title, type TimerState } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const setKey = (id: string, ei: number, si: number) => `s:${id}:${ei}:${si}`;
@@ -28,9 +29,9 @@ const setKey = (id: string, ei: number, si: number) => `s:${id}:${ei}:${si}`;
 /** Press handlers that lift a row after a still long press (see useDrag). */
 type Press = (ei: number) => { onPointerDown: (ev: RPointerEvent) => void; onContextMenu: (ev: { preventDefault: () => void }) => void };
 
-function ExerciseCard({ log, ei, last, commit, onUndo, onRemove, onReplace, press, locked }: {
+function ExerciseCard({ log, ei, last, commit, onUndo, onRemove, onReplace, press, locked, planning }: {
   log: SessionLog; ei: number; last: LastIndex; commit: (l: SessionLog) => void; onUndo: (si: number) => void; onRemove: () => void;
-  onReplace: () => void; press: Press; locked: boolean;
+  onReplace: () => void; press: Press; locked: boolean; planning: boolean;
 }) {
   const { sw, startSw, stopSw, startRest } = useTimers();
   const e = log.payload.exercises![ei];
@@ -65,22 +66,25 @@ function ExerciseCard({ log, ei, last, commit, onUndo, onRemove, onReplace, pres
         <span className="ex-target">{targetLine(e)}</span>
         {prev && <span className="ex-last">{prev}</span>}
       </CoachNote>
-      <div className={`sgrid ${band ? "band" : ""}`}>
-        <span className="h">SET</span>{!band && <span className="h">KG</span>}<span className="h">REPS</span>
-        <span className="h">{timed ? "TIME" : "COMPLETE"}</span>
+      <div className={`sgrid ${band ? "band" : ""} ${planning ? "plan" : ""}`}>
+        <span className="h">SET</span>{!band && <span className="h">KG</span>}<span className="h">{planning && timed ? "SECONDS" : "REPS"}</span>
+        {!planning && <span className="h">{timed ? "TIME" : "COMPLETE"}</span>}
         {e.sets.map((x, si) => {
           const lab = setLabel(e, si);
           const name = `${e.title} ${lab === "W" ? "warm-up set" : `set ${lab}`}`;
           const st: TimerState = si === runningSi ? "running" : x.done ? "done" : si === cur ? "ready" : "idle";
-          const look = si === cur ? "cur" : x.done ? "done" : "";
+          const look = planning ? "" : si === cur ? "cur" : x.done ? "done" : "";
           return (
             <div key={si} style={{ display: "contents" }}>
-              <span className={`n ${si === cur ? "cur" : ""}`}>{lab}{!band && !timed && isPr(x, history, earlierSets(e.sets, si)) && <b className="pr" aria-label="New personal record">PR</b>}</span>
+              <span className={`n ${si === cur && !planning ? "cur" : ""}`}>{lab}{!planning && !band && !timed && isPr(x, history, earlierSets(e.sets, si)) && <b className="pr" aria-label="New personal record">PR</b>}</span>
               {!band && <NumInput label={`${name} kg`} className={`sin ${look}`} value={x.weight_kg} placeholder={kgPlaceholder(x)}
                 onCommit={(v) => commit(updateSet(log, ei, si, { weight_kg: v }, nowIso()))} />}
-              <NumInput label={`${name} reps`} className={`sin ${look}`} decimal={false} value={x.reps} placeholder={x.ph?.reps}
-                onCommit={(v) => commit(updateSet(log, ei, si, { reps: v }, nowIso()))} />
-              {timed ? <TimerButton state={st} seconds={x.duration_seconds} label={name} onTap={() => tap(si)} />
+              {planning && timed
+                ? <NumInput label={`${name} seconds`} className="sin" decimal={false} value={x.duration_seconds} placeholder={x.ph?.duration_seconds}
+                  onCommit={(v) => commit(updateSet(log, ei, si, { duration_seconds: v }, nowIso()))} />
+                : <NumInput label={`${name} reps`} className={`sin ${look}`} decimal={false} value={x.reps} placeholder={x.ph?.reps}
+                  onCommit={(v) => commit(updateSet(log, ei, si, { reps: v }, nowIso()))} />}
+              {planning ? null : timed ? <TimerButton state={st} seconds={x.duration_seconds} label={name} onTap={() => tap(si)} />
                 : <CompleteButton done={x.done} current={si === cur} label={name} onTap={() => tap(si)} />}
             </div>
           );
@@ -96,7 +100,7 @@ function ExerciseCard({ log, ei, last, commit, onUndo, onRemove, onReplace, pres
   );
 }
 
-function Row({ e, ei, onOpen, press, lifted }: { e: LogExercise; ei: number; onOpen: () => void; press?: Press; lifted?: boolean }) {
+function Row({ e, ei, onOpen, press, lifted, planning }: { e: LogExercise; ei: number; onOpen: () => void; press?: Press; lifted?: boolean; planning?: boolean }) {
   const done = e.sets.length > 0 && e.sets.every((s) => s.done);
   const started = e.sets.some((s) => s.done);
   const p = { "data-ei": ei, ...(press ? press(ei) : {}) };
@@ -109,7 +113,7 @@ function Row({ e, ei, onOpen, press, lifted }: { e: LogExercise; ei: number; onO
     );
   return (
     <button className={`wrow next ${lifted ? "lifted" : ""}`} onClick={onOpen} {...p}>
-      <span className="nm"><Title title={e.title} /></span><span className="meta">{plannedMeta(e)}</span>
+      <span className="nm"><Title title={e.title} /></span><span className="meta">{planning ? planTarget(e) : plannedMeta(e)}</span>
     </button>
   );
 }
@@ -233,35 +237,14 @@ function scrollParent(el: HTMLElement | null): { scrollBy: (x: number, y: number
   return window;
 }
 
-/** ⇄ sheet: a new name (same suggestions as "+ Add exercise") for the exercise. */
-function ReplaceSheet({ e, onClose, onReplace }: { e: LogExercise | null; onClose: () => void; onReplace: (name: string) => void }) {
-  const [name, setName] = useState("");
-  useEffect(() => setName(""), [e]);
-  const started = !!e?.sets.some((x) => x.done);
-  return (
-    <Sheet2 open={!!e} onClose={onClose} label="Replace exercise">
-      <div className="sh-head">
-        <h2 className="sh-title">Replace exercise</h2>
-        <span className="sh-sub">
-          {e?.title}: {started ? "your done sets stay with it, the new exercise takes the rest." : "the new exercise takes its place."} Only
-          this workout changes, not the plan.
-        </span>
-      </div>
-      <form style={{ display: "contents" }} onSubmit={(ev) => { ev.preventDefault(); if (name.trim()) onReplace(name); }}>
-        <label style={{ display: "flex" }}>
-          <span className="sr">New exercise</span>
-          <input className="sh-input" list="exlist" autoFocus value={name} placeholder="Name" onChange={(ev) => setName(ev.target.value)} />
-        </label>
-        <div className="sh-btns">
-          <button type="button" className="btn-2" onClick={onClose}>CANCEL</button>
-          <button type="submit" className="btn-1" disabled={!name.trim()}>REPLACE</button>
-        </div>
-      </form>
-    </Sheet2>
-  );
-}
+const replaceSub = (e: LogExercise | undefined) =>
+  e ? `${e.title}: ${e.sets.some((x) => x.done) ? "your done sets stay with it, the new exercise takes the rest." : "the new exercise takes its place."} Only this workout changes, not the plan.` : undefined;
 
-export default function LiftingWorkout({ log, last, commit }: { log: SessionLog; last: LastIndex; commit: (l: SessionLog) => void }) {
+export default function LiftingWorkout({ log, last, bank, commit, planning = false }: {
+  log: SessionLog; last: LastIndex; bank: BankRow[]; commit: (l: SessionLog) => void;
+  /** Planned ahead: kg / reps (or seconds) typed are targets; no ✓, no set timer. */
+  planning?: boolean;
+}) {
   const cur = currentExercise(log);
   const count = log.payload.exercises?.length ?? 0;
   // One exercise open: the one tapped, else the current one. Back to the current one when it moves on.
@@ -271,6 +254,7 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
   const [undo, setUndo] = useState<{ ei: number; si: number } | null>(null);
   const [remove, setRemove] = useState<number | null>(null);
   const [replace, setReplace] = useState<number | null>(null);
+  const [adding, setAdding] = useState<Section | null>(null);
   const { sw } = useTimers();
   const locked = !!sw?.key.startsWith(`s:${log.id}:`); // a set timer runs: indices must not move
   const logRef = useRef(log);
@@ -284,19 +268,17 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
 
   return (
     <div ref={root} style={{ display: "contents" }}>
-      <datalist id="exlist">{exerciseTitles(last).map((t) => <option key={t} value={t} />)}</datalist>
       {exerciseBlocks(log).map((b) => {
         const st = sectionStats(log, b.items.map((x) => x.ei));
         return (
           <section className="sec" key={b.section} aria-label={b.label} data-sec={b.section}>
-            <SectionHead title={b.label} count={st.total ? `${st.done} / ${st.total}` : undefined} />
+            <SectionHead title={b.label} count={st.total && !planning ? `${st.done} / ${st.total}` : undefined} />
             {b.items.map(({ e, ei }) => ei === open && !drag
               ? <ExerciseCard key={`${ei}-${e.title}`} log={log} ei={ei} last={last} commit={commit} onUndo={(si) => setUndo({ ei, si })}
-                onRemove={() => setRemove(ei)} onReplace={() => setReplace(ei)} press={press} locked={locked} />
-              : <Row key={`${ei}-${e.title}`} e={e} ei={ei} press={press} lifted={drag?.from === ei}
+                onRemove={() => setRemove(ei)} onReplace={() => setReplace(ei)} press={press} locked={locked} planning={planning} />
+              : <Row key={`${ei}-${e.title}`} e={e} ei={ei} press={press} lifted={drag?.from === ei} planning={planning}
                 onOpen={() => { if (tapped()) setPicked(ei); }} />)}
-            <AddForm text="+ Add exercise" label={`Exercise name (${b.section})`} list="exlist"
-              onAdd={(t) => commit(addExercise(log, t, last, nowIso(), b.section))} />
+            <button className="dashed lg" onClick={() => setAdding(b.section)}>+ Add exercise</button>
           </section>
         );
       })}
@@ -308,8 +290,13 @@ export default function LiftingWorkout({ log, last, commit }: { log: SessionLog;
           </div>
         </>
       )}
-      <ReplaceSheet e={replace != null ? log.payload.exercises?.[replace] ?? null : null} onClose={() => setReplace(null)}
-        onReplace={(name) => { if (replace != null) commit(replaceExercise(log, replace, name, last, nowIso())); setReplace(null); }} />
+      <ExercisePicker open={adding != null} title="Add exercise" inputLabel={`Exercise name (${adding ?? "main"})`} action="ADD"
+        bank={bank} last={last} onClose={() => setAdding(null)}
+        onPick={(p) => { if (adding) commit(addExercise(log, p, last, nowIso(), adding)); setAdding(null); }} />
+      <ExercisePicker open={replace != null} title="Replace exercise" inputLabel="New exercise" action="REPLACE"
+        sub={replace != null ? replaceSub(log.payload.exercises?.[replace]) : undefined}
+        bank={bank} last={last} onClose={() => setReplace(null)}
+        onPick={(p) => { if (replace != null) commit(replaceExercise(log, replace, p, last, nowIso())); setReplace(null); }} />
       <ConfirmSheet open={!!undo} title="Undo this set?"
         sub={undo && isTimed(log.payload.exercises![undo.ei]) ? "It goes back to ▶ and its time is cleared. What you typed stays."
           : "It goes back to not done. What you typed stays."}

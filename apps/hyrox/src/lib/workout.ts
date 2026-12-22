@@ -23,6 +23,32 @@ export function setLabel(e: LogExercise, si: number): string {
 }
 
 /** Planned work, one line: "2 × 8–10 @ 23 kg", "2 × 5–6 · BW", "4:00", "1 × 15" (band). */
+/** A session planned ahead: "2 × 10 @ 24 kg", "2 × 1:00", "2 sets", from the first set's typed target, else its placeholder. */
+export function planTarget(e: LogExercise): string {
+  const s = e.sets[0];
+  const n = e.sets.length;
+  const reps = s ? s.reps ?? s.ph?.reps ?? null : null, w = s ? s.weight_kg ?? s.ph?.weight_kg ?? null : null;
+  const sec = s ? s.duration_seconds ?? s.ph?.duration_seconds ?? null : null;
+  if (sec) return `${n} × ${fmtS(sec)}`;
+  return reps ? `${n} × ${reps}${w ? ` @ ${kg(w)} kg` : ""}` : `${n} set${n === 1 ? "" : "s"}`;
+}
+
+/** A station planned ahead: "6 kg · 100 reps", "1000 m". */
+export function itemPlanTarget(x: HyroxItem): string {
+  const w = x.weight_kg ?? x.ph.weight_kg, m = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps;
+  return [w ? `${kg(w)} kg` : "", m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
+}
+
+/** HYROX stations done over a distance (race format); wall balls are reps. */
+const DISTANCE_STATIONS = new Set(["skierg", "sled_push", "sled_pull", "burpee_broad_jumps", "rowing", "farmers_carry", "sandbag_lunges"]);
+
+/** METRES or REPS for a station's second box. A run, or a planned distance, is metres. A station the athlete added
+ *  (extra or planned ahead: `own`) is metres when the race does it over a distance. */
+export function stationUnit(x: HyroxItem, own: boolean): "distance" | "reps" {
+  if (x.segment_type === "run" || x.ph.distance_meters != null) return "distance";
+  return own && x.station && DISTANCE_STATIONS.has(x.station) ? "distance" : "reps";
+}
+
 export function plannedMeta(e: LogExercise): string {
   const work = e.sets.filter((s) => !isWarm(s));
   const first = work[0] ?? e.sets[0];

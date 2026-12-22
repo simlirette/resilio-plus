@@ -3,7 +3,7 @@ import { PLAN, log } from "./fixtures";
 import { sessionsOn } from "./plan";
 import {
   addExercise, addItem, addSet, completeSet, discardLog, dropSetDurations, exerciseBlocks, finishLog, inferSection, isBand,
-  isTimed, kgPlaceholder, markMissed, newExtraLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer,
+  isTimed, kgPlaceholder, markMissed, extraRef, newExtraLog, newSelfPlan, repeatRounds, startPlanned, stravaLog, newPlannedLog, patchLog, removeExercise, removeSet, stopItemTimer,
   moveExercise, replaceExercise, toggleItem, undoSet, updateItem, updateSet,
 } from "./logs";
 import type { LastIndex, SessionLog } from "./types";
@@ -345,5 +345,104 @@ describe("move an exercise (athlete note 2026-12-04 #2)", () => {
     l = moveExercise(l, 1, "cooldown", 0, T1);
     expect(l.payload.exercises![2]).toMatchObject({ title: "Goblet Squat", section: "cooldown" });
     expect(l.payload.exercises![2].sets[1].weight_kg).toBe(27.5);
+  });
+});
+
+describe("add / replace with a picked exercise", () => {
+  it("an empty or blank name adds nothing", () => {
+    const base = newPlannedLog(strengthRef(), LAST, T0);
+    expect(addExercise(base, "  ", LAST, T1)).toBe(base);
+    expect(addExercise(base, { title: " ", template_id: "x" }, LAST, T1)).toBe(base);
+  });
+
+  it("addExercise takes the picked id and name; kg from that id's history", () => {
+    const last = { ...LAST, "b_devil-press": { date: "2026-12-01", title: "devil press", sets: [{ type: "normal" as const, weight_kg: 17.5, reps: 8, duration_seconds: null, distance_meters: null, done: true }] } };
+    const l = addExercise(newPlannedLog(strengthRef(), LAST, T0), { title: "Devil Press", template_id: "b_devil-press" }, last, T1);
+    const e = l.payload.exercises!.at(-1)!;
+    expect([e.template_id, e.title, e.sets[0].ph?.weight_kg, e.sets[0].ph?.reps]).toEqual(["b_devil-press", "Devil Press", 17.5, 8]);
+  });
+
+  it("a custom pick keeps a null id", () => {
+    const l = addExercise(newPlannedLog(strengthRef(), LAST, T0), { title: "Couch stretch", template_id: null }, LAST, T1, "cooldown");
+    expect(l.payload.exercises!.at(-1)!.template_id).toBeNull();
+  });
+
+  it("replaceExercise takes the picked id and name", () => {
+    const base = newPlannedLog(strengthRef(), LAST, T0);
+    const l = replaceExercise(base, 0, { title: "Goblet Squats", template_id: "H1" }, LAST, T1);
+    const nu = l.payload.exercises![0];
+    expect([nu.template_id, nu.title]).toEqual(["H1", "Goblet Squats"]);
+  });
+});
+
+describe("extra run", () => {
+  it("extraRef gives an unplanned ref whose log id is its id", () => {
+    expect(extraRef("2026-12-01", "x_r", "run")).toEqual({
+      id: "x_r", date: "2026-12-01", kind: "run", title: "Extra run", time: null, planned: null, logId: "x_r" });
+    expect(extraRef("2026-12-01", "x_s", "strength").title).toBe("Extra session");
+    expect(extraRef("2026-12-01", "x_h", "hyrox").title).toBe("Extra HYROX session");
+  });
+
+  it("newExtraLog('run') is an empty, unplanned run log", () => {
+    expect(newExtraLog("2026-12-01", "x_r", T0, "run")).toMatchObject({
+      id: "x_r", planned_session_id: null, kind: "run", title: "Extra run", source: "app", status: "in_progress",
+      payload: { distance_km: null, duration_seconds: null } });
+  });
+
+  it("a Strava run attached to an extra run stays unplanned and takes the run's day", () => {
+    const run = { id: "16230001", name: "Morning Run", start: "2026-11-30T12:10:00Z", local: "2026-11-30T07:10:00",
+      distance_km: 3.62, moving_s: 1395, elapsed_s: 1420, pace_s_per_km: 385, avg_hr: 139, max_hr: 151,
+      attached_log_id: null, laps: [], splits: [] };
+    const l = stravaLog(extraRef("2026-12-01", "x_r", "run"), run, null, T1);
+    expect(l).toMatchObject({ id: "x_r", planned_session_id: null, kind: "run", date: "2026-11-30", status: "done", source: "strava" });
+  });
+});
+
+describe("plan ahead", () => {
+  it("newSelfPlan: planned, not started, on its day, named", () => {
+    const l = newSelfPlan("2026-12-03", "x_p", T0, "strength", " Push ");
+    expect(l).toMatchObject({ id: "x_p", date: "2026-12-03", status: "planned", started_at: null, planned_session_id: null,
+      kind: "strength", title: "Push", payload: { exercises: [] } });
+    expect(newSelfPlan("2026-12-03", "x_h", T0, "hyrox", " ").title).toBe("Extra HYROX session");
+  });
+
+  it("startPlanned: targets become placeholders, values cleared, in progress today", () => {
+    let l = addExercise(newSelfPlan("2026-12-03", "x_p", T0, "strength", "Push"), "Goblet Squat", LAST, T0);
+    l = updateSet(l, 0, 0, { weight_kg: 24, reps: 10 }, T0);
+    const s = startPlanned(l, T1, "2026-12-01");
+    expect(s).toMatchObject({ status: "in_progress", started_at: T1, ended_at: null, date: "2026-12-01" });
+    expect(s.payload.exercises![0].sets[0]).toMatchObject({ weight_kg: null, reps: null, done: false, ph: { weight_kg: 24, reps: 10 } });
+    // a set with nothing typed keeps its placeholder from history
+    expect(s.payload.exercises![0].sets[1].ph).toEqual(l.payload.exercises![0].sets[1].ph);
+    // only a planned log starts this way
+    expect(startPlanned(s, T1, "2026-12-02")).toBe(s);
+  });
+
+  it("startPlanned on a HYROX plan: kg / metres / reps targets become placeholders", () => {
+    let l = addItem(newSelfPlan("2026-12-03", "x_h", T0, "hyrox", ""), "Wall balls", T0);
+    l = updateItem(l, 0, { weight_kg: 6, reps: 100 }, T0);
+    const it = startPlanned(l, T1, "2026-12-03").payload.items![0];
+    expect(it).toMatchObject({ weight_kg: null, reps: null, done: false, duration_seconds: null, ph: { weight_kg: 6, reps: 100, distance_meters: null } });
+  });
+
+  it("repeatRounds copies round 1 into rounds 2..n and back down", () => {
+    let l = addItem(addItem(newSelfPlan("2026-12-03", "x_h", T0, "hyrox", ""), "Run", T0), "Wall balls", T0);
+    l = updateItem(l, 1, { reps: 50 }, T0);
+    l = repeatRounds(l, 3, T1);
+    expect(l.payload.items!.map((x) => [x.round, x.label, x.segment_index, x.reps])).toEqual([
+      [1, "Run", 0, null], [1, "Wall balls", 1, 50], [2, "Run", 2, null], [2, "Wall balls", 3, 50], [3, "Run", 4, null], [3, "Wall balls", 5, 50]]);
+    expect(repeatRounds(l, 1, T1).payload.items!.map((x) => x.round)).toEqual([1, 1]);
+    expect(repeatRounds(l, 99, T1).payload.items!.filter((x) => x.label === "Run")).toHaveLength(10);
+    // a station added to round 1 later is copied too
+    const more = repeatRounds(addItem(repeatRounds(l, 2, T1), "SkiErg", T1), 2, T1);
+    expect(more.payload.items!.map((x) => `${x.round}:${x.label}`)).toEqual(["1:Run", "1:Wall balls", "1:SkiErg", "2:Run", "2:Wall balls", "2:SkiErg"]);
+  });
+});
+
+describe("plan ahead: rounds", () => {
+  it("repeatRounds keeps the targets of round 1 only (later rounds are copies)", () => {
+    let l = repeatRounds(addItem(newSelfPlan("2026-12-03", "x_h", T0, "hyrox", ""), "Wall balls", T0), 2, T0);
+    l = updateItem(l, 0, { reps: 100 }, T0);
+    expect(repeatRounds(l, 2, T1).payload.items!.map((x) => x.reps)).toEqual([100, 100]);
   });
 });

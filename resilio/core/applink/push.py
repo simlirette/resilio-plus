@@ -39,9 +39,19 @@ def run_title(r: dict) -> str:
     return f"{head} · {km_text} km"
 
 
+def _bank_named(s: dict, bank_names: Optional[dict[str, str]]) -> dict:
+    """Copy of a strength session whose exercise titles are the bank names (by template id)."""
+    if not bank_names or not s.get("exercises"):
+        return s
+    return {**s, "exercises": [
+        {**e, "title": bank_names.get(e.get("exercise_template_id") or "", e.get("title"))}
+        for e in s["exercises"]
+    ]}
+
+
 def plan_rows(
     plan: dict, athlete_id: str, now: str, weeks: Optional[set[int]] = None,
-    race_run_pace: Optional[str] = None,
+    race_run_pace: Optional[str] = None, bank_names: Optional[dict[str, str]] = None,
 ) -> dict[str, Any]:
     """Rows for plan_meta, plan_weeks (all weeks) and plan_sessions (``weeks`` or all)."""
     goal = dict(plan.get("goal") or {})
@@ -66,6 +76,7 @@ def plan_rows(
             sessions.append({**base, "id": r["id"], "date": r["date"], "kind": "run",
                              "title": run_title(r), "time_of_day": None, "payload": r})
         for s in w.get("strength_sessions") or []:
+            s = _bank_named(s, bank_names)
             sessions.append({**base, "id": s["id"], "date": s["date"], "kind": "strength",
                              "title": s.get("title") or _cap(s.get("session_type")) or "Strength",
                              "time_of_day": s.get("time_of_day"), "payload": s})
@@ -78,6 +89,7 @@ def plan_rows(
 def push_plan(
     db: SupabaseRest, plan: dict, athlete_id: str, weeks: Optional[set[int]] = None,
     race_run_pace: Optional[str] = None, dry_run: bool = False, now: Optional[str] = None,
+    bank_names: Optional[dict[str, str]] = None,
 ) -> AppPushReport:
     """Upsert plan_meta + every plan_weeks row + the sessions of ``weeks`` (None = all weeks).
 
@@ -85,7 +97,7 @@ def push_plan(
     week shows exactly the new sessions. Rows of an older plan_id are removed (new macro plan).
     """
     stamp = now or datetime.now(timezone.utc).isoformat()
-    rows = plan_rows(plan, athlete_id, stamp, weeks, race_run_pace)
+    rows = plan_rows(plan, athlete_id, stamp, weeks, race_run_pace, bank_names=bank_names)
     pushed = sorted(weeks) if weeks is not None else [int(w["week_number"]) for w in plan.get("weeks") or []]
     report = AppPushReport(plan_id=plan["id"], weeks=pushed, race_run_pace=race_run_pace, dry_run=dry_run,
                            sessions_upserted=len(rows["sessions"]))
@@ -109,3 +121,26 @@ def push_plan(
     report.stale_plan_rows_removed += db.delete("plan_weeks", {**owner, "plan_id": f"neq.{plan['id']}"})
     report.stale_plan_rows_removed += db.delete("plan_sessions", {**owner, "plan_id": f"neq.{plan['id']}"})
     return report
+
+
+BANK_DELETE_CHUNK = 100  # ids per DELETE: keeps the request URL short
+
+
+def push_bank(db: SupabaseRest, rows: list, now: Optional[str] = None) -> dict[str, int]:
+    """Publish the exercise bank (the app only reads it).
+
+    Rows no longer in the bank, and rows whose name changes, are deleted first (in chunks), so
+    the upsert never collides with the table's unique name. An empty bank is refused: it would
+    empty the app's table.
+    """
+    if not rows:
+        raise ValueError("The exercise bank is empty: nothing pushed (build it first).")
+    stamp = now or datetime.now(timezone.utc).isoformat()
+    new_names = {r.id: r.name for r in rows}
+    current = db.select("exercise_bank", {"select": "id,name"})
+    drop = [c["id"] for c in current if new_names.get(c["id"]) != c["name"]]
+    for i in range(0, len(drop), BANK_DELETE_CHUNK):
+        db.delete("exercise_bank", {"id": _in(drop[i:i + BANK_DELETE_CHUNK])})
+    up = db.upsert("exercise_bank", [{**r.model_dump(), "updated_at": stamp} for r in rows], "id")
+    removed = sum(1 for i in drop if i not in new_names)
+    return {"upserted": up, "removed": removed}

@@ -139,3 +139,11 @@ describe("progress", () => {
     expect(w.map((x) => [x.start, x.km])).toEqual([["2026-11-09", null], ["2026-11-16", null], ["2026-11-23", 1.9]]);
   });
 });
+
+describe("planned by you", () => {
+  it("the Log tab leaves a planned session out; its meta reads Planned", () => {
+    const logs = { x_p: log({ id: "x_p", date: "2026-12-03", status: "planned" }), x_1: log({ id: "x_1", date: "2026-11-30" }) };
+    expect(weekGroups(logs, "2026-12-01", "all").flatMap((g) => g.rows.map((r) => r.id))).toEqual(["x_1"]);
+    expect(logMeta(logs.x_p)).toBe("Planned");
+  });
+});

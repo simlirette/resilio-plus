@@ -1,7 +1,8 @@
 // Workout in progress, full screen, no tab bar (01 lifting, 07 HYROX). Sticky top bar: ⌄ minimise,
 // session name + workout clock, ✎ app note, FINISH; progress bar. Rest bar at the bottom.
 import { useMemo, useState } from "react";
-import { fmtS } from "../../lib/dates";
+import { nameIndex } from "../../lib/bank";
+import { dayLabel, fmtS } from "../../lib/dates";
 import { buildLastIndex } from "../../lib/history";
 import { discardLog, finishLog, workoutSeconds } from "../../lib/logs";
 import { useNow } from "../../lib/timers";
@@ -10,6 +11,7 @@ import { findPlanned } from "../../lib/plan";
 import { hyroxProgress, strengthProgress } from "../../lib/workout";
 import { useApp } from "../../state/AppState";
 import { useTimers } from "../../state/Timers";
+import { useBank } from "../../state/useBank";
 import { Icon } from "../Icon";
 import FinishSheet from "./FinishSheet";
 import HyroxWorkout from "./HyroxWorkout";
@@ -26,20 +28,53 @@ export function useWorkoutClock(log: SessionLog): { text: string; running: boole
   return { text: fmtS(secs ?? 0), running };
 }
 
-export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave, onNote }: {
+export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave, onNote, template = false }: {
   log: SessionLog; saved: boolean; commit: (l: SessionLog) => void;
   onMinimise: () => void; onLeave: () => void; onNote: () => void;
+  /** Editing a saved session ("My sessions"): planning mode, no day. */
+  template?: boolean;
 }) {
   const { logs, plan } = useApp();
   const planned = plan && log.planned_session_id ? findPlanned(plan, log.planned_session_id) : null;
   const { clearAll } = useTimers();
-  const last = useMemo(() => buildLastIndex(logs, log.id), [logs, log.id]);
+  const bank = useBank();
+  const byName = useMemo(() => nameIndex(bank), [bank]);
+  const last = useMemo(() => buildLastIndex(logs, log.id, byName), [logs, log.id, byName]);
   const clock = useWorkoutClock(log);
   const [finish, setFinish] = useState(false);
   const [discard, setDiscard] = useState(false);
   const p = log.kind === "hyrox" ? hyroxProgress(log) : strengthProgress(log);
   const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
   const end = () => { clearAll(); onLeave(); };
+  /** Planned ahead and not started: the values typed are targets; no ticks, timers, clock or progress. */
+  const planning = log.status === "planned";
+
+  if (planning)
+    return (
+      <div className="wk">
+        <header className="wk-top">
+          <div className="wk-top-row">
+            <button className="icon-btn" aria-label="Close the plan" onClick={onLeave}><Icon name="chevron-down" /></button>
+            <div className="wk-head">
+              <span className="wk-name">{log.title}</span>
+              <span className="wk-plan-day">{template ? "Saved session" : `Planned for ${dayLabel(log.date)}`}</span>
+            </div>
+            <div><button className="btn-finish" onClick={onLeave}>DONE</button></div>
+          </div>
+        </header>
+        <div className="wk-body">
+          <p className="wk-plan-hint">{template ? "Targets for every time you use it. Changes don't touch sessions already planned."
+            : "Type the targets: they show as the numbers to beat when you START."}</p>
+          {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} planning />
+            : <LiftingWorkout log={log} last={last} bank={bank} commit={commit} planning />}
+          <button className="quiet" onClick={() => setDiscard(true)}>{template ? "Delete this saved session" : "Delete this plan"}</button>
+        </div>
+        <ConfirmSheet open={discard} title={template ? "Delete this saved session?" : "Delete this plan?"}
+          sub={template ? "Sessions already planned or done from it stay." : `It is removed from ${dayLabel(log.date)}.`}
+          no="KEEP" yes="DELETE" onNo={() => setDiscard(false)}
+          onYes={() => { commit(discardLog(log, nowIso())); setDiscard(false); onLeave(); }} />
+      </div>
+    );
 
   return (
     <div className="wk">
@@ -63,7 +98,7 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
 
       <div className="wk-body">
         <SessionNote note={planned?.notes as string | null | undefined} />
-        {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} /> : <LiftingWorkout log={log} last={last} commit={commit} />}
+        {log.kind === "hyrox" ? <HyroxWorkout log={log} commit={commit} /> : <LiftingWorkout log={log} last={last} bank={bank} commit={commit} />}
         {saved && <button className="quiet" onClick={() => setDiscard(true)}>Discard this session</button>}
       </div>
 

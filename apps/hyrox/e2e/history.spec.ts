@@ -84,11 +84,13 @@ test("Progress: this week, run km, key lifts → one lift's history", async ({ p
   await expect(h).toHaveCount(0);
 });
 
-test("extra-session sheet: LIFTING selected by default, HYROX selectable, CANCEL closes", async ({ page }) => {
+test("new-session sheet: LOG NOW · PLAN · CREATE; LIFTING selected by default, HYROX selectable, CANCEL closes", async ({ page }) => {
   await page.clock.setSystemTime(new Date("2026-11-30T12:00:00"));
   await signIn(page);
-  await page.getByRole("button", { name: "+ Log an extra session" }).click();
-  const sheet = page.getByRole("dialog", { name: "Log an extra session" });
+  await page.getByRole("button", { name: "+ New session" }).click();
+  const sheet = page.getByRole("dialog", { name: "New session" });
+  await expect(sheet.getByRole("group", { name: "What" }).getByRole("button")).toHaveText([/^LOG NOW/, /^PLAN/, /^CREATE/]);
+  await sheet.getByRole("button", { name: /^LOG NOW/ }).click();
   await expect(sheet.getByRole("radio", { name: /^LIFTING/ })).toHaveAttribute("aria-checked", "true");
   await sheet.getByRole("radio", { name: /^HYROX/ }).click();
   await expect(sheet.getByRole("radio", { name: /^HYROX/ })).toHaveAttribute("aria-checked", "true");

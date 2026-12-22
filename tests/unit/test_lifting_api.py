@@ -130,3 +130,56 @@ def test_template_search_filters_by_muscle(store):
     res = api.search_templates("deadlift", muscle="hamstrings")
     assert {e.template_id for e in res} == {"RDL", "RDLB"}
     assert api.search_templates("deadlift", muscle="chest") == []
+
+
+def test_sync_fetches_hevy_catalog_when_only_the_bank_exists(tmp_path, monkeypatch):
+    from resilio.core.lifting import bank
+
+    s = LiftingStore(tmp_path / "lifting")
+    monkeypatch.setattr(api, "_store", lambda: s)
+    s.save_bank([bank.BankExercise(id="b_x", name="Devil Press", primary_muscle="chest")])
+    calls = []
+
+    class C:
+        def iter_workouts(self):
+            return iter(())
+
+        def iter_exercise_templates(self):
+            calls.append(1)
+            return iter(())
+
+    monkeypatch.setattr(api, "_client", lambda: C())
+    api.sync_hevy(full=True)
+    assert calls == [1]
+
+
+def _bank_store(tmp_path, monkeypatch):
+    from resilio.core.lifting import bank
+
+    s = LiftingStore(tmp_path / "lifting")
+    monkeypatch.setattr(api, "_store", lambda: s)
+    s.save_templates(
+        [ExerciseTemplate(id="H1", title="Goblet Squat", primary_muscle_group="quadriceps")]
+    )
+    s.save_bank(
+        [
+            bank.BankExercise(
+                id="H1", name="Goblet Squats", aliases=["Goblet Squat", "KB Goblet"],
+                primary_muscle="quadriceps",
+            )
+        ]
+    )
+    return s
+
+
+def test_resolve_old_hevy_title_and_alias_after_rename(tmp_path, monkeypatch):
+    _bank_store(tmp_path, monkeypatch)
+    assert api.resolve_exercise("Goblet Squat") == ("H1", "Goblet Squats")
+    assert api.resolve_exercise("kb goblet") == ("H1", "Goblet Squats")
+    assert api.resolve_exercise("Goblet Squats") == ("H1", "Goblet Squats")
+
+
+def test_template_search_matches_bank_aliases(tmp_path, monkeypatch):
+    _bank_store(tmp_path, monkeypatch)
+    res = api.search_templates("KB gob")
+    assert [e.template_id for e in res] == ["H1"]

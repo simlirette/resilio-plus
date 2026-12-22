@@ -730,3 +730,55 @@ Rejected:
 - Publishing the Google app to keep sign-ins longer than 7 days: no longer needed.
 Open:
 - PR, dry run, then register the Windows task (never registered; no live run yet). Macro plan ends 2027-01-03.
+
+## 2026-12-22 [saved] — App exercise bank designed
+Goal: Design the exercise bank, extra run and plan-ahead for the BASE app.
+Decisions:
+- ENDUR training notes stay local and git-ignored (third-party content), study only; never in the repo.
+- Bank ids: Hevy id where Hevy has it, else own `b_<slug>`; coach volume reads bank muscles, so no Hevy writes.
+- ENDUR names win (+ equipment suffix if Hevy has variants); ENDUR exercises never merged except Run/Row/Bike/SkiErg/Walk.
+- Warm-up and mobility exercises live in the bank but never count toward muscle volume.
+- Self-planned sessions = session_logs status `planned`; coach and automation read only done/missed.
+Rejected:
+- Creating custom Hevy templates for ENDUR exercises (Hevy is off; ids unnecessary).
+- Bundling the bank in the public app code (athlete chose private Supabase table).
+Open:
+- Athlete review of spec docs/superpowers-optimized/specs/2026-12-22-app-exercise-bank-extra-run-plan-ahead-design.md.
+
+## 2026-12-22 [saved] — Exercise bank part 1 live; part 2 planned
+Goal: Build and publish the exercise bank; plan the app picker.
+Decisions:
+- Bank rows over the Hevy cache in `LiftingStore.load_templates`; Hevy ids keep Hevy classification via `source_title`.
+- Bank push deletes stale/renamed rows first, in chunks of 100, then upserts: unique name never collides.
+- An exercise name beats another exercise's alias (alias dropped at build); curly/straight apostrophes are one title.
+- Picker = one sheet for add and replace; ADD/Enter takes exact bank/alias/history name, else custom.
+Rejected:
+- Running the Hevy check before the Hevy-off guard in `lift push` (broke the off message).
+- Trusting a subagent's "pre-existing failure" claim without checking committed changes.
+Open:
+- Part 2 execution (plan docs/superpowers-optimized/plans/2026-12-22-exercise-bank-part2-app-picker.md).
+- Parts 3 (extra run) and 4 (plan ahead) after the iPhone check.
+
+## 2026-12-22 16:30 [saved] — Exercise bank part 3 (extra run)
+Goal: Log an extra run in BASE from Strava or by hand.
+Decisions:
+- Extra run = unplanned SessionRef (`extraRef`, id `x_<uuid>`) reusing StravaSheet + manual LogScreen; no new flow to test.
+- Log saved only on Strava attach or first typed value, so backing out leaves no orphan.
+- `sessionsOn` lists unplanned logs of source app or strava; hevy and watch stay hidden.
+- Extra runs never get CANCEL · LOG · MOVE or "Mark as missed": MOVE would key an override by an x_ id.
+Rejected:
+- Coach-side changes: Strava sync already counts load; signals ignore logs without planned id.
+Open:
+- Part 4 (plan a session ahead); final whole-branch review before the PR.
+
+## 2026-12-22 17:30 [saved] — Exercise bank part 4 (plan a session ahead)
+Goal: Plan lifting/HYROX sessions ahead in BASE, START them later.
+Decisions:
+- Self-plan = session_logs status `planned`; planning mode derived from status, so no extra UI state.
+- Targets typed into set values while planning; `startPlanned` moves them to `ph` at START (date becomes today).
+- HYROX plans repeat round 1 for N rounds (`repeatRounds`); no per-round stations.
+- Log tab hides `planned`; coach `week_signals` skips it; it is never "missed".
+Rejected:
+- Writing targets straight into `ph` while planning (would need new input wiring).
+Open:
+- Prod migration before the athlete uses the preview (old check rejects `planned`).

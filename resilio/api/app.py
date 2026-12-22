@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Optional, Union
 
 from resilio.core.applink.client import AppLinkError, SupabaseRest, connect
@@ -149,11 +150,13 @@ def push_to_app(
         unknown = sorted(wanted - known)
         if unknown:
             return AppError("not_found", f"Week(s) {unknown} not in the current plan (weeks 1-{max(known, default=0)}).")
+    bank_names = {r.id: r.name for r in _store().load_bank()}
     try:
         if dry_run:
-            return push_plan(SupabaseRest("http://dry-run", "-"), plan, "dry-run", wanted, race_run_pace(), dry_run=True)
+            return push_plan(SupabaseRest("http://dry-run", "-"), plan, "dry-run", wanted,
+                             race_run_pace(), dry_run=True, bank_names=bank_names)
         db, athlete_id = _connect()
-        return push_plan(db, plan, athlete_id, wanted, race_run_pace())
+        return push_plan(db, plan, athlete_id, wanted, race_run_pace(), bank_names=bank_names)
     except AppLinkError as exc:
         return _err(exc)
 
@@ -178,5 +181,78 @@ def get_week_signals(start: date, end: date) -> Union[AppWeekSignals, AppError]:
         overrides, planned = fetch_moves(db, athlete_id)
         moved = moved_sessions(overrides, planned, start, end)
         return week_signals(fetch_week_logs(db, athlete_id, start, end), start, end, moved)
+    except AppLinkError as exc:
+        return _err(exc)
+
+
+# --------------------------------------------------------------- exercise bank
+
+DEFAULT_ENDUR = "docs/training_books/hyrox/endur-roncevic/raw"
+
+
+def _endur_dir(endur: Optional[str]) -> Path:
+    from resilio.core.config import get_repo_root
+
+    p = Path(endur) if endur else get_repo_root() / DEFAULT_ENDUR
+    return p if p.is_absolute() else get_repo_root() / p
+
+
+def bank_draft(endur: Optional[str] = None) -> Union[dict, AppError]:
+    """Write data/lifting/exercise_bank_review.yaml from the Hevy catalog + ENDUR extract.
+
+    Never overwrites an existing review file.
+    """
+    from resilio.core.lifting import bank as B
+
+    store = _store()
+    path = store.base / "exercise_bank_review.yaml"
+    if path.exists():
+        return AppError("validation", f"{path} exists: edit it, or delete it to start over.")
+    try:
+        d = B.draft_review(
+            list(store.load_hevy_templates().values()), B.read_endur(_endur_dir(endur))
+        )
+    except B.BankError as exc:
+        return AppError("validation", str(exc))
+    B.save_review(path, d)
+    return {"path": str(path), "links": len(d.links), "families": len(d.families),
+            "kinds": len(d.kinds)}
+
+
+def bank_build(endur: Optional[str] = None) -> Union[dict, AppError]:
+    """Build data/lifting/exercise_bank.json from the Hevy catalog, ENDUR extract and review."""
+    from resilio.core.lifting import bank as B
+
+    store = _store()
+    path = store.base / "exercise_bank_review.yaml"
+    if not path.exists():
+        return AppError("not_found", f"{path} not found.", "Run: resilio app bank draft")
+    try:
+        review = B.load_review(path)
+        rows = B.build_bank(
+            list(store.load_hevy_templates().values()), B.read_endur(_endur_dir(endur)), review
+        )
+        B.check_names(rows, review.distinct)
+    except B.BankError as exc:
+        return AppError("validation", str(exc))
+    store.save_bank(rows)
+    return {"rows": len(rows), "endur_only": sum(r.id.startswith("b_") for r in rows),
+            "not_counted": sum(r.kind != "strength" for r in rows)}
+
+
+def bank_push() -> Union[dict, AppError]:
+    """Upsert data/lifting/exercise_bank.json into the app's exercise_bank table."""
+    from resilio.core.applink.push import push_bank
+    from resilio.core.lifting.bank import BankError
+
+    try:
+        rows = _store().load_bank(strict=True)
+    except BankError as exc:
+        return AppError("validation", str(exc))
+    if not rows:
+        return AppError("not_found", "No exercise bank built.", "Run: resilio app bank build")
+    try:
+        db, _ = _connect()
+        return push_bank(db, rows)
     except AppLinkError as exc:
         return _err(exc)

@@ -79,3 +79,36 @@ def app_signals_command(
         msg = (f"App {a}..{b}: {len(result.missed)} missed, {len(result.flagged)} flagged, "
                f"{len(result.notes)} with notes, {len(result.moved)} moved")
     _emit(result, msg)
+
+
+bank_app = typer.Typer(help="Exercise bank: Hevy catalog + ENDUR exercises, for the app and the coach")
+app.add_typer(bank_app, name="bank")
+
+
+@bank_app.command(name="draft")
+def bank_draft_command(
+    endur: Optional[str] = typer.Option(None, "--endur", help="ENDUR raw folder"),
+) -> None:
+    """Write data/lifting/exercise_bank_review.yaml (links, families, kinds) to review. Never overwrites."""
+    r = api.bank_draft(endur=endur)
+    _emit(r, "" if api.is_app_error(r)
+          else f"Review file {r['path']}: {r['links']} links, {r['families']} families")
+
+
+@bank_app.command(name="build")
+def bank_build_command(
+    endur: Optional[str] = typer.Option(None, "--endur", help="ENDUR raw folder"),
+) -> None:
+    """Build data/lifting/exercise_bank.json; fails on duplicate or unreviewed near-duplicate names."""
+    r = api.bank_build(endur=endur)
+    _emit(r, "" if api.is_app_error(r) else
+          f"Bank: {r['rows']} exercises ({r['endur_only']} without a Hevy id, "
+          f"{r['not_counted']} not counted in volume)")
+
+
+@bank_app.command(name="push")
+def bank_push_command() -> None:
+    """Write the built bank to the app (exercise_bank table)."""
+    r = api.bank_push()
+    _emit(r, "" if api.is_app_error(r)
+          else f"App bank: {r['upserted']} upserted, {r['removed']} removed")

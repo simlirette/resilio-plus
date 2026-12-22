@@ -1,10 +1,11 @@
 // Session log model: create a log from a planned session and apply edits.
 // Every function is pure and returns a new log with `updated_at = now` (last-write-wins key).
+import type { ExercisePick } from "./bank";
 import { cap, roundKg } from "./dates";
 import { prepTarget, segmentTarget } from "./plan";
 import type { RunDetail } from "../../supabase/functions/strava/lib";
 import type {
-  Feel, HyroxItem, HyroxPrep, HyroxSession, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
+  Feel, HyroxItem, HyroxPrep, HyroxSession, LastEntry, LastIndex, LogExercise, LogSet, PlannedExercise, Section, SessionLog, SessionRef, StrengthSession,
 } from "./types";
 
 // ---- sections (Warm-up / Workout / Cool-down) ----
@@ -105,9 +106,57 @@ export function newPlannedLog(ref: SessionRef, last: LastIndex, now: string): Se
   return l;
 }
 
-export function newExtraLog(date: string, id: string, now: string, kind: "strength" | "hyrox" = "strength"): SessionLog {
-  const title = kind === "hyrox" ? "Extra HYROX session" : "Extra session";
-  return newPlannedLog({ id, date, kind, title, time: null, planned: null, logId: id }, {}, now);
+export type ExtraKind = "strength" | "hyrox" | "run";
+const EXTRA_TITLE: Record<ExtraKind, string> = { strength: "Extra session", hyrox: "Extra HYROX session", run: "Extra run" };
+
+/** A session the plan didn't include: its own id is its log id. */
+export function extraRef(date: string, id: string, kind: ExtraKind): SessionRef {
+  return { id, date, kind, title: EXTRA_TITLE[kind], time: null, planned: null, logId: id };
+}
+
+export function newExtraLog(date: string, id: string, now: string, kind: ExtraKind = "strength"): SessionLog {
+  return newPlannedLog(extraRef(date, id, kind), {}, now);
+}
+
+/** "+ Plan a session": a lifting / HYROX session the athlete builds for a day, started later (status planned). */
+export function newSelfPlan(date: string, id: string, now: string, kind: "strength" | "hyrox", name: string): SessionLog {
+  const l = newExtraLog(date, id, now, kind);
+  return { ...l, status: "planned", started_at: null, title: name.trim() || l.title };
+}
+
+/** START a self-planned session: what was typed as a target becomes the placeholder of the live workout (values
+ *  cleared), it runs from now and moves to today. Anything but a planned log is returned unchanged. */
+export function startPlanned(log: SessionLog, now: string, today: string): SessionLog {
+  if (log.status !== "planned") return log;
+  return edit(log, now, (l) => {
+    for (const e of l.payload.exercises ?? [])
+      e.sets = e.sets.map((s) => ({
+        ...s, done: false, weight_kg: null, reps: null, duration_seconds: null,
+        ph: { weight_kg: s.weight_kg ?? s.ph?.weight_kg ?? null, reps: s.reps ?? s.ph?.reps ?? null,
+          duration_seconds: s.duration_seconds ?? s.ph?.duration_seconds ?? null },
+      }));
+    for (const x of l.payload.items ?? []) {
+      x.ph = { weight_kg: x.weight_kg ?? x.ph.weight_kg, reps: x.reps ?? x.ph.reps, distance_meters: x.distance_meters ?? x.ph.distance_meters };
+      Object.assign(x, { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false });
+    }
+    Object.assign(l, { status: "in_progress", started_at: now, ended_at: null, date: today });
+  });
+}
+
+const MAX_ROUNDS = 10;
+
+/** Planning a HYROX session: round 1's stations repeated for n rounds (1..10). Warm-up / cool-down items stay. */
+export function repeatRounds(log: SessionLog, n: number, now: string): SessionLog {
+  const rounds = Math.min(MAX_ROUNDS, Math.max(1, Math.round(n) || 1));
+  return edit(log, now, (l) => {
+    const items = itemsOf(l);
+    const prep = items.filter((x) => x.section);
+    const first = items.filter((x) => !x.section && x.round === 1);
+    const out = [...first];
+    for (let r = 2; r <= rounds; r++) out.push(...first.map((x) => ({ ...structuredClone(x), round: r, done: false, duration_seconds: null })));
+    out.forEach((x, i) => { x.segment_index = i; });
+    l.payload.items = [...prep.filter((x) => x.section === "warmup"), ...out, ...prep.filter((x) => x.section === "cooldown")];
+  });
 }
 
 export function markMissed(ref: SessionRef, existing: SessionLog | null, reason: string | null, now: string): SessionLog {
@@ -225,14 +274,22 @@ export function removeExercise(log: SessionLog, ei: number, now: string): Sessio
 const findLast = (last: LastIndex, title: string) =>
   Object.entries(last).find(([, v]) => v.title.toLowerCase() === title.toLowerCase());
 
-export function addExercise(log: SessionLog, title: string, last: LastIndex, now: string, section: Section = "main"): SessionLog {
-  const t = title.trim();
+/** A picked exercise (picker) or a typed name (history match by title, as before). */
+function resolvePick(pick: string | ExercisePick, last: LastIndex): { id: string | null; title: string; hist: LastEntry | undefined } {
+  if (typeof pick !== "string") return { id: pick.template_id, title: pick.title.trim(), hist: pick.template_id ? last[pick.template_id] : undefined };
+  const t = pick.trim();
   const hit = findLast(last, t);
-  const lw = hit?.[1].sets[0];
+  return { id: hit?.[0] ?? null, title: hit?.[1].title ?? t, hist: hit?.[1] };
+}
+
+export function addExercise(log: SessionLog, pick: string | ExercisePick, last: LastIndex, now: string, section: Section = "main"): SessionLog {
+  const { id, title, hist } = resolvePick(pick, last);
+  if (!title) return log;
+  const lw = hist?.sets[0];
   const ph: Ph = { weight_kg: roundKg(lw?.weight_kg), reps: lw?.reps ?? null, duration_seconds: null };
   return edit(log, now, (l) => {
     exOf(l).push({
-      template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, section, added: true, target: null,
+      template_id: id, title, section, added: true, target: null,
       sets: [emptySet("normal", { ...ph }), emptySet("normal", { ...ph })],
     });
   });
@@ -242,16 +299,15 @@ export function addExercise(log: SessionLog, title: string, last: LastIndex, now
  *  with the same type and planned reps / time, kg from its own history (else BW), and the plan's rep range / RIR /
  *  rest. Done sets stay with the old exercise and the new one goes right below it; with none done it takes the
  *  old one's place. `replaces` names the planned exercise so the coach can read the swap. */
-export function replaceExercise(log: SessionLog, ei: number, title: string, last: LastIndex, now: string): SessionLog {
-  const t = title.trim();
+export function replaceExercise(log: SessionLog, ei: number, pick: string | ExercisePick, last: LastIndex, now: string): SessionLog {
+  const { id, title: t, hist } = resolvePick(pick, last);
   const old = log.payload.exercises?.[ei];
   const left = old?.sets.filter((s) => !s.done) ?? [];
   if (!old || !t || !left.length) return log;
-  const hit = findLast(last, t);
-  const kg = roundKg(hit?.[1].sets[0]?.weight_kg);
+  const kg = roundKg(hist?.sets[0]?.weight_kg);
   const nu: LogExercise = {
-    template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, section: old.section ?? "main",
-    target: old.target ? { ...old.target, exercise_template_id: hit?.[0] ?? null, title: hit?.[1].title ?? t, load_kg: null, notes: null } : null,
+    template_id: id, title: t, section: old.section ?? "main",
+    target: old.target ? { ...old.target, exercise_template_id: id, title: t, load_kg: null, notes: null } : null,
     sets: left.map((s) => emptySet(s.type, {
       weight_kg: s.type === "warmup" && kg ? Math.round(kg * 0.6 * 2) / 2 : kg,
       reps: s.ph?.reps ?? null, duration_seconds: s.ph?.duration_seconds ?? null,

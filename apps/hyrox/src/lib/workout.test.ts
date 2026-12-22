@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
-import { addExercise, completeSet, newPlannedLog, stopItemTimer, undoItem } from "./logs";
+import { addExercise, addItem, completeSet, newPlannedLog, newSelfPlan, stopItemTimer, undoItem, updateItem, updateSet } from "./logs";
 import { sessionsOn } from "./plan";
 import type { LastIndex, SessionLog } from "./types";
 import {
   currentExercise, currentItem, doneSummary, exerciseOrder, itemSummary, lastLine, nextAfterItem, nextAfterSet,
   plannedMeta, prevRoundTime, roundStats, sectionStats, setLabel, shortStation, splitTitle, strengthProgress, targetLine,
-  hyroxProgress, whereText, finishStats,
+  hyroxProgress, whereText, finishStats, planTarget, itemPlanTarget, stationUnit,
 } from "./workout";
 
 const T0 = "2026-11-30T17:00:00.000Z";
@@ -154,5 +154,30 @@ describe("HYROX", () => {
     const l = stopItemTimer(hyrox(), 0, 41, T0).log;
     const u = undoItem(l, 0, T0).payload.items![0];
     expect(u).toMatchObject({ done: false, duration_seconds: null, weight_kg: 24, distance_meters: 50 });
+  });
+});
+
+describe("planning targets", () => {
+  const T = "2026-12-01T08:00:00.000Z";
+  it("planTarget reads the typed targets, else the placeholders", () => {
+    let l = addExercise(addExercise(newSelfPlan("2026-12-03", "x_p", T, "strength", ""), "Goblet Squat", {}, T), "Plank", {}, T);
+    l = updateSet(l, 0, 0, { weight_kg: 24, reps: 10 }, T);
+    l = updateSet(l, 1, 0, { duration_seconds: 60 }, T);
+    expect(planTarget(l.payload.exercises![0])).toBe("2 × 10 @ 24 kg");
+    expect(planTarget(l.payload.exercises![1])).toBe("2 × 1:00");
+    expect(planTarget({ ...l.payload.exercises![0], sets: [] })).toBe("0 sets");
+  });
+
+  it("itemPlanTarget joins kg, metres and reps", () => {
+    const l = updateItem(addItem(newSelfPlan("2026-12-03", "x_h", T, "hyrox", ""), "Wall balls", T), 0, { weight_kg: 6, reps: 100 }, T);
+    expect(itemPlanTarget(l.payload.items![0])).toBe("6 kg · 100 reps");
+  });
+
+  it("stationUnit: runs and distance stations take metres, wall balls reps; a coach plan keeps its own unit", () => {
+    let l = newSelfPlan("2026-12-03", "x_h", T, "hyrox", "");
+    for (const t of ["Run", "SkiErg", "Sled push", "Wall balls", "Burpee broad jumps", "Rowing", "Farmers carry", "Sandbag lunges", "Bear crawl"]) l = addItem(l, t, T);
+    expect(l.payload.items!.map((x) => stationUnit(x, true))).toEqual(
+      ["distance", "distance", "distance", "reps", "distance", "distance", "distance", "distance", "reps"]);
+    expect(stationUnit(l.payload.items![1], false)).toBe("reps"); // coach item without a planned distance
   });
 });

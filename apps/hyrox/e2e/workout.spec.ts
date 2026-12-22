@@ -217,8 +217,9 @@ test("a session without a planned warm-up still shows WARM-UP, empty, to log one
   await expect(warm.getByRole("heading", { name: "WARM-UP", exact: true })).toBeVisible();
   await expect(warm.getByRole("button")).toHaveCount(1);
   await warm.getByRole("button", { name: "+ Add exercise" }).click();
-  await page.getByLabel("Exercise name (warmup)").fill("Rower");
-  await page.getByRole("button", { name: "ADD", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Add exercise" });
+  await add.getByLabel("Exercise name (warmup)").fill("Rower");
+  await add.getByRole("button", { name: "ADD", exact: true }).click();
   await expect(warm.getByRole("heading", { name: "Rower" })).toBeVisible();
   await shot(page, "01-workout-lifting-push-warmup");
 });
@@ -230,8 +231,9 @@ test("band warm-up: no KG column, reps only; dips keep the BW kg box; done rows 
   const warm = page.getByRole("region", { name: "Warm-up" });
   for (const name of ["Band Pullaparts", "Overhead Band"]) {
     await warm.getByRole("button", { name: "+ Add exercise" }).click();
-    await page.getByLabel("Exercise name (warmup)").fill(name);
-    await page.getByRole("button", { name: "ADD", exact: true }).click();
+    const add = page.getByRole("dialog", { name: "Add exercise" });
+    await add.getByLabel("Exercise name (warmup)").fill(name);
+    await add.getByRole("button", { name: "ADD", exact: true }).click();
   }
   // Band card: SET · REPS · COMPLETE, no kg input, target without "@ 0 kg", last time as reps only.
   await expect(warm.getByRole("heading", { name: "Band Pullaparts" })).toBeVisible();

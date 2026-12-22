@@ -1,15 +1,19 @@
 // 05 Progress: this week (sessions, run km), run km per week, key lifts (→ 11), HYROX station tests.
+import { useMemo } from "react";
 import { fmtS, shortDate } from "../lib/dates";
-import { daysTrained, groupLabel, setsByMuscle, weekStreak } from "../lib/consistency";
+import { daysTrained, groupLabel, muscleOf, setsByMuscle, weekStreak } from "../lib/consistency";
 import { signedTime, stationBoard, trendTone, type BoardRow } from "../lib/stations";
 import { keyLifts, runWeeks } from "../lib/logview";
 import { currentPhase, logIdFor, weekIndexOf, weekSessions } from "../lib/plan";
 import { blockWeek, runKm } from "../lib/planview";
 import { useApp } from "../state/AppState";
+import { useBank } from "../state/useBank";
 import { NoPlan } from "./Today";
 
 export default function Progress({ today, onLift, onStation }: { today: string; onLift: (templateId: string) => void; onStation: (row: BoardRow) => void }) {
   const { plan, logs } = useApp();
+  const bank = useBank();
+  const muscle = useMemo(() => muscleOf(bank), [bank]);
   if (!plan) return <div className="scr prog"><h1 className="scr-title">PROGRESS</h1><NoPlan /></div>;
   const wi = weekIndexOf(plan, today);
   const week = wi >= 0 ? plan.weeks[wi] : null;
@@ -25,7 +29,7 @@ export default function Progress({ today, onLift, onStation }: { today: string; 
   const anyRun = weeks.some((w) => w.km != null);
   const streak = weekStreak(logs, plan, today);
   const trained = daysTrained(logs, today);
-  const muscles = setsByMuscle(logs, today);
+  const muscles = setsByMuscle(logs, today, muscle);
   const board = stationBoard(logs, plan, today);
 
   return (
@@ -97,7 +101,7 @@ export default function Progress({ today, onLift, onStation }: { today: string; 
             <span className={`dl ${m.now > m.prev ? "up" : ""}`}>{m.now === m.prev ? "=" : `${m.now > m.prev ? "+" : "−"}${Math.abs(m.now - m.prev)}`}</span>
           </div>
         ))}
-        {!muscles.length && <span className="lead">No lifting sets logged this week or last.</span>}
+        {!muscles.length && <span className="lead">{bank.length ? "No lifting sets logged this week or last." : "Exercise list not loaded yet: open the app online once."}</span>}
         <span className="foot">Counted by each exercise's main muscle. Warm-up sets are not counted.</span>
       </section>
 

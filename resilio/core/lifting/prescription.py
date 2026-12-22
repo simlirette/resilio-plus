@@ -145,7 +145,7 @@ def validate_lifting_week(
             kind = _kind(e)
             has_power = has_power or kind == ExerciseKind.POWER.value
             if catalog and entry is None:
-                res.errors.append(f"{label}: unknown Hevy template id {e.exercise_template_id} ({e.title})")
+                res.errors.append(f"{label}: unknown exercise id {e.exercise_template_id} ({e.title})")
             if name.lower() in blacklist or e.title.lower() in blacklist:
                 res.errors.append(f"{label}: {name} is on the athlete's blacklist")
             if e.rep_range and kind != ExerciseKind.POWER.value and e.rep_range[0] < profile.min_reps:

@@ -14,6 +14,7 @@ function fakeRemote(over: Partial<Remote> = {}): Remote & { upserts: unknown[][]
     upserts,
     upsertLogs: vi.fn(async (rows) => { upserts.push(rows); }),
     upsertOverrides: vi.fn(async (rows) => { upserts.push(rows); }),
+    upsertTemplates: vi.fn(async (rows) => { upserts.push(rows); return true; }),
     insertFeedback: vi.fn(async () => {}),
     fetchAll: vi.fn(async (): Promise<RemoteSnapshot> => ({ athleteId: "ath", plan: PLAN, logs: [] })),
     ...over,
@@ -161,5 +162,51 @@ describe("overrides sync", () => {
     const later = fakeRemote({ fetchAll: vi.fn(async () => ({ athleteId: "ath", plan: PLAN, logs: [], overrides: [o("2026-12-06", T(3))] })) });
     const got2 = await createSync({ store, remote: later, isOnline: () => true, onStatus: () => {} }).pull();
     expect(got2!.overrides.w_1.new_date).toBe("2026-12-06");
+  });
+});
+
+describe("saved sessions (templates)", () => {
+  const tpl = (over = {}) => ({ id: "t_1", kind: "strength" as const, title: "Push A", payload: { exercises: [] }, deleted: false, updated_at: T(1), ...over });
+
+  it("a saved session is cached, queued, pushed with the athlete id and dequeued", async () => {
+    const s = fresh();
+    await s.putKV("athleteId", "ath");
+    await s.saveTemplate(tpl());
+    expect((await s.getTemplates()).t_1.title).toBe("Push A");
+    expect((await s.outbox()).map((e) => e.key)).toEqual(["tp:t_1"]);
+    const remote = fakeRemote();
+    const sync = createSync({ store: s, remote, isOnline: () => true, onStatus: () => {} });
+    await sync.push();
+    expect(remote.upsertTemplates).toHaveBeenCalledWith([{ ...tpl(), athlete_id: "ath" }]);
+    expect(await s.outbox()).toHaveLength(0);
+  });
+
+  it("pull merges remote saved sessions: a pending local edit is kept, else the newer wins", async () => {
+    const s = fresh();
+    await s.putTemplates({ t_2: tpl({ id: "t_2", title: "old", updated_at: T(1) }) });
+    await s.saveTemplate(tpl({ title: "local", updated_at: T(1) }));
+    const remote = fakeRemote({ fetchAll: vi.fn(async () => ({ athleteId: "ath", plan: PLAN, logs: [],
+      templates: [tpl({ title: "remote", updated_at: T(5) }), tpl({ id: "t_2", title: "new", updated_at: T(5) })] })) });
+    const got = await createSync({ store: s, remote, isOnline: () => true, onStatus: () => {} }).pull();
+    expect([got!.templates.t_1.title, got!.templates.t_2.title]).toEqual(["local", "new"]);
+  });
+});
+
+describe("saved sessions before the table exists", () => {
+  it("they stay queued (uploaded later); logs behind them still go up; no busy retry", async () => {
+    const s = fresh();
+    await s.putKV("athleteId", "ath");
+    await s.saveTemplate({ id: "t_1", kind: "strength", title: "Push A", payload: { exercises: [] }, deleted: false, updated_at: T(1) });
+    await s.saveLog(log({ id: "a", updated_at: T(1) }));
+    const statuses: string[] = [];
+    const remote = fakeRemote({ upsertTemplates: vi.fn(async () => false) });
+    const sync = createSync({ store: s, remote, isOnline: () => true, onStatus: (x) => statuses.push(x) });
+    await sync.push();
+    expect((await s.outbox()).map((e) => e.key)).toEqual(["tp:t_1"]);
+    expect(remote.upsertLogs).toHaveBeenCalledTimes(1);
+    expect(statuses.at(-1)).toBe("ok");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(remote.upsertTemplates).toHaveBeenCalledTimes(1); // not hammered; the next edit / minute tick retries
+    sync.stop();
   });
 });

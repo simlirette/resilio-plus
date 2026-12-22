@@ -199,3 +199,17 @@ def test_dry_run_without_api_key_still_builds_payloads(tmp_path, monkeypatch):
     assert rep.folder_action == "unknown_no_api_key" and rep.actions[0].payload["exercises"]
     real = api.push_lifting_week(1, dry_run=False)
     assert api.is_lift_error(real) and real.error_type == "config"
+
+
+def test_push_refuses_exercises_missing_from_the_hevy_catalog(tmp_path, monkeypatch):
+    from resilio.api import lifting as api
+    from resilio.schemas.lifting import ExerciseTemplate
+
+    s = LiftingStore(tmp_path / "lifting")
+    s.save_templates([ExerciseTemplate(id="INC", title="Incline Bench Press (Dumbbell)")])
+    sessions = [sess(0, [ex("INC"), ex("b_devil-press", "Devil Press")])]
+    err = api.check_pushable_to_hevy(s, sessions)
+    assert err is not None and err.error_type == "validation"
+    assert "Devil Press" in err.message and "b_devil-press" in err.message
+    assert "Incline" not in err.message
+    assert api.check_pushable_to_hevy(s, [sess(0, [ex("INC")])]) is None

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PLAN, log } from "./fixtures";
+import { extraRef } from "./logs";
+import { addExercise, addItem, newSelfPlan, repeatRounds, updateItem, updateSet } from "./logs";
 import { sessionsOn } from "./plan";
 import {
   blockStrip, detailModel, generatedThrough, monthCells, plannedTarget, raceHeader, runKm, sessionMeta, sessionResult,
-  sortDay, todayPreview, weekSummary,
+  selfPreview, sortDay, todayPreview, weekSummary,
 } from "./planview";
 import type { RunWorkout, StrengthSession } from "./types";
 
@@ -83,7 +85,7 @@ describe("weeks and months", () => {
 
   it("week summary", () => {
     expect(weekSummary(PLAN, 0, {})).toEqual({
-      title: "WEEK 1 · BASE", range: "30 Nov – 6 Dec", done: 0, planned: 3, km: "— / 14 km", generated: true,
+      title: "WEEK 1 · BASE", range: "30 Nov – 6 Dec", done: 0, planned: 3, km: "— / 14 km", generated: true, mine: 0, shown: true,
     });
     expect(weekSummary(PLAN, 1, {}).generated).toBe(false);
   });
@@ -130,5 +132,50 @@ describe("session detail", () => {
     expect(d.stats).toEqual([{ v: "~45 min", k: "Duration" }, { v: "2", k: "Rounds" }, { v: "—", k: "Effort" }]);
     expect(d.listTitle).toBe("2 ROUNDS");
     expect(d.items[0]).toEqual({ name: "Farmers carry", target: "50 m @ 24 kg", sub: "rest 1:00 · Tall" });
+  });
+});
+
+describe("extra run", () => {
+  it("sessionMeta: an extra run reads 'Not in the plan'", () => {
+    expect(sessionMeta(extraRef("2026-12-01", "x_r", "run"))).toBe("Not in the plan");
+    expect(sessionMeta(extraRef("2026-12-01", "x_s", "strength"))).toBe("Extra session");
+  });
+});
+
+describe("planned by you", () => {
+  const T = "2026-12-01T08:00:00.000Z";
+  it("sessionMeta says 'Planned by you'; sessionResult shows nothing yet", () => {
+    const ref = { ...extraRef("2026-12-03", "x_p", "strength"), title: "Push", byYou: true };
+    expect(sessionMeta(ref)).toBe("Planned by you");
+    expect(sessionResult(ref, { x_p: log({ id: "x_p", status: "planned" }) })).toBeNull();
+  });
+
+  it("selfPreview: lifting rows from the targets typed, else the placeholders; + N more", () => {
+    let l = newSelfPlan("2026-12-03", "x_p", T, "strength", "Push");
+    for (const t of ["Goblet Squat", "Bench Press", "Row", "Dips"]) l = addExercise(l, t, {}, T);
+    l = updateSet(l, 0, 0, { weight_kg: 24, reps: 10 }, T);
+    l = updateSet(l, 1, 0, { reps: 8 }, T);
+    expect(selfPreview(l)).toEqual({
+      rows: [{ name: "Goblet Squat", target: "2 × 10 @ 24 kg" }, { name: "Bench Press", target: "2 × 8" }, { name: "Row", target: "2 sets" }],
+      more: "+ 1 more" });
+  });
+
+  it("selfPreview: HYROX stations of round 1 and the rounds", () => {
+    let l = addItem(addItem(newSelfPlan("2026-12-03", "x_h", T, "hyrox", ""), "Run", T), "Wall balls", T);
+    l = updateItem(l, 0, { distance_meters: 1000 }, T);
+    l = updateItem(l, 1, { weight_kg: 6, reps: 100 }, T);
+    expect(selfPreview(repeatRounds(l, 3, T))).toEqual({
+      rows: [{ name: "Run", target: "1000 m" }, { name: "Wall balls", target: "6 kg · 100 reps" }], more: "3 rounds" });
+  });
+});
+
+describe("week with only your sessions", () => {
+  it("weekSummary counts your planned sessions so the week can be shown before the coach plans it", () => {
+    const i = PLAN.weeks.length - 1;
+    const w = PLAN.weeks[i];
+    const empty = { ...PLAN, weeks: PLAN.weeks.map((x, n) => (n === i ? { ...x, workouts: [], strength_sessions: [], hyrox_sessions: [] } : x)) };
+    const mine = { x_p: log({ id: "x_p", date: w.start_date, status: "planned", started_at: null }) };
+    expect(weekSummary(empty, i, {})).toMatchObject({ generated: false, shown: false });
+    expect(weekSummary(empty, i, mine)).toMatchObject({ generated: false, shown: true, mine: 1 });
   });
 });

@@ -64,7 +64,7 @@ def test_clean_week_has_no_errors():
 
 def test_unknown_template_and_blacklist_are_errors():
     res = _validate([sess(0, [ex("NOPE", "Made Up"), ex("SQ", "Squat (Barbell)")])])
-    assert any("NOPE" in e for e in res.errors)
+    assert any("unknown exercise id NOPE" in e for e in res.errors)
     assert any("blacklist" in e.lower() for e in res.errors)
 
 

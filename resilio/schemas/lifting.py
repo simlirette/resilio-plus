@@ -83,6 +83,7 @@ class ExerciseTemplate(BaseModel):
     secondary_muscle_groups: list[str] = Field(default_factory=list)
     equipment: Optional[str] = None
     is_custom: bool = False
+    source_title: Optional[str] = None  # Hevy title when the bank renamed this exercise
 
 
 class LiftingSyncState(BaseModel):

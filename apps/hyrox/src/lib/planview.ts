@@ -2,9 +2,10 @@
 // the session detail page. Pure; built from the plan and the logs only (missing data → null / "—").
 import { addDays, cap, dayLabel, daysBetween, fmtS, monShort, parseIso, shortDate, toIso } from "./dates";
 import { inferSection } from "./logs";
+import { itemPlanTarget, planTarget } from "./workout";
 import { prepTarget, currentPhase, sessionsOn, weekProgress } from "./plan";
 import type { HyroxPrep,
-  HyroxSession, Kind, LogMap, Plan, PlannedExercise, PlanWeek, RunWorkout, SessionRef, StrengthSession,
+  HyroxSession, Kind, LogMap, Plan, PlannedExercise, PlanWeek, RunWorkout, SessionLog, SessionRef, StrengthSession,
 } from "./types";
 
 const dash = (s: string | null | undefined) => (s ? s.replace(/-/g, "–") : "");
@@ -30,7 +31,8 @@ const stationName = (g: HyroxSession["segments"][number]) => (g.segment_type ===
 export function sessionMeta(s: SessionRef): string {
   const p = s.planned;
   const time = s.time ? [s.time] : [];
-  if (!p) return [...time, "Extra session"].join(" · ");
+  if (!p && s.byYou) return [...time, "Planned by you"].join(" · ");
+  if (!p) return [...time, s.kind === "run" ? "Not in the plan" : "Extra session"].join(" · ");
   if (s.kind === "run") {
     const r = p as RunWorkout;
     return [r.pace_range ? `${dash(r.pace_range)} /km` : "", r.target_rpe ? `RPE ${r.target_rpe}` : ""].filter(Boolean).join(" · ");
@@ -44,6 +46,7 @@ export function sessionMeta(s: SessionRef): string {
 export function sessionResult(s: SessionRef, logs: LogMap): string | null {
   const l = logs[s.logId];
   if (!l || l.deleted) return null;
+  if (l.status === "planned") return null;
   if (l.status === "missed") return "Missed";
   if (l.status === "in_progress") return "In progress";
   if (s.kind === "run") return l.payload.distance_km != null ? `${l.payload.distance_km} km` : "Done";
@@ -121,6 +124,19 @@ export function hyroxPreview(h: HyroxSession): { rows: PreviewRow[]; more: strin
   return { rows, more: more.filter(Boolean).join(" · ") };
 }
 
+/** Today card of a session planned by the athlete: the first 3 exercises (or round-1 stations) with the targets
+ *  typed, else the placeholders. "2 × 10 @ 24 kg", "6 kg · 100 reps"; "+ N more", "3 rounds". */
+export function selfPreview(l: SessionLog): { rows: PreviewRow[]; more: string } {
+  if (l.kind === "hyrox") {
+    const items = (l.payload.items ?? []).filter((x) => !x.section && x.round === 1);
+    const rounds = Math.max(1, ...(l.payload.items ?? []).map((x) => x.round));
+    const rows = items.slice(0, 3).map((x) => ({ name: x.label, target: itemPlanTarget(x) }));
+    return { rows, more: [items.length > 3 ? `+ ${items.length - 3} more` : "", rounds > 1 ? `${rounds} rounds` : ""].filter(Boolean).join(" · ") };
+  }
+  const ex = l.payload.exercises ?? [];
+  return { rows: ex.slice(0, 3).map((e) => ({ name: e.title, target: planTarget(e) })), more: ex.length > 3 ? `+ ${ex.length - 3} more` : "" };
+}
+
 export function runPreview(r: RunWorkout): PreviewRow[] {
   return [
     r.pace_range ? { name: "Pace", target: `${dash(r.pace_range)} /km` } : null,
@@ -156,10 +172,14 @@ export function weekSummary(plan: Plan, i: number, logs: LogMap) {
   const { done, planned } = weekProgress(w, logs);
   const km = runKm(w, logs);
   const range = `${shortDate(w.start_date)} – ${shortDate(w.end_date)}`;
+  const mine = Object.values(logs).filter((l) => !l.deleted && l.status === "planned" && !l.planned_session_id
+    && l.date >= w.start_date && l.date <= w.end_date).length;
   return {
     title: `WEEK ${w.week_number} · ${w.phase.toUpperCase()}`, range, done, planned,
     km: km.planned != null ? `${km.actual ?? "—"} / ${km.planned} km` : `${km.actual ?? "—"} km`,
     generated: planned > 0,
+    /** Sessions the athlete planned ahead in this week; the week's days show when the coach or the athlete planned any. */
+    mine, shown: planned > 0 || mine > 0,
   };
 }
 

@@ -12,6 +12,7 @@ from typing import Any, Optional, Union
 from pydantic import BaseModel
 
 from resilio.core.lifting.analysis import exercise_history, progression, weekly_volume
+from resilio.core.lifting.bank import name_index, norm_name
 from resilio.core.lifting.catalog import build_catalog
 from resilio.core.lifting.hevy_client import (
     HevyAPIError,
@@ -140,6 +141,9 @@ def resolve_exercise(query: str) -> Union[tuple[str, str], LiftError]:
         return LiftError("not_found", "No exercises cached yet.", "Run: resilio lift sync")
     if query in known:
         return query, known[query]
+    bank_id = name_index(store.load_bank()).get(norm_name(query))
+    if bank_id is not None and bank_id in known:
+        return bank_id, known[bank_id]
     q = query.strip().lower()
     exact = [(tid, title) for tid, title in known.items() if title.lower() == q]
     if len(exact) == 1:
@@ -169,9 +173,11 @@ def search_templates(
             "not_found", "Exercise templates not cached.", "Run: resilio lift templates sync"
         )
     q = query.strip().lower()
+    aliases = {r.id: r.aliases for r in store.load_bank()}
     out = []
     for tid, t in templates.items():
-        if q and q not in t.title.lower():
+        names = [t.title, *aliases.get(tid, [])]
+        if q and not any(q in n.lower() for n in names):
             continue
         if muscle and muscle not in ([t.primary_muscle_group] + list(t.secondary_muscle_groups)):
             continue
@@ -218,7 +224,7 @@ def sync_hevy(full: bool = False) -> Union[LiftingSyncSummary, LiftError]:
     try:
         client = _client()
         summary = sync_workouts(client, store, full=full)
-        if not store.load_templates():
+        if not store.load_hevy_templates():
             sync_templates(client, store)
         return summary
     except (HevyConfigError, HevyAuthError, HevyRateLimitError, HevyAPIError) as exc:
@@ -293,7 +299,9 @@ def get_lift_volume(
         start = today - timedelta(days=today.weekday())
     store = _store()
     workouts = store.load_workouts(since=start, until=start + timedelta(days=6))
-    report = weekly_volume(workouts, catalog(), start, hybrid=hybrid)
+
+    by_name = name_index(store.load_bank())
+    report = weekly_volume(workouts, catalog(), start, hybrid=hybrid, by_name=by_name)
     try:
         from resilio.api.hyrox import completed_station_sets
 
@@ -302,7 +310,9 @@ def get_lift_volume(
         hyrox = {}
     if not hyrox.get("sets"):
         return report  # no HYROX that week: unchanged output
-    report = weekly_volume(workouts, catalog(), start, hybrid=hybrid, extra_sets=hyrox["sets"])
+    report = weekly_volume(
+        workouts, catalog(), start, hybrid=hybrid, extra_sets=hyrox["sets"], by_name=by_name
+    )
     return {**report.model_dump(mode="json"), "hyrox_station_sets": hyrox}
 
 
@@ -561,6 +571,26 @@ class _OfflineHevy:
         return iter(())
 
 
+def check_pushable_to_hevy(store: LiftingStore, sessions: list) -> Optional[LiftError]:
+    """Hevy only knows its own template ids: bank-only exercises (b_...) cannot be pushed."""
+    hevy_ids = set(store.load_hevy_templates())
+    if not hevy_ids:  # catalog not cached yet: nothing to compare with
+        return None
+    bad: dict[str, str] = {}
+    for s in sessions:
+        for e in s.exercises:
+            if e.exercise_template_id not in hevy_ids:
+                bad.setdefault(e.exercise_template_id, e.title)
+    if not bad:
+        return None
+    listed = ", ".join(f"{title} ({tid})" for tid, title in bad.items())
+    return LiftError(
+        "validation",
+        f"These exercises are not in the Hevy catalog and cannot be pushed to Hevy: {listed}.",
+        "Swap them for Hevy exercises in the plan, or do not push this week.",
+    )
+
+
 def push_lifting_week(week_number: int, dry_run: bool = False):
     """Write plan week N's prescribed strength sessions to Hevy routines (folder "Resilio")."""
     from resilio.core.lifting.push import push_week
@@ -578,7 +608,10 @@ def push_lifting_week(week_number: int, dry_run: bool = False):
             "Generate the week with exercises (weekly-plan-generate), validate and populate it first.",
         )
     if not dry_run and not _hevy_enabled():
-        return HEVY_OFF
+        return HEVY_OFF  # Hevy off: refuse first, whatever the plan holds
+    unpushable = check_pushable_to_hevy(_store(), week.strength_sessions)
+    if unpushable is not None:
+        return unpushable
     try:
         try:
             client = _client()

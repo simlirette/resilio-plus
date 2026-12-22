@@ -27,8 +27,8 @@ export function sessionsOn(plan: Plan, logs: LogMap, date: string): SessionRef[]
       out.push({ id: h.id, date, kind: "hyrox", title: h.title, time: h.time_of_day ?? null, planned: h, logId: logIdFor(h.id), movedFrom: movedFrom(h) });
   }
   for (const l of Object.values(logs)) {
-    if (l.date === date && l.source === "app" && !l.planned_session_id && !l.deleted)
-      out.push({ id: l.id, date, kind: l.kind, title: l.title, time: null, planned: null, logId: l.id });
+    if (l.date === date && (l.source === "app" || l.source === "strava") && !l.planned_session_id && !l.deleted)
+      out.push({ id: l.id, date, kind: l.kind, title: l.title, time: null, planned: null, logId: l.id, byYou: l.status === "planned" });
   }
   return out;
 }
@@ -119,7 +119,7 @@ export function segmentTarget(g: HyroxSegment): string {
 
 export function sessionSubtitle(ref: SessionRef): string {
   const p = ref.planned;
-  if (!p) return ref.kind === "strength" ? "Extra session" : "";
+  if (!p) return ref.kind === "strength" ? "Extra session" : ref.kind === "run" ? "Not in the plan" : "";
   if (ref.kind === "run") {
     const r = p as RunWorkout;
     return [r.pace_range ? `${r.pace_range}/km` : "", r.target_rpe ? `RPE ${r.target_rpe}` : "",

@@ -208,6 +208,29 @@
   .srun .tk { font-size: 12px; color: var(--text-3); }
   .srun:disabled { opacity: 0.5; }
   .move-days { display: flex; flex-direction: column; gap: 6px; }
+  .plan-days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .pday { flex: none; width: 68px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--text); }
+  .pday.sel { border-color: var(--accent); background: rgba(255, 214, 10, 0.08); }
+  .pday .w { font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; color: var(--text-3); }
+  .pday.sel .w { color: var(--accent); }
+  .pday .n { font-family: var(--font-display); font-weight: 700; font-size: 16px; white-space: nowrap; }
+  .ns-back { align-self: flex-start; padding: 0; margin-bottom: 4px; }
+  .ns-modes { display: flex; flex-direction: column; gap: 8px; }
+  .ns-modes button { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px;
+    min-height: 68px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); text-align: left; }
+  .ns-modes b { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: 0.06em; }
+  .ns-modes span { grid-column: 1; font-size: 13px; color: var(--text-3); }
+  .ns-modes svg { grid-column: 2; grid-row: 1 / span 2; }
+  .ns-src { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+  .ns-src button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 52px; padding: 8px 12px; border-radius: 12px;
+    border: 2px solid var(--line); background: var(--bg); color: var(--text); text-align: left; }
+  .ns-src button.sel { border-color: var(--accent); background: rgba(255, 214, 10, 0.08); }
+  .ns-src b { font-weight: 600; font-size: 15px; }
+  .ns-src span { font-size: 13px; color: var(--text-3); }
+  .ns-mine { display: flex; flex-direction: column; gap: 6px; }
+  .plan-name { width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-strong);
+    background: var(--bg); color: var(--text); font-size: 16px; }
   .mday { display: flex; align-items: flex-start; gap: 12px; min-height: 52px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--bg); color: var(--text); text-align: left; }
   .mday .dl { flex: none; width: 112px; display: flex; flex-direction: column; gap: 3px; }
