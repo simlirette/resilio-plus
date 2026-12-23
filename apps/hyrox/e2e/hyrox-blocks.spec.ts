@@ -75,6 +75,22 @@ test("build a HYROX session with sets, ladder, rests and drag; START it", async 
   await warm.getByLabel("What Air Squats measures").selectOption({ label: "TIME" });
   await type(warm.getByLabel("Air Squats set 1 time"), "20");
 
+  // Rename from the card: the pencil turns the name into a box, text selected; Escape keeps it, Enter saves
+  await warm.getByRole("button", { name: "Rename Warm-up" }).click();
+  await expect(warm.getByLabel("Block name")).toBeFocused();
+  await page.keyboard.type("Activation");
+  await page.keyboard.press("Escape");
+  await expect(warm.getByRole("button", { name: "Rename Warm-up" })).toBeVisible();
+  await warm.getByRole("button", { name: "Rename Warm-up" }).click();
+  await page.keyboard.type("Prime");
+  await page.keyboard.press("Enter");
+  const prime = blk(1, "Prime");
+  await expect(prime.getByRole("button", { name: "Block 1, Prime" })).toHaveAttribute("aria-expanded", "true");
+  await prime.getByRole("button", { name: "Rename Prime" }).click();
+  await page.keyboard.type("Warm-up");
+  await prime.getByLabel("Block name").blur();
+  await expect(warm.getByRole("button", { name: "Rename Warm-up" })).toBeVisible();
+
   // 2 Row Conditioning: 3 rounds on the wheel, rest between rounds 1:30, between exercises 0:30
   await addBlock("Row Conditioning");
   const main = blk(2, "Row Conditioning");
@@ -91,7 +107,7 @@ test("build a HYROX session with sets, ladder, rests and drag; START it", async 
   // Row 1000 m, no weight (recorded live), a note
   await addEx(main, "Row");
   await type(main.getByLabel("Row set 1 distance"), "1000m");
-  await expect(main.getByLabel("Weight for Row")).toHaveValue("none");
+  await expect(main.getByLabel("Weight or time for Row")).toHaveValue("none");
   await expect(main.getByText("recorded live")).toBeVisible();
   await main.getByRole("button", { name: "More for Row" }).click();
   await page.getByRole("dialog", { name: "Row options" }).getByRole("button", { name: "Add a note" }).click();

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
   addBlock, addBlockItem, blockMinutes, exercisesOf, hasLoad, loadText, restAfter, sessionMinutes, setAmounts, setBlockRounds, setOf, updateBlock,
-  updateBlockItem, weightBox, withBlocks,
+  updateBlockItem, weightBox, weightOptions, withBlocks,
 } from "./blocks";
 import {
   addSet, blockSummary, clearLadder, ladderOf, moveBlock, moveExercise, parseLadder, removeSet, replaceExercise,
@@ -297,5 +297,24 @@ describe("review fixes", () => {
     const m = withBlocks(old);
     expect(restAfter(m, last)).toBe(60);
     expect(m.payload.blocks!.map((b) => b.rest_after_seconds)).toEqual([60, undefined]);
+  });
+});
+
+describe("right box options: the third is named after what is recorded live", () => {
+  const labels = (l: SessionLog, k: number) => weightOptions(exercisesOf(l, "b")[k].sets[0]).map((o) => `${o.v}:${o.label}`);
+
+  it("reps or distance on the left: WEIGHT KG, WEIGHT LBS, TIME", () => {
+    const l = wallRow(); // Wall Balls = reps, Row = distance
+    expect(labels(l, 0)).toEqual(["kg:WEIGHT KG", "lbs:WEIGHT LBS", "none:TIME"]);
+    expect(labels(l, 1)).toEqual(["kg:WEIGHT KG", "lbs:WEIGHT LBS", "none:TIME"]);
+  });
+
+  it("time on the left: the third is DISTANCE, still stored as none", () => {
+    let l = wallRow();
+    l = updateBlockItem(l, "b", exId(l, "b", 0), { unit: "seconds" }, T);
+    expect(labels(l, 0)).toEqual(["kg:WEIGHT KG", "lbs:WEIGHT LBS", "none:DISTANCE"]);
+    l = updateBlockItem(l, "b", exId(l, "b", 0), { load_unit: "none" }, T);
+    expect(exercisesOf(l, "b")[0].sets[0].load_unit).toBe("none");
+    expect(labels(l, 0)[2]).toBe("none:DISTANCE");
   });
 });

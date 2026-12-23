@@ -2,7 +2,7 @@
 // between sets" when it has 2+ sets, the column titles SET | MEASURE ▾ | WEIGHT ▾ (native selects over the words),
 // one row of boxes per set, + SET, the note. A reps ladder has one box "21-15-9" and its rounds under it.
 import { useState, type PointerEvent as RPointerEvent } from "react";
-import { AMOUNT_FIELD, itemUnit, itemUnit2, loadOf, parseAmount, updateBlockItem, weightBox, type ExerciseView } from "../../../lib/blocks";
+import { AMOUNT_FIELD, itemUnit, liveWord, loadOf, parseAmount, updateBlockItem, weightBox, weightOptions, type ExerciseView } from "../../../lib/blocks";
 import { addSet, parseLadder, setLadder, setSetAmount, setSetLoad } from "../../../lib/builder";
 import { fmtS } from "../../../lib/dates";
 import type { ItemUnit, LoadUnit, SessionLog } from "../../../lib/types";
@@ -12,7 +12,6 @@ import { restText } from "./Wheel";
 
 const nowIso = () => new Date().toISOString();
 const MEASURES: { v: ItemUnit; label: string }[] = [{ v: "reps", label: "REPS" }, { v: "seconds", label: "TIME" }, { v: "distance", label: "DISTANCE" }];
-const LOADS: { v: LoadUnit; label: string }[] = [{ v: "kg", label: "WEIGHT KG" }, { v: "lbs", label: "WEIGHT LBS" }, { v: "none", label: "NO WEIGHT" }];
 const UNIT: Record<ItemUnit, string> = { reps: "reps", seconds: "", distance: "m" };
 const SPOKEN: Record<ItemUnit, string> = { reps: "reps", seconds: "time", distance: "distance" };
 
@@ -97,14 +96,16 @@ export default function ExerciseSets({ log, blockId, ex, ladder, kind, commit, a
   const f = AMOUNT_FIELD[u];
   const load = weightBox(x, kind);
   const unit = x.load_unit === "lbs" ? "lbs" : "kg";
-  const second = load ? "WEIGHT" : itemUnit2(x) === "seconds" ? "TIME" : "DISTANCE";
+  const live2 = liveWord(x); // what the right box records live when it has no weight
+  const second = load ? "WEIGHT" : live2;
   const loadSel: LoadUnit = load ? (x.load_unit === "lbs" ? "lbs" : "kg") : "none";
   const set = (patch: Parameters<typeof updateBlockItem>[3]) => commit(updateBlockItem(log, blockId, ex.ex_id, patch, nowIso()));
   const measure = (text: string) => (
     <ColTitle text={text} label={`What ${x.label} measures`} value={u} options={MEASURES} onChange={(v) => set({ unit: v })} />
   );
   const weight = (
-    <ColTitle text={second} label={`Weight for ${x.label}`} value={loadSel} options={LOADS} onChange={(v) => set({ load_unit: v })} />
+    <ColTitle text={second} label={`Weight or ${live2.toLowerCase()} for ${x.label}`} value={loadSel} options={weightOptions(x)}
+      onChange={(v) => set({ load_unit: v })} />
   );
   const live = <span className="sb-live">recorded live</span>;
   const steps = ladder ? (typing != null ? parseLadder(typing) ?? ladder : ladder) : [];

@@ -24,8 +24,18 @@
 
   /* ---- block card ---- */
   .sb-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-  .sb-head { width: 100%; min-height: 60px; padding: 10px 14px 10px 8px; background: transparent; border: 0; color: var(--text);
+  .sb-head { position: relative; width: 100%; box-sizing: border-box; min-height: 60px; padding: 10px 14px 10px 8px; color: var(--text);
     display: flex; align-items: center; gap: 10px; text-align: left; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+  /* The toggle button lies under the row; the row's text lets taps through to it, except the pencil and the rename box. */
+  .sb-hit { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; background: transparent; border: 0;
+    border-radius: 0; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+  .sb-head > :not(.sb-hit) { position: relative; pointer-events: none; }
+  .sb-head-t .nm-row { display: flex; align-items: center; min-width: 0; }
+  .sb-pen { pointer-events: auto; flex: none; width: 44px; height: 44px; min-height: 44px; margin: -12px -10px -12px -4px; padding: 0;
+    display: flex; align-items: center; justify-content: center; background: transparent; border: 0; }
+  .sb-rename { pointer-events: auto; width: 100%; min-width: 0; box-sizing: border-box; padding: 0; margin: 0; background: transparent; border: 0;
+    border-bottom: 1px solid var(--line-strong); border-radius: 0; color: var(--text); outline: none; user-select: text; -webkit-user-select: text;
+    font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; }
   .sb-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     font-family: var(--font-display); font-weight: 700; font-size: 16px; background: var(--text); color: var(--bg); }
   .sb-num.opt { background: transparent; border: 1.5px solid var(--line-strong); color: var(--text-2); }

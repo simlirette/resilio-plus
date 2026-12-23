@@ -363,6 +363,17 @@ export function itemUnit2(x: HyroxItem): "seconds" | "distance" {
   return itemUnit(x, true) === "seconds" ? "distance" : "seconds";
 }
 
+/** What the right box records live when it has no weight: "TIME" (reps or distance on the left), "DISTANCE" (time). */
+export function liveWord(x: HyroxItem): "TIME" | "DISTANCE" {
+  return itemUnit2(x) === "seconds" ? "TIME" : "DISTANCE";
+}
+
+/** The right box's picker: WEIGHT KG, WEIGHT LBS, and the third (stored as load_unit "none") named after what is
+ *  recorded live instead. */
+export function weightOptions(x: HyroxItem): { v: LoadUnit; label: string }[] {
+  return [{ v: "kg", label: "WEIGHT KG" }, { v: "lbs", label: "WEIGHT LBS" }, { v: "none", label: liveWord(x) }];
+}
+
 /** The second box is the weight (KG / LBS): as the athlete chose (WEIGHT KG / LBS, NO WEIGHT), else always for
  *  reps, else when the exercise takes one (sled, carry). */
 export function weightBox(x: HyroxItem, bankKind?: string | null): boolean {
