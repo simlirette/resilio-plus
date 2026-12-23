@@ -4,7 +4,7 @@
 // Own sessions (no coach plan) can add a block or an exercise live; coach sessions show their derived blocks.
 import { useEffect, useState } from "react";
 import type { BankRow } from "../../lib/bank";
-import { addBlock, addBlockItem, blockMinutes, blocksOf, fromKg, hasLoad, itemLine, itemUnit, restAfter, skipBlock, toKg } from "../../lib/blocks";
+import { addBlock, addBlockItem, blockMinutes, blocksOf, fromKg, hasLoad, itemLine, itemUnit, restAfter, skipBlock, toKg, weightBox } from "../../lib/blocks";
 import { fmtS } from "../../lib/dates";
 import { stopItemTimer, undoItem, updateItem } from "../../lib/logs";
 import type { HyroxItem, LastIndex, SessionLog } from "../../lib/types";
@@ -36,12 +36,11 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
   const u = itemUnit(x, !log.planned_session_id);
   // No load on a run, an erg / bike, burpee broad jumps or a cardio exercise (unless one was planned or typed).
   const kind = bank.find((r) => r.id === x.template_id)?.kind;
-  // The weight in the builder's unit (kg or lbs; stored in kg); a time (or max time) is the timer.
-  const kgBox = hasLoad(x, kind);
+  // The weight in the builder's unit (kg or lbs; stored in kg), always for block reps; a time is the timer.
+  const kgBox = x.unit ? weightBox(x, kind) : hasLoad(x, kind);
   const lu = x.load_unit;
-  // A set time (or max time) is the timer; without a weight, the metres done in it are logged too ("Bike 5 min").
-  const timed = u === "seconds" || (u === "max" && x.max_of === "seconds");
-  const second = timed ? (x.unit && !kgBox ? "distance" : null) : u === "max" ? (x.max_of === "distance" ? "distance" : "max") : u;
+  // A set time is the timer; without a weight, the metres done in it are logged too ("Bike 5 min").
+  const second = u === "seconds" ? (x.unit && !kgBox ? "distance" : null) : u;
   const cols = (kgBox ? 1 : 0) + (second ? 1 : 0);
   const tap = () => {
     if (running) {
@@ -72,9 +71,9 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
           <NumInput label={`${x.label} metres`} className={`sin ${look}`} decimal={false} value={x.distance_meters}
             placeholder={x.ph.distance_meters} onCommit={(v) => commit(updateItem(log, i, { distance_meters: v }, nowIso()))} />
         )}
-        {(second === "reps" || second === "max") && (
+        {second === "reps" && (
           <NumInput label={`${x.label} reps`} className={`sin ${look}`} decimal={false} value={x.reps}
-            placeholder={second === "max" ? undefined : x.ph.reps} onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
+            placeholder={x.ph.reps} onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
         )}
         {!cols && <span />}
         <TimerButton state={st} seconds={x.duration_seconds} label={x.label} big onTap={tap} />

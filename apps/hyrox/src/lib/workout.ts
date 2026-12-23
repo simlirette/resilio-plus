@@ -1,7 +1,7 @@
 // What the workout screen shows: one-line texts, the current exercise / station, progress, the
 // "next" label of the rest bar and the "where" of the live bar. Pure; reads logs, never edits them.
 import { fmtS, roundKg, shortDate } from "./dates";
-import { blocksOf, loadOf, maxWord } from "./blocks";
+import { blocksOf, loadOf } from "./blocks";
 import { exerciseBlocks, isBand } from "./logs";
 import type { HyroxItem, LastEntry, LogExercise, LogSet, SessionLog } from "./types";
 
@@ -34,14 +34,14 @@ export function planTarget(e: LogExercise): string {
   return reps ? `${n} × ${reps}${w ? ` @ ${kg(w)} kg` : ""}` : `${n} set${n === 1 ? "" : "s"}`;
 }
 
-/** A station or block exercise: "6 kg · 100 reps", "1000 m", "0:20 · each side", "max reps in 1:00 · RPE 9".
+/** A station or block exercise: "6 kg · 100 reps", "1000 m", "0:20 · each side", "20 lbs · 10 reps · RPE 9".
  *  Typed values first, else the placeholders. The note shows for block items (they have a unit). */
 export function itemPlanTarget(x: HyroxItem): string {
   const m = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps;
   const sec = x.duration_seconds ?? x.ph.duration_seconds ?? null;
   const w = loadOf(x);
   const amount = x.unit === "seconds" ? (sec ? fmtS(sec) : "")
-    : x.unit === "max" ? maxWord(x) : x.unit === "distance" ? (m ? `${m} m` : "") : x.unit === "reps" ? (r ? `${r} reps` : "")
+    : x.unit === "distance" ? (m ? `${m} m` : "") : x.unit === "reps" ? (r ? `${r} reps` : "")
     : [m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
   return [w ? (x.load_unit === "lbs" ? `${w} lbs` : `${kg(w)} kg`) : "", amount, x.each_side ? "each side" : "", x.unit ? x.target_text : ""]
     .filter(Boolean).join(" · ");

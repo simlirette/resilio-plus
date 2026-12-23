@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
-  addBlock, addBlockItem, amountLine, hasLoad, itemLine, itemUnit2, loadOf, parseAmount, setLoad, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  addBlock, addBlockItem, amountLine, hasLoad, itemLine, itemUnit2, loadOf, parseAmount, setLoad, weightBox, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
   skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
 import { resultsFromLog } from "../../supabase/functions/_shared/watch";
@@ -90,14 +90,12 @@ describe("building blocks", () => {
     expect([0, 1, 2, 3].map((i) => restAfter(l, i))).toEqual([60, 120, 60, 0]);
   });
 
-  it("START: amounts typed while planning become placeholders, also time; a max cap stays", () => {
+  it("START: amounts typed while planning become placeholders, also time", () => {
     let l = addBlockItem(addBlockItem(addBlock(plan(), "b1", T), "b1", "Air Squats", T), "b1", "Burpees", T);
     l = updateBlockItem(l, "b1", 0, { unit: "seconds" }, T);
     l = setAmounts(l, "b1", 0, [20], T);
-    l = updateBlockItem(l, "b1", 1, { unit: "max", max_of: "reps", cap_seconds: 60 }, T);
     const s = startPlanned(l, T, "2026-12-03");
-    expect(s.payload.items!.map((x) => [x.duration_seconds, x.ph.duration_seconds, x.cap_seconds ?? null])).toEqual([
-      [null, 20, null], [null, null, 60]]);
+    expect(s.payload.items!.map((x) => [x.duration_seconds, x.ph.duration_seconds])).toEqual([[null, 20], [null, null]]);
     expect(s.payload.blocks).toEqual(l.payload.blocks);
   });
 });
@@ -164,8 +162,6 @@ describe("lean display", () => {
     expect(amountLine(l, "b", 1)).toBe("5 min");
     l = setAmounts(l, "b", 1, [90], T);
     expect(amountLine(l, "b", 1)).toBe("90 s");
-    l = updateBlockItem(l, "b", 1, { unit: "max" }, T);
-    expect(amountLine(l, "b", 1)).toBe("max reps");
   });
 
   it("blockMinutes: timed blocks, EMOM, AMRAP; null when a part has no time", () => {
@@ -195,29 +191,6 @@ describe("kg or not", () => {
   });
 });
 
-describe("max", () => {
-  const one = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T);
-  it("max of reps, time or distance, with an optional time cap", () => {
-    let l = updateBlockItem(one("Burpees"), "b", 0, { unit: "max" }, T);
-    expect(amountLine(l, "b", 0)).toBe("max reps");
-    l = updateBlockItem(l, "b", 0, { cap_seconds: 60 }, T);
-    expect(amountLine(l, "b", 0)).toBe("max reps in 1:00");
-    l = updateBlockItem(l, "b", 0, { max_of: "distance", cap_seconds: 120 }, T);
-    expect(itemLine(l.payload.items![0])).toBe("max distance in 2:00");
-    l = updateBlockItem(l, "b", 0, { max_of: "seconds", cap_seconds: null }, T);
-    expect(amountLine(l, "b", 0)).toBe("max time");
-    // leaving max drops what belongs to it
-    l = updateBlockItem(l, "b", 0, { unit: "reps" }, T);
-    expect([l.payload.items![0].max_of, l.payload.items![0].cap_seconds]).toEqual([undefined, undefined]);
-  });
-
-  it("a capped max counts its cap in the block time", () => {
-    const l = updateBlockItem(one("Burpees"), "b", 0, { unit: "max", cap_seconds: 120 }, T);
-    expect(blockMinutes(l, "b")).toBe(2);
-    expect(blockMinutes(updateBlockItem(l, "b", 0, { cap_seconds: null }, T), "b")).toBeNull();
-  });
-});
-
 describe("weight (right box): kg or lbs", () => {
   const one = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T);
   it("kg by default; lbs is typed and shown in lbs, stored in kg on every round", () => {
@@ -234,13 +207,15 @@ describe("weight (right box): kg or lbs", () => {
 
 describe("second box without a weight (ergs, runs): what is recorded live", () => {
   const one = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T);
-  it("a set distance or reps -> the time (timer); a set time -> the distance; max reps / distance -> the time", () => {
+  it("a set distance -> the time (timer); a set time -> the distance; reps always take the weight", () => {
     const r = one("Row");
     expect(itemUnit2(r.payload.items![0])).toBe("seconds");
     expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "seconds" }, T).payload.items![0])).toBe("distance");
     expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "reps" }, T).payload.items![0])).toBe("seconds");
-    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "max", max_of: "distance" }, T).payload.items![0])).toBe("seconds");
-    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "max", max_of: "seconds" }, T).payload.items![0])).toBe("distance");
+    expect(weightBox(r.payload.items![0])).toBe(false);
+    expect(weightBox(updateBlockItem(r, "b", 0, { unit: "reps" }, T).payload.items![0])).toBe(true);
+    expect(weightBox(updateBlockItem(one("Burpees"), "b", 0, { unit: "reps" }, T).payload.items![0], "cardio")).toBe(true);
+    expect(weightBox(updateBlockItem(one("Farmers Carry"), "b", 0, { unit: "distance" }, T).payload.items![0])).toBe(true);
   });
 });
 

@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { rest, shot, signIn } from "./stack";
 
 type Item = { block_id: string; round: number; label: string; unit?: string; reps: number | null; distance_meters: number | null;
-  duration_seconds: number | null; weight_kg: number | null; target_text: string; done: boolean; ph: { reps: number | null }; max_of?: string; cap_seconds?: number | null };
+  duration_seconds: number | null; weight_kg: number | null; target_text: string; done: boolean; ph: { reps: number | null } };
 type Row = { status: string; payload: { blocks?: { id: string; name: string; rounds: number; rest_seconds: number; optional: boolean }[]; items?: Item[] } };
 const mine = async (): Promise<Row | undefined> =>
   ((await (await rest("session_logs?id=like.x_*&planned_session_id=is.null&deleted=is.false&select=status,payload")).json()) as Row[])[0];
@@ -35,7 +35,7 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
     if (opts.optional) await blockSheet.getByLabel(/Optional/).check();
     await blockSheet.getByRole("button", { name: "DONE" }).click();
   };
-  const addEx = async (name: string, set: { unit?: string; amount?: string; kg?: string; cap?: string; note?: string } = {}) => {
+  const addEx = async (name: string, set: { unit?: string; amount?: string; kg?: string; note?: string } = {}) => {
     await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByLabel("Exercise name (block)").fill(name);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
@@ -45,12 +45,11 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
       await expect(exSheet.getByLabel("Recorded live")).toContainText("TIMETimed live");
       await shot(page, "hyrox-exercise-sheet-row");
     }
-    if (name === "Wall Balls") {
+    if (name === "Wall Balls" || name === "Burpees") {
       await expect(exSheet.getByLabel("Measure", { exact: true })).toHaveValue("reps");
       await expect(exSheet.getByLabel("Weight unit")).toHaveValue("kg");
     }
     if (set.amount) await typeIn(exSheet, "Amount", set.amount);
-    if (set.cap) await typeIn(exSheet, "Time cap", set.cap);
     if (set.kg) await typeIn(exSheet, "Weight", set.kg);
     if (set.note) await typeIn(exSheet, "Note", set.note);
     if (name === "Wall Balls") await shot(page, "hyrox-exercise-sheet");
@@ -59,13 +58,13 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
   // 1 Warm-up (optional): Air Squats 20 s
   await addBlock("Warm-up", { optional: true });
   await addEx("Air Squats", { unit: "TIME", amount: "20" });
-  // 2 Row Conditioning: 3 rounds, rest 1:30; Row 1000 m 4:00 @2k+10"; Wall Balls 21,15,9 @ 6 kg; Burpees max reps in 1:00
+  // 2 Row Conditioning: 3 rounds, rest 1:30; Row 1000 m 4:00 @2k+10"; Wall Balls 21,15,9 @ 6 kg; Burpees 10 reps (weight box even on a bodyweight move)
   await addBlock("Row Conditioning", { rest: "1:30" });
   await addEx("Row", { amount: "1000m", note: '4:00 @2k+10"' });
   await addEx("Wall Balls", { amount: "21,15,9", kg: "6" });
-  await addEx("Burpees", { unit: "MAX REPS", cap: "1:00" });
+  await addEx("Burpees", { amount: "10" });
   await expect(page.getByRole("button", { name: "Edit Wall Balls" })).toContainText("21, 15, 9 reps · 6 kg");
-  await expect(page.getByRole("button", { name: "Edit Burpees" })).toContainText("max reps in 1:00");
+  await expect(page.getByRole("button", { name: "Edit Burpees" })).toContainText("10 reps");
   // 3 Cool-down (optional)
   await addBlock("Cool-down", { optional: true });
   await shot(page, "hyrox-blocks-builder");
@@ -75,7 +74,7 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
   const items = (await mine())!.payload.items!;
   expect(items.filter((x) => x.label === "Wall Balls").map((x) => [x.reps, x.weight_kg])).toEqual([[21, 6], [15, 6], [9, 6]]);
   expect(items.find((x) => x.label === "Row")).toMatchObject({ unit: "distance", distance_meters: 1000, target_text: '4:00 @2k+10"' });
-  expect(items.find((x) => x.label === "Burpees")).toMatchObject({ unit: "max", max_of: "reps", cap_seconds: 60 });
+  expect(items.find((x) => x.label === "Burpees")).toMatchObject({ unit: "reps", reps: 10 });
   expect(items.find((x) => x.label === "Air Squats")).toMatchObject({ unit: "seconds", duration_seconds: 20 });
   await page.getByRole("button", { name: "DONE" }).click();
 

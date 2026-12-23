@@ -161,10 +161,8 @@ export interface LogExercise {
   sets: LogSet[];
 }
 
-/** How an item's amount is given (ENDUR format): reps, a time, metres, or a max (of reps, time or distance). */
-export type ItemUnit = "reps" | "seconds" | "distance" | "max";
-/** What a max item counts. */
-export type MaxOf = "reps" | "seconds" | "distance";
+/** How an item's amount is given (ENDUR format): reps, a time or metres. */
+export type ItemUnit = "reps" | "seconds" | "distance";
 /** The unit the weight is typed and shown in; weight_kg always holds kilograms. */
 export type LoadUnit = "kg" | "lbs";
 
@@ -196,9 +194,6 @@ export interface HyroxItem {
   /** Exercise bank id when picked from the bank. */
   template_id?: string | null;
   unit?: ItemUnit;
-  /** unit "max": what is counted (absent = reps) and an optional time cap. */
-  max_of?: MaxOf;
-  cap_seconds?: number | null;
   /** Weight shown in lbs (absent = kg). */
   load_unit?: LoadUnit;
   each_side?: boolean;
