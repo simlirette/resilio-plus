@@ -10,6 +10,8 @@ import {
   setLadder, setRestBetweenSets, setSetAmount, setSetLoad,
 } from "./builder";
 import { newPlannedLog, newSelfPlan } from "./logs";
+import { selfPreview } from "./planview";
+import { itemPlanTarget } from "./workout";
 import { sessionsOn } from "./plan";
 import type { SessionLog } from "./types";
 
@@ -266,5 +268,34 @@ describe("replace and summary", () => {
     expect(blockSummary(l, "b")).toBe("3 rounds · Wall Balls 21-15-9, Row 250 m");
     l = updateBlock(l, "b", { type: "emom", interval_seconds: 60 }, T);
     expect(blockSummary(l, "b")).toBe("Every 1:00 · Wall Balls 21-15-9, Row 250 m");
+  });
+});
+
+describe("review fixes", () => {
+  it("NO WEIGHT clears the weight typed: nothing shown, nothing recorded", () => {
+    let l = addBlockItem(addBlock(plan(), "b", T), "b", "Wall Balls", T);
+    const wb = exId(l, "b", 0);
+    l = addSet(setSetLoad(setSetAmount(l, "b", wb, 1, 20, T), "b", wb, 1, 6, T), "b", wb, T);
+    l = updateBlockItem(l, "b", wb, { load_unit: "none" }, T);
+    expect(l.payload.items!.map((x) => [x.weight_kg, x.ph.weight_kg])).toEqual([[null, null], [null, null]]);
+    expect(itemPlanTarget(l.payload.items![0])).not.toContain("kg");
+  });
+
+  it("the Today card lists an exercise once, whatever its sets", () => {
+    let l = addBlockItem(addBlockItem(addBlock(plan(), "b", T), "b", "Wall Balls", T), "b", "Row", T);
+    l = addSet(addSet(l, "b", exId(l, "b", 0), T), "b", exId(l, "b", 0), T);
+    expect(selfPreview(l).rows.map((r) => r.name)).toEqual(["Wall Balls", "Row"]);
+  });
+
+  it("an older session keeps its rest at the end of a block when it gets exercise ids", () => {
+    let l = setBlockRounds(addBlockItem(addBlock(plan(), "a", T), "a", "Row", T), "a", 2, T);
+    l = addBlockItem(addBlock(updateBlock(l, "a", { rest_seconds: 60 }, T), "c", T), "c", "Burpees", T);
+    const old = structuredClone(l);
+    for (const x of old.payload.items!) { delete x.ex_id; delete x.set; }
+    const last = 1; // A round 2's Row
+    expect(restAfter(old, last)).toBe(60);
+    const m = withBlocks(old);
+    expect(restAfter(m, last)).toBe(60);
+    expect(m.payload.blocks!.map((b) => b.rest_after_seconds)).toEqual([60, undefined]);
   });
 });

@@ -128,7 +128,7 @@ export function hyroxPreview(h: HyroxSession): { rows: PreviewRow[]; more: strin
  *  typed, else the placeholders. "2 × 10 @ 24 kg", "6 kg · 100 reps"; "+ N more", "3 rounds". */
 export function selfPreview(l: SessionLog): { rows: PreviewRow[]; more: string } {
   if (l.kind === "hyrox") {
-    const items = (l.payload.items ?? []).filter((x) => !x.section && x.round === 1);
+    const items = (l.payload.items ?? []).filter((x) => !x.section && x.round === 1 && (x.set ?? 1) === 1); // one row per exercise
     const rounds = Math.max(1, ...(l.payload.items ?? []).map((x) => x.round));
     const rows = items.slice(0, 3).map((x) => ({ name: x.label, target: itemPlanTarget(x) }));
     return { rows, more: [items.length > 3 ? `+ ${items.length - 3} more` : "", rounds > 1 ? `${rounds} rounds` : ""].filter(Boolean).join(" · ") };

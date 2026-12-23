@@ -66,6 +66,13 @@ export function withBlocks(l: SessionLog): SessionLog {
   }
   if (!l.planned_session_id && (c.payload.items ?? []).some((x) => !x.ex_id)) {
     if (c === l) c = structuredClone(l);
+    // The rest after a block's last item was the block's (or that item's): it becomes the rest between blocks.
+    const bs2 = c.payload.blocks!;
+    bs2.slice(0, -1).forEach((b) => {
+      const lastIt = (c.payload.items ?? []).filter((x) => x.block_id === b.id).at(-1);
+      const r = b.rest_seconds || (lastIt && !lastIt.ex_id ? lastIt.rest_seconds : 0);
+      if (b.rest_after_seconds === undefined && r) b.rest_after_seconds = r;
+    });
     const pos = new Map<string, number>();
     for (const x of c.payload.items!) {
       const key = `${x.block_id}|${x.round}`;
@@ -212,6 +219,7 @@ export function updateBlockItem(l: SessionLog, id: string, ex: number | string, 
         Object.assign(x.ph, { reps: null, distance_meters: null, duration_seconds: null });
         if (patch.unit !== "reps") delete x.ladder;
       }
+      if (patch.load_unit === "none") { x.weight_kg = null; x.ph.weight_kg = null; } // NO WEIGHT: nothing shown or recorded
       Object.assign(x, patch);
     }
   });
@@ -285,6 +293,7 @@ export function setLoad(l: SessionLog, id: string, ex: number | string, v: numbe
 
 /** The weight in the item's unit (typed, else planned): 9.07 kg in lbs → 20. */
 export function loadOf(x: HyroxItem): number | null {
+  if (x.load_unit === "none") return null;
   return fromKg(x.weight_kg ?? x.ph.weight_kg, x.load_unit);
 }
 

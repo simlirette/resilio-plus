@@ -63,7 +63,7 @@ function Sources({ list, pick, set }: { list: SessionTemplate[]; pick: string | 
 }
 
 const count = (t: SessionTemplate) => {
-  const n = t.kind === "hyrox" ? (t.payload.items ?? []).filter((x) => !x.section && x.round === 1).length : (t.payload.exercises ?? []).length;
+  const n = t.kind === "hyrox" ? (t.payload.items ?? []).filter((x) => !x.section && x.round === 1 && (x.set ?? 1) === 1).length : (t.payload.exercises ?? []).length;
   return `${n} ${t.kind === "hyrox" ? "station" : "exercise"}${n === 1 ? "" : "s"}`;
 };
 
