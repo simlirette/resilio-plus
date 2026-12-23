@@ -794,3 +794,18 @@ Rejected:
 - Storing saved sessions as `session_logs` rows (status leak risk again).
 Open:
 - Next PR: HYROX warm-up/cool-down, bank in HYROX, every ENDUR session format.
+
+## 2026-12-23 [saved] — HYROX session builder (design handoff)
+Goal: Build the Claude-design Hevy-style HYROX builder (sets, ladder, four rests, drag).
+Decisions:
+- Additive model: items carry ex_id + set in flat walking order; coach sessions never get ex_id, so coach rests stay exact.
+- Autosave kept; SAVE closes; Cancel restores the session as opened (survives iOS killing the app).
+- Explicit load_unit kg/lbs forces the weight box, "none" hides it; absent = automatic rule.
+- One PR from feat/session-builder-sets (stacked on the ENDUR branch) carries both; timers and coach volume after.
+- Local commits after each green task; push only when the athlete says.
+Rejected:
+- True draft saved only on SAVE (lost if iOS kills the app).
+- The old amount sheet and typing "21,15,9" in a box (replaced by the reps ladder).
+Open:
+- watch-plan Edge Function redeploy at merge (athlete OK).
+- Part C: lift sync must export sets of HYROX exercise items.
