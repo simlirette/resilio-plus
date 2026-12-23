@@ -1,6 +1,6 @@
 // Workout in progress, full screen, no tab bar (01 lifting, 07 HYROX). Sticky top bar: ⌄ minimise,
 // session name + workout clock, ✎ app note, FINISH; progress bar. Rest bar at the bottom.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { nameIndex } from "../../lib/bank";
 import { dayLabel, fmtS } from "../../lib/dates";
 import { buildLastIndex } from "../../lib/history";
@@ -48,6 +48,32 @@ export default function WorkoutScreen({ log, saved, commit, onMinimise, onLeave,
   const end = () => { clearAll(); onLeave(); };
   /** Planned ahead and not started: the values typed are targets; no ticks, timers, clock or progress. */
   const planning = log.status === "planned";
+  /** The session as it was when opened: the HYROX builder's Cancel puts it back (changes are saved as they are made). */
+  const opened = useRef(log);
+  const [cancel, setCancel] = useState(false);
+  const changed = JSON.stringify([log.title, log.payload]) !== JSON.stringify([opened.current.title, opened.current.payload]);
+
+  if (planning && log.kind === "hyrox" && !log.planned_session_id)
+    return (
+      <div className="wk">
+        <header className="sb-top">
+          <button className="sb-cancel" onClick={() => (changed ? setCancel(true) : onLeave())}>Cancel</button>
+          <span className="sb-mode">{template ? "CREATE · HYROX" : `PLAN · ${dayLabel(log.date)}`}</span>
+          <button className="sb-save" onClick={onLeave}>SAVE</button>
+        </header>
+        <div className="wk-body sb-page">
+          <HyroxWorkout log={log} commit={commit} planning bank={bank} last={last} />
+          <button className="quiet" onClick={() => setDiscard(true)}>{template ? "Delete this saved session" : "Delete this plan"}</button>
+        </div>
+        <ConfirmSheet open={cancel} title="Discard your changes?" sub="The session goes back to how it was when you opened it."
+          no="KEEP EDITING" yes="DISCARD" onNo={() => setCancel(false)}
+          onYes={() => { commit({ ...opened.current, updated_at: nowIso() }); setCancel(false); onLeave(); }} />
+        <ConfirmSheet open={discard} title={template ? "Delete this saved session?" : "Delete this plan?"}
+          sub={template ? "Sessions already planned or done from it stay." : `It is removed from ${dayLabel(log.date)}.`}
+          no="KEEP" yes="DELETE" onNo={() => setDiscard(false)}
+          onYes={() => { commit(discardLog(log, nowIso())); setDiscard(false); onLeave(); }} />
+      </div>
+    );
 
   if (planning)
     return (

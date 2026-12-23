@@ -67,21 +67,20 @@ test("plan a lifting session for Thursday, then START it today: targets become t
 test("plan a HYROX session for today with 2 rounds; Today shows it; delete it", async ({ page }) => {
   await signIn(page);
   await planIt(page, null, "HYROX", "");
-  await page.getByRole("button", { name: "+ Add block" }).click();
-  const blockSheet = page.getByRole("dialog", { name: "Edit block" });
-  await blockSheet.getByLabel("Rounds").fill("2");
-  await blockSheet.getByLabel("Rounds").blur();
-  await blockSheet.getByRole("button", { name: "DONE" }).click();
+  await page.getByRole("button", { name: "+ ADD BLOCK" }).click();
+  await page.getByRole("button", { name: "Rounds: 1" }).click();
+  const wheel = page.getByRole("dialog", { name: "Rounds" });
+  await wheel.getByRole("option", { name: "2 rounds", exact: true }).click();
+  await wheel.getByRole("button", { name: "DONE" }).click();
   for (const st of ["Run", "Wall balls"]) {
-    await page.getByRole("button", { name: "+ Add exercise" }).click();
+    await page.getByRole("button", { name: "+ EXERCISE" }).click();
     await page.getByLabel("Exercise name (block)").fill(st);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
-    await page.getByRole("dialog", { name: "Edit exercise" }).getByRole("button", { name: "DONE" }).click();
   }
   await shot(page, "plan-hyrox");
   await expect.poll(async () => (await mine())?.payload.items?.map((x) => `${x.round}:${x.label}`))
     .toEqual(["1:Run", "1:Wall balls", "2:Run", "2:Wall balls"]);
-  await page.getByRole("button", { name: "DONE" }).click();
+  await page.getByRole("button", { name: "SAVE" }).click();
 
   const card = page.getByRole("region", { name: "Extra HYROX session" });
   await expect(card.getByText("Wall balls")).toBeVisible();

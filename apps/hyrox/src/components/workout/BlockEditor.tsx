@@ -1,40 +1,26 @@
-// HYROX session builder, lean (ENDUR screens): numbered block cards (name · Optional · min); one open at a time
-// shows "N rounds · Rest after each round ✎" and its exercises ("Tempo Bike   90 s"). Editing happens in two small
-// sheets: the block (name, rounds, rest, optional, Normal / EMOM / AMRAP) and the exercise (REPS / TIME / DISTANCE with
-// its amount or one per round; next to it the weight in KG or LBS (always for reps), or, without a weight, what the
-// session records: the time of a set distance, the distance of a set time; note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
-import { useState } from "react";
+// HYROX session builder (docs/design/hyrox-ui/session-builder, screens 01-05): the session name, "5 blocks · about
+// 44 min", block cards (several can be open), the rest between two blocks, + ADD BLOCK. Amounts are typed on the
+// screen as sets (Hevy style); rounds and rests are picked on wheels; blocks and exercises move by hold and drag.
+// Every change is saved as it is made (the top bar's Cancel puts back the session as it was when opened).
+import { useMemo, useRef, useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, itemUnit2, loadOf, MAX_BLOCK_ROUNDS, parseAmount,
-  removeBlock, removeBlockItem, setAmounts, setBlockRounds, setLoad, updateBlock, updateBlockItem, weightBox,
+  addBlock, addBlockItem, blockMinutes, blocksOf, exercisesOf, itemUnit, removeBlock, removeBlockItem, sessionMinutes, setBlockRounds,
+  updateBlock, updateBlockItem, withBlocks, type ExerciseView,
 } from "../../lib/blocks";
+import { blockSummary, clearLadder, ladderOf, moveBlock, moveExercise, removeSet, replaceExercise, setLadder, setRestBetweenSets } from "../../lib/builder";
 import { fmtS, parseDuration } from "../../lib/dates";
-import type { HyroxBlock, ItemUnit, LastIndex, LoadUnit, SessionLog } from "../../lib/types";
-import { NumInput } from "../ui";
+import type { HyroxBlock, LastIndex, SessionLog } from "../../lib/types";
+import { Icon } from "../Icon";
+import BlockCard, { BlockHeader } from "./builder/BlockCard";
+import ExerciseMenu from "./builder/ExerciseMenu";
+import { useHoldDrag } from "./builder/useHoldDrag";
+import { RestSheet, RoundsSheet, restText } from "./builder/Wheel";
 import ExercisePicker from "./ExercisePicker";
-import { Sheet2 } from "./parts";
+import { ConfirmSheet, Sheet2 } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
-/** The left box's title: what is set, and how it is typed. */
-const MEASURES: { u: ItemUnit; label: string }[] = [{ u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }];
-const LOAD_UNITS: { u: LoadUnit; label: string }[] = [{ u: "kg", label: "KG" }, { u: "lbs", label: "LBS" }];
-const PLACEHOLDER = { reps: "15 or 21,15,9", seconds: "1:30 or 1m30s", distance: "1000 m" } as const;
-
-/** A box title you tap to choose its measure: "REPS ▾" (a native select over the label, so the ▾ sits by the word). */
-function MeasureTitle<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: { u: T; label: string }[]; onChange: (v: T) => void;
-}) {
-  return (
-    <span className="bk-mt">
-      <span aria-hidden="true">{options.find((o) => o.u === value)?.label} ▾</span>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => <option key={o.u} value={o.u}>{o.label}</option>)}
-      </select>
-    </span>
-  );
-}
 
 /** "1:30" → 90 s; a plain number is seconds ("40" → 0:40); "" → null. */
 const secs = (t: string): number | null => {
@@ -45,104 +31,207 @@ const secs = (t: string): number | null => {
 const mmss = (s: number | null | undefined) => (s ? fmtS(s) : "");
 
 /** A text box that commits on blur / Enter. */
-function TextIn({ label, value, placeholder, onCommit }: { label: string; value: string; placeholder?: string; onCommit: (v: string) => void }) {
+function TextIn({ label, value, placeholder, className = "bk-in", onCommit }: {
+  label: string; value: string; placeholder?: string; className?: string; onCommit: (v: string) => void;
+}) {
   const [t, setT] = useState<string | null>(null);
   return (
-    <input className="bk-in" aria-label={label} placeholder={placeholder} inputMode="text" autoComplete="off" value={t ?? value}
+    <input className={className} aria-label={label} placeholder={placeholder} inputMode="text" autoComplete="off" value={t ?? value}
       onFocus={() => setT(value)} onChange={(e) => setT(e.target.value)}
       onBlur={() => { if (t != null && t !== value) onCommit(t); setT(null); }}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );
 }
 
-/** "10 rounds · No rest after each round", "3 rounds · Rest 2:00 after each round · EMOM every 1:00". */
+/** Live screen: "10 rounds · No rest after each round", "3 rounds · Rest 2:00 after each round · EMOM every 1:00". */
 export function blockLine(b: HyroxBlock): string {
   return [`${b.rounds} round${b.rounds === 1 ? "" : "s"}`, b.rest_seconds ? `Rest ${fmtS(b.rest_seconds)} after each round` : "No rest after each round",
     b.type === "emom" ? `EMOM every ${fmtS(b.interval_seconds ?? 60)}` : b.type === "amrap" ? `AMRAP${b.cap_seconds ? ` ${fmtS(b.cap_seconds)}` : ""}` : ""]
     .filter(Boolean).join(" · ");
 }
 
-/** Numbered block header: "3  Bike Conditioning  Optional   27 min". */
-export function BlockHead({ n, b, min, open, onTap }: { n: number; b: HyroxBlock; min: number | null; open?: boolean; onTap?: () => void }) {
-  const inner = (
-    <>
+/** Live screen: numbered block header "3  Bike Conditioning  Optional   27 min". */
+export function BlockHead({ n, b, min }: { n: number; b: HyroxBlock; min: number | null }) {
+  return (
+    <div className="bk2-head">
       <span className="num">{n}</span>
       <span className="nm">{b.name}</span>
       {b.optional && <span className="opt">Optional</span>}
       {min != null && <span className="min">{min} min</span>}
-    </>
+    </div>
   );
-  return onTap
-    ? <button className="bk2-head" aria-expanded={open} aria-label={`${n}. ${b.name}${b.optional ? ", optional" : ""}`} onClick={onTap}>{inner}</button>
-    : <div className="bk2-head">{inner}</div>;
 }
+
+type RestKind = "sets" | "exercises" | "rounds" | "blocks";
+const REST_TITLE: Record<RestKind, string> = {
+  sets: "Rest between sets", exercises: "Rest between exercises", rounds: "Rest between rounds", blocks: "Rest between blocks",
+};
 
 export default function BlockEditor({ log, bank, last, commit }: {
   log: SessionLog; bank: BankRow[]; last: LastIndex; commit: (l: SessionLog) => void;
 }) {
-  const views = blocksOf(log);
-  const [openId, setOpenId] = useState<string | null>(views[0]?.block.id ?? null);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [editBlock, setEditBlock] = useState<string | null>(null);
-  const [editEx, setEditEx] = useState<{ id: string; k: number } | null>(null);
+  const c = useMemo(() => withBlocks(log), [log]); // exercises have their ids before the first edit
+  const views = blocksOf(c);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(views.filter((v) => !v.block.optional).map((v) => v.block.id)));
+  const [rounds, setRounds] = useState<string | null>(null);
+  const [rest, setRest] = useState<{ kind: RestKind; id: string; ex?: string } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; ex: string } | null>(null);
+  const [note, setNote] = useState<{ id: string; ex: string } | null>(null);
+  const [blockSheet, setBlockSheet] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{ id: string; ex?: string } | null>(null);
+  const [dropSet, setDropSet] = useState<{ id: string; ex: string; k: number } | null>(null);
+  const logRef = useRef(log);
+  logRef.current = log;
+  const root = useRef<HTMLDivElement>(null);
+  const { drag, press, tapped } = useHoldDrag(root, (group, from, to) => {
+    const l = logRef.current;
+    const moved = group === "blocks" ? moveBlock(l, from, to, nowIso()) : moveExercise(l, group.slice(3), from, to, nowIso());
+    if (moved !== l) commit(moved);
+  });
+  const folded = drag?.group === "blocks";
+
+  const kinds = useMemo(() => new Map(bank.map((r) => [r.id, r.kind as string])), [bank]);
+  const kindOf = (id: string | null | undefined) => (id ? kinds.get(id) ?? null : null);
+  const blockOf = (id: string | undefined) => views.find((v) => v.block.id === id)?.block;
+  const exOf = (id: string, ex: string): ExerciseView | undefined => exercisesOf(c, id).find((e) => e.ex_id === ex);
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const total = sessionMinutes(c);
   const now = nowIso;
 
-  const eb = views.find((v) => v.block.id === editBlock)?.block;
-  const ev = editEx ? views.find((v) => v.block.id === editEx.id) : undefined;
-  const ex = ev && editEx ? ev.items.filter(({ x }) => x.round === 1)[editEx.k]?.x : undefined;
-  const u = ex ? itemUnit(ex, true) : "reps";
-  const loadBox = ex ? weightBox(ex, bank.find((r) => r.id === ex.template_id)?.kind) : false;
+  // Sheets
+  const rb = blockOf(rounds ?? undefined);
+  const restB = blockOf(rest?.id);
+  const restEx = rest?.ex ? exOf(rest.id, rest.ex) : undefined;
+  const restNext = rest?.kind === "blocks" ? views[views.findIndex((v) => v.block.id === rest.id) + 1]?.block : undefined;
+  const restValue = !rest || !restB ? 0 : rest.kind === "sets" ? restEx?.sets[0].rest_seconds ?? 0
+    : rest.kind === "exercises" ? restB.rest_between_exercises_seconds ?? 0 : rest.kind === "rounds" ? restB.rest_seconds : restB.rest_after_seconds ?? 0;
+  const restSub = !rest || !restB ? "" : rest.kind === "sets" ? `${restEx?.sets[0].label ?? ""} · after each set but the last`
+    : rest.kind === "exercises" ? `${restB.name} · after each exercise's last set`
+    : rest.kind === "rounds" ? `${restB.name} · after each round but the last` : `After ${restB.name}${restNext ? `, before ${restNext.name}` : ""}`;
+  const menuB = blockOf(menu?.id);
+  const menuEx = menu ? exOf(menu.id, menu.ex) : undefined;
+  const menuLad = menu ? ladderOf(c, menu.id) : null;
+  const menuIsLadder = !!menuEx && menuLad?.ex_id === menuEx.ex_id;
+  const noteEx = note ? exOf(note.id, note.ex) : undefined;
+  const eb = blockOf(blockSheet ?? undefined);
 
   return (
-    <>
-      {views.map(({ block: b, items }, n) => {
-        const round1 = items.filter(({ x }) => x.round === 1).map(({ x }) => x);
-        const isOpen = openId === b.id;
+    <div ref={root} className="sb" data-folded={folded || undefined}>
+      <div className="sb-title">
+        <label className="sb-name">
+          <TextIn label="Session name" className="" value={log.title} placeholder="Session name"
+            onCommit={(v) => { if (v.trim() && v.trim() !== log.title) commit({ ...log, title: v.trim(), updated_at: now() }); }} />
+          <Icon name="pencil" size={18} color="var(--text-3)" />
+        </label>
+        <span className="sb-total">{views.length} block{views.length === 1 ? "" : "s"}{total != null ? ` · about ${total} min` : ""}</span>
+      </div>
+
+      {views.map((v, i) => {
+        const b = v.block;
+        const lifted = folded && drag!.from === i;
+        const others = views.filter((_, j) => !(folded && drag!.from === j));
+        const at = others.indexOf(v);
         return (
-          <section key={b.id} className={`bk2 ${isOpen ? "open" : ""}`} aria-label={`Block ${b.name}`}>
-            <BlockHead n={n + 1} b={b} min={blockMinutes(log, b.id)} open={isOpen} onTap={() => setOpenId(isOpen ? null : b.id)} />
-            {isOpen && (
-              <div className="bk2-body">
-                <button className="bk2-line" aria-label={`Edit block ${b.name}`} onClick={() => setEditBlock(b.id)}>
-                  <span>{blockLine(b)}</span><span aria-hidden="true">✎</span>
-                </button>
-                {round1.map((x, k) => (
-                  <button key={`${k}-${x.label}`} className="bk2-ex" aria-label={`Edit ${x.label}`} onClick={() => setEditEx({ id: b.id, k })}>
-                    <span className="nm">{x.label}</span><span className="amt">{amountLine(log, b.id, k) || "Set the amount"}</span>
-                  </button>
-                ))}
-                <button className="dashed" onClick={() => setAdding(b.id)}>+ Add exercise</button>
+          <div key={b.id} className="sb-slot">
+            {folded && !lifted && drag!.to === at && <div className="sb-gap" aria-hidden="true" />}
+            {!lifted && (
+              <div data-drag="blocks" data-di={i}>
+                <BlockCard log={log} view={v} n={i + 1} open={open.has(b.id)} folded={folded} summary={blockSummary(c, b.id)}
+                  min={blockMinutes(c, b.id)} ladder={ladderOf(c, b.id)} exercises={exercisesOf(c, b.id)} kindOf={kindOf} commit={commit}
+                  drag={drag} grip={press} tapped={tapped}
+                  onToggle={() => toggle(b.id)} onRounds={() => setRounds(b.id)} onType={() => setBlockSheet(b.id)}
+                  onRest={(kind) => setRest({ kind, id: b.id })} onAdd={() => setPicker({ id: b.id })}
+                  exAct={(ex) => ({
+                    onMenu: () => setMenu({ id: b.id, ex: ex.ex_id }), onRestSets: () => setRest({ kind: "sets", id: b.id, ex: ex.ex_id }),
+                    onNote: () => setNote({ id: b.id, ex: ex.ex_id }), onRemoveSet: (k) => setDropSet({ id: b.id, ex: ex.ex_id, k }),
+                  })} />
               </div>
             )}
-          </section>
+            {folded && i === views.length - 1 && drag!.to >= others.length && <div className="sb-gap" aria-hidden="true" />}
+            {!folded && i < views.length - 1 && (
+              <button className="sb-between" aria-label={`Rest between blocks after ${b.name}: ${restText(b.rest_after_seconds)}`}
+                onClick={() => setRest({ kind: "blocks", id: b.id })}>
+                <span className="tick" /><span className="pill"><Icon name="watch" size={14} color="var(--text-3)" />Rest between blocks <b>{restText(b.rest_after_seconds)}</b></span><span className="tick" />
+              </button>
+            )}
+          </div>
         );
       })}
-      <button className="dashed lg" onClick={() => { const id = newId(); commit(addBlock(log, id, now())); setOpenId(id); setEditBlock(id); }}>+ Add block</button>
+      {folded && views[drag!.from] && (
+        <div className="sb-ghost" style={{ top: drag!.y - 32 }} role="status" aria-label={`Moving ${views[drag!.from].block.name}`}>
+          <BlockHeader n={drag!.from + 1} name={views[drag!.from].block.name} optional={views[drag!.from].block.optional}
+            summary={blockSummary(c, views[drag!.from].block.id)} min={blockMinutes(c, views[drag!.from].block.id)} />
+        </div>
+      )}
 
-      <ExercisePicker open={adding != null} title="Add exercise" inputLabel="Exercise name (block)" action="ADD" bank={bank} last={last}
-        onClose={() => setAdding(null)}
-        onPick={(p) => {
-          if (!adding) return;
-          const k = views.find((v) => v.block.id === adding)?.items.filter(({ x }) => x.round === 1).length ?? 0;
-          commit(addBlockItem(log, adding, p, now()));
-          setEditEx({ id: adding, k });
-          setAdding(null);
+      <button className="sb-addblock" onClick={() => {
+        const id = newId();
+        commit(addBlock(log, id, now()));
+        setOpen((s) => new Set(s).add(id));
+      }}>+ ADD BLOCK</button>
+
+      <RoundsSheet open={!!rb} block={rb?.name ?? ""} value={rb?.rounds ?? 1} onClose={() => setRounds(null)}
+        onDone={(n) => { if (rb) commit(setBlockRounds(log, rb.id, n, now())); setRounds(null); }} />
+
+      <RestSheet open={!!rest && !!restB} title={rest ? REST_TITLE[rest.kind] : ""} sub={restSub} value={restValue} onClose={() => setRest(null)}
+        onDone={(s) => {
+          if (rest && restB) {
+            if (rest.kind === "sets" && rest.ex) commit(setRestBetweenSets(log, restB.id, rest.ex, s, now()));
+            else commit(updateBlock(log, restB.id, rest.kind === "exercises" ? { rest_between_exercises_seconds: s }
+              : rest.kind === "rounds" ? { rest_seconds: s } : { rest_after_seconds: s }, now()));
+          }
+          setRest(null);
         }} />
 
-      <Sheet2 open={!!eb} onClose={() => setEditBlock(null)} label="Edit block">
+      <ExerciseMenu open={!!menuEx && !!menuB} name={menuEx?.sets[0].label ?? ""}
+        sub={menuB ? `${menuB.name} · ${menuB.rounds} round${menuB.rounds === 1 ? "" : "s"}` : ""}
+        ladder={menuEx && itemUnit(menuEx.sets[0], true) === "reps" ? { on: menuIsLadder, blocked: !!menuLad && !menuIsLadder } : null}
+        rest={menuEx && !menuIsLadder ? menuEx.sets[0].rest_seconds : null}
+        hasNote={!!menuEx?.sets[0].target_text}
+        onClose={() => setMenu(null)}
+        onLadder={(on) => {
+          if (!menu) return;
+          if (!on) commit(clearLadder(log, menu.id, menu.ex, now()));
+          else {
+            const per = c.payload.items!.filter((x) => x.ex_id === menu.ex && (x.set ?? 1) === 1).map((x) => x.reps ?? x.ph.reps ?? null);
+            commit(setLadder(log, menu.id, menu.ex, per.length ? per : [null], now()));
+          }
+        }}
+        onNote={() => { if (menu) setNote(menu); setMenu(null); }}
+        onRest={() => { if (menu) setRest({ kind: "sets", ...menu }); setMenu(null); }}
+        onReplace={() => { if (menu) setPicker(menu); setMenu(null); }}
+        onRemove={() => { if (menu) commit(removeBlockItem(log, menu.id, menu.ex, now())); setMenu(null); }} />
+
+      <Sheet2 open={!!noteEx} onClose={() => setNote(null)} label="Note" tight>
+        {noteEx && note && (
+          <>
+            <div className="sh-head"><h2 className="sh-title">Note</h2><span className="sh-sub">{noteEx.sets[0].label}</span></div>
+            <TextIn label="Note" value={noteEx.sets[0].target_text} placeholder={'RPE 7, @2k+10", Pro weight'}
+              onCommit={(v) => commit(updateBlockItem(log, note.id, note.ex, { target_text: v.trim() }, now()))} />
+            <div className="sh-btns"><button className="btn-1" onClick={() => setNote(null)}>DONE</button></div>
+          </>
+        )}
+      </Sheet2>
+
+      <ConfirmSheet open={!!dropSet} title={`Remove set ${dropSet?.k ?? ""}?`} sub="It goes from every round of the block."
+        no="KEEP" yes="REMOVE" onNo={() => setDropSet(null)}
+        onYes={() => { if (dropSet) commit(removeSet(log, dropSet.id, dropSet.ex, dropSet.k, now())); setDropSet(null); }} />
+
+      <ExercisePicker open={picker != null} title={picker?.ex ? "Replace exercise" : "Add exercise"}
+        inputLabel={picker?.ex ? "New exercise" : "Exercise name (block)"} action={picker?.ex ? "REPLACE" : "ADD"} bank={bank} last={last}
+        onClose={() => setPicker(null)}
+        onPick={(p) => {
+          if (picker?.ex) commit(replaceExercise(log, picker.id, picker.ex, p, now()));
+          else if (picker) commit(addBlockItem(log, picker.id, p, now()));
+          setPicker(null);
+        }} />
+
+      <Sheet2 open={!!eb} onClose={() => setBlockSheet(null)} label="Edit block">
         {eb && (
           <>
             <div className="sh-head"><h2 className="sh-title">Block</h2></div>
             <TextIn label="Block name" value={eb.name} placeholder="e.g. Bike Conditioning"
               onCommit={(v) => commit(updateBlock(log, eb.id, { name: v.trim() || eb.name }, now()))} />
-            <div className="bk-grid">
-              <label><span>ROUNDS</span>
-                <NumInput label="Rounds" className="sin" decimal={false} value={eb.rounds}
-                  onCommit={(v) => { if (v != null && v >= 1) commit(setBlockRounds(log, eb.id, Math.min(v, MAX_BLOCK_ROUNDS), now())); }} /></label>
-              <label><span>REST AFTER EACH ROUND</span>
-                <TextIn label="Rest after each round" value={mmss(eb.rest_seconds)} placeholder="0:00"
-                  onCommit={(v) => commit(updateBlock(log, eb.id, { rest_seconds: secs(v) ?? 0 }, now()))} /></label>
-            </div>
             <label className="toggle"><input type="checkbox" checked={eb.optional}
               onChange={(e) => commit(updateBlock(log, eb.id, { optional: e.target.checked }, now()))} /> Optional (warm-up, cool-down)</label>
             <div className="seg bk-type" role="group" aria-label="Block type">
@@ -157,57 +246,12 @@ export default function BlockEditor({ log, bank, last, commit }: {
               <TextIn label="AMRAP time cap" value={mmss(eb.cap_seconds)} placeholder="10:00"
                 onCommit={(v) => commit(updateBlock(log, eb.id, { cap_seconds: secs(v) }, now()))} /></label>}
             <div className="sh-btns">
-              <button className="btn-2" onClick={() => {
-                commit(removeBlock(log, eb.id, now()));
-                setOpenId(views.find((v) => v.block.id !== eb.id)?.block.id ?? null);
-                setEditBlock(null);
-              }}>REMOVE BLOCK</button>
-              <button className="btn-1" onClick={() => setEditBlock(null)}>DONE</button>
+              <button className="btn-2" onClick={() => { commit(removeBlock(log, eb.id, now())); setBlockSheet(null); }}>REMOVE BLOCK</button>
+              <button className="btn-1" onClick={() => setBlockSheet(null)}>DONE</button>
             </div>
           </>
         )}
       </Sheet2>
-
-      <Sheet2 open={!!ex} onClose={() => setEditEx(null)} label="Edit exercise">
-        {ex && editEx && (
-          <>
-            <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
-            <div className="bk-grid">
-              <div className="bk-amount">
-                <MeasureTitle label="Measure" value={u} options={MEASURES}
-                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: v }, now()))} />
-                <TextIn label="Amount" placeholder={PLACEHOLDER[u]}
-                  value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((t) => mmss(Number(t))).join(",")
-                    : amountsText(log, editEx.id, editEx.k)}
-                  onCommit={(v) => {
-                    const vals = v.split(",").map((t) => parseAmount(u, t)).filter((n): n is number => n != null);
-                    if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
-                  }} />
-              </div>
-              {loadBox ? (
-                <div className="bk-amount">
-                  <MeasureTitle label="Weight unit" value={ex.load_unit ?? "kg"} options={LOAD_UNITS}
-                    onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { load_unit: v }, now()))} />
-                  <NumInput label="Weight" className="sin" value={loadOf(ex)}
-                    onCommit={(v) => commit(setLoad(log, editEx.id, editEx.k, v, now()))} />
-                </div>
-              ) : (
-                <div className="bk-amount" aria-label="Recorded live">
-                  <span className="bk-mt bk-mt-set">{itemUnit2(ex) === "seconds" ? "TIME" : "DISTANCE"}</span>
-                  <span className="bk-max">{itemUnit2(ex) === "seconds" ? "Timed live" : "Logged live"}</span>
-                </div>
-              )}
-            </div>
-            <p className="mute bk-help">One amount for every round, or one per round: 21,15,9.</p>
-            <TextIn label="Note" value={ex.target_text} placeholder={'Note: RPE 7, @2k+10", Pro weight'}
-              onCommit={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { target_text: v.trim() }, now()))} />
-            <div className="sh-btns">
-              <button className="btn-2" onClick={() => { commit(removeBlockItem(log, editEx.id, editEx.k, now())); setEditEx(null); }}>REMOVE</button>
-              <button className="btn-1" onClick={() => setEditEx(null)}>DONE</button>
-            </div>
-          </>
-        )}
-      </Sheet2>
-    </>
+    </div>
   );
 }

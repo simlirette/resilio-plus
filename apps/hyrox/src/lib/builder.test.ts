@@ -213,6 +213,16 @@ describe("no weight", () => {
     const x = l.payload.items![0];
     expect([hasLoad(x), weightBox(x), loadText(x)]).toEqual([false, false, ""]);
   });
+
+  it("WEIGHT KG chosen on an erg shows the weight box; the ladder can start before reps are typed", () => {
+    let l = addBlockItem(addBlock(plan(), "b", T), "b", "Row", T);
+    expect(weightBox(l.payload.items![0])).toBe(false);
+    l = updateBlockItem(l, "b", exId(l, "b", 0), { load_unit: "kg" }, T);
+    expect(weightBox(l.payload.items![0])).toBe(true);
+    let w = setBlockRounds(addBlockItem(addBlock(plan(), "w", T), "w", "Wall Balls", T), "w", 3, T);
+    w = setLadder(w, "w", exId(w, "w", 0), [null, null, null], T);
+    expect(ladderOf(w, "w")).toEqual({ ex_id: exId(w, "w", 0), values: [null, null, null], stored: true });
+  });
 });
 
 describe("moves", () => {

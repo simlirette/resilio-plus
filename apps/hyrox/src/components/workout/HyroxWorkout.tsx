@@ -4,7 +4,7 @@
 // Own sessions (no coach plan) can add a block or an exercise live; coach sessions show their derived blocks.
 import { useEffect, useState } from "react";
 import type { BankRow } from "../../lib/bank";
-import { addBlock, addBlockItem, blockMinutes, blocksOf, fromKg, hasLoad, itemLine, itemUnit, restAfter, skipBlock, toKg, weightBox } from "../../lib/blocks";
+import { addBlock, addBlockItem, blockMinutes, blocksOf, fromKg, hasLoad, itemLine, itemUnit, restAfter, setOf, skipBlock, toKg, weightBox } from "../../lib/blocks";
 import { fmtS } from "../../lib/dates";
 import { stopItemTimer, undoItem, updateItem } from "../../lib/logs";
 import type { HyroxItem, LastIndex, SessionLog } from "../../lib/types";
@@ -51,10 +51,12 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
     else startSw(key);
   };
   const target = [targetOf(x), !x.unit && x.rest_seconds ? `rest ${fmtS(x.rest_seconds)} after` : ""].filter(Boolean).join(" · ");
+  const so = setOf(log, i);
   return (
     <div className="ex-card">
       <CoachNote note={x.notes}>
         <h3 className="ex-name">{x.label}</h3>
+        {so && <span className="ex-set">Set {so.set} / {so.of}</span>}
         {target && <span className="ex-target">{target}</span>}
         {prev && <span className="ex-last">Round {prev.round}: {fmtS(prev.seconds)}</span>}
       </CoachNote>
@@ -110,17 +112,18 @@ function PrepCard({ log, i, isCurrent, commit, onUndo }: {
   );
 }
 
-function Row({ x, onOpen }: { x: HyroxItem; onOpen: () => void }) {
+function Row({ x, set, onOpen }: { x: HyroxItem; set: { set: number; of: number } | null; onOpen: () => void }) {
+  const name = set ? `${x.label} · Set ${set.set} / ${set.of}` : x.label;
   if (x.done)
     return (
       <button className="wrow done" onClick={onOpen}>
-        <span><span className="nm">{x.label}</span> · {x.unit ? itemPlanTarget(x) : itemSummary(x)}</span>
+        <span><span className="nm">{name}</span> · {x.unit ? itemPlanTarget(x) : itemSummary(x)}</span>
         <span className="tm">{x.duration_seconds ? fmtS(x.duration_seconds) : "—"}</span>
       </button>
     );
   return (
     <button className="wrow next" onClick={onOpen}>
-      <span className="nm">{x.label}</span><span className="meta">{targetOf(x)}</span>
+      <span className="nm">{name}</span><span className="meta">{targetOf(x)}</span>
     </button>
   );
 }
@@ -176,7 +179,7 @@ export default function HyroxWorkout({ log, commit, planning = false, bank = [],
                         <span key={i}><span className="k">{shortStation(x)}</span><span className="v">{x.duration_seconds ? fmtS(x.duration_seconds) : "—"}</span></span>
                       ))}
                     </button>
-                  ) : idx.map(({ x, i }) => (i === open ? card(x, i) : <Row key={i} x={x} onOpen={() => setPicked(i)} />))}
+                  ) : idx.map(({ x, i }) => (i === open ? card(x, i) : <Row key={i} x={x} set={setOf(log, i)} onOpen={() => setPicked(i)} />))}
                 </div>
               );
             })}

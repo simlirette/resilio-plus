@@ -354,9 +354,10 @@ export function itemUnit2(x: HyroxItem): "seconds" | "distance" {
   return itemUnit(x, true) === "seconds" ? "distance" : "seconds";
 }
 
-/** The second box is the weight (KG / LBS): always for reps, else when the exercise takes one (sled, carry). */
+/** The second box is the weight (KG / LBS): as the athlete chose (WEIGHT KG / LBS, NO WEIGHT), else always for
+ *  reps, else when the exercise takes one (sled, carry). */
 export function weightBox(x: HyroxItem, bankKind?: string | null): boolean {
-  if (x.load_unit === "none") return false;
+  if (x.load_unit) return x.load_unit !== "none";
   return itemUnit(x, true) === "reps" || hasLoad(x, bankKind);
 }
 

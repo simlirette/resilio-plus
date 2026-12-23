@@ -63,12 +63,12 @@ export function parseLadder(text: string): number[] | null {
 
 /** The block's ladder: the exercise marked ladder, else (older sessions, read only) a reps exercise with one set per
  *  round whose reps differ by round. null when none. */
-export function ladderOf(l: SessionLog, id: string): { ex_id: string; values: number[]; stored: boolean } | null {
+export function ladderOf(l: SessionLog, id: string): { ex_id: string; values: (number | null)[]; stored: boolean } | null {
   const c = withBlocks(l);
   const rs = rows(c, id);
   const valuesOf = (ex: string) => rs.map((row) => { const x = mine(row, ex)[0]; return x ? x.reps ?? x.ph.reps ?? null : null; });
   const flagged = rs.flat().find((x) => x.ladder && x.ex_id);
-  if (flagged) return { ex_id: flagged.ex_id!, values: valuesOf(flagged.ex_id!).map((v) => v ?? 0), stored: true };
+  if (flagged) return { ex_id: flagged.ex_id!, values: valuesOf(flagged.ex_id!), stored: true };
   if (rs.length < 2) return null;
   for (const e of exercisesOf(c, id)) {
     if (itemUnit(e.sets[0], true) !== "reps" || rs.some((row) => mine(row, e.ex_id).length !== 1)) continue;
@@ -78,10 +78,10 @@ export function ladderOf(l: SessionLog, id: string): { ex_id: string; values: nu
   return null;
 }
 
-/** Make the exercise a reps ladder: one set per round, round r = values[r], the block's rounds = the ladder's length
+/** Make the exercise a reps ladder: one set per round, round r = values[r] (null: not typed yet), the block's rounds = the ladder's length
  *  (new rounds copy the last one, extra rounds are dropped). Unchanged when not reps or another exercise of the
  *  block is the ladder. */
-export function setLadder(l: SessionLog, id: string, ex: string, values: number[], now: string): SessionLog {
+export function setLadder(l: SessionLog, id: string, ex: string, values: (number | null)[], now: string): SessionLog {
   const c0 = withBlocks(l);
   const first = rows(c0, id).flat().find((x) => x.ex_id === ex);
   const other = ladderOf(c0, id);
@@ -160,7 +160,7 @@ export function blockSummary(l: SessionLog, id: string): string {
   if (!b) return "";
   const lad = ladderOf(c, id);
   const names = exercisesOf(c, id).map((e) => {
-    const a = lad?.ex_id === e.ex_id ? lad.values.join("-") : shortAmount(e.sets[0]);
+    const a = lad?.ex_id === e.ex_id ? lad.values.filter((v) => v != null).join("-") : shortAmount(e.sets[0]);
     return a ? `${e.sets[0].label} ${a}` : e.sets[0].label;
   });
   const head = b.type === "emom" ? `Every ${fmtS(b.interval_seconds ?? 60)}`
