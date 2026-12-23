@@ -12,7 +12,7 @@ import { restText } from "./Wheel";
 
 const nowIso = () => new Date().toISOString();
 const MEASURES: { v: ItemUnit; label: string }[] = [{ v: "reps", label: "REPS" }, { v: "seconds", label: "TIME" }, { v: "distance", label: "DISTANCE" }];
-const UNIT: Record<ItemUnit, string> = { reps: "reps", seconds: "", distance: "m" };
+const UNIT: Record<ItemUnit, string> = { reps: "", seconds: "", distance: "m" };
 const SPOKEN: Record<ItemUnit, string> = { reps: "reps", seconds: "time", distance: "distance" };
 
 /** A column title you tap to choose: the word stays, the iOS picker opens over it. */
@@ -74,7 +74,6 @@ function LadderBox({ value, onCommit, onTyping }: { value: string; onCommit: (v:
         onFocus={() => type(value)} onChange={(e) => type(e.target.value)}
         onBlur={() => { if (t != null && t !== value) onCommit(parseLadder(t)); type(null); }}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-      <span className="u">reps</span>
     </label>
   );
 }

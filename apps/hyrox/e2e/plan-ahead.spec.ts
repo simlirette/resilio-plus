@@ -85,9 +85,11 @@ test("plan a HYROX session for today with 2 rounds; Today shows it; delete it", 
   const card = page.getByRole("region", { name: "Extra HYROX session" });
   await expect(card.getByText("Wall balls")).toBeVisible();
   await expect(card.getByText("2 rounds")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit the plan" })).toBeVisible();
+  // The pencil after the card's title is the only way in from Today (no "Edit the plan" link under START).
+  await expect(page.getByRole("button", { name: "Edit the plan" })).toHaveCount(1);
+  await card.getByRole("button", { name: "Edit the plan" }).scrollIntoViewIfNeeded();
   await shot(page, "plan-today");
-  await page.getByRole("button", { name: "Edit the plan" }).click();
+  await card.getByRole("button", { name: "Edit the plan" }).click();
   await page.getByRole("button", { name: "Delete this plan" }).click();
   await page.getByRole("dialog", { name: "Delete this plan?" }).getByRole("button", { name: "DELETE" }).click();
   await expect(page.getByRole("region", { name: "Extra HYROX session" })).toHaveCount(0);
