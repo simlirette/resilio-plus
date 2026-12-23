@@ -39,7 +39,9 @@ function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
   // The weight in the builder's unit (kg or lbs; stored in kg); a time (or max time) is the timer.
   const kgBox = hasLoad(x, kind);
   const lu = x.load_unit;
-  const second = u === "seconds" ? null : u === "max" ? (x.max_of === "seconds" ? null : x.max_of === "distance" ? "distance" : "max") : u;
+  // A set time (or max time) is the timer; without a weight, the metres done in it are logged too ("Bike 5 min").
+  const timed = u === "seconds" || (u === "max" && x.max_of === "seconds");
+  const second = timed ? (x.unit && !kgBox ? "distance" : null) : u === "max" ? (x.max_of === "distance" ? "distance" : "max") : u;
   const cols = (kgBox ? 1 : 0) + (second ? 1 : 0);
   const tap = () => {
     if (running) {

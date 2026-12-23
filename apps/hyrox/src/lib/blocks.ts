@@ -279,6 +279,14 @@ export function amountLine(l: SessionLog, id: string, k: number): string {
   return [amount, loadText(x), x.target_text].filter(Boolean).join(" · ");
 }
 
+/** Without a weight, the second box is what is recorded live: the time (timer) for a set distance or reps, the
+ *  distance for a set time ("Bike 5 min" → metres done). */
+export function itemUnit2(x: HyroxItem): "seconds" | "distance" {
+  const u = itemUnit(x, true);
+  const base = u === "max" ? x.max_of ?? "reps" : u;
+  return base === "seconds" ? "distance" : "seconds";
+}
+
 /** Block time in minutes, as ENDUR shows it: EMOM = interval × rounds, AMRAP = the cap, else the time amounts (a
  *  max: its cap) of every round + the rests between rounds; null when an exercise has no time. */
 export function blockMinutes(l: SessionLog, id: string): number | null {

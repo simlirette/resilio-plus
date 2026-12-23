@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "./fixtures";
 import {
-  addBlock, addBlockItem, amountLine, hasLoad, itemLine, loadOf, parseAmount, setLoad, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
+  addBlock, addBlockItem, amountLine, hasLoad, itemLine, itemUnit2, loadOf, parseAmount, setLoad, amountsText, blockMinutes, blocksOf, itemUnit, removeBlock, removeBlockItem, restAfter, setAmounts, setBlockRounds,
   skipBlock, updateBlock, updateBlockItem, withBlocks,
 } from "./blocks";
 import { resultsFromLog } from "../../supabase/functions/_shared/watch";
@@ -232,6 +232,18 @@ describe("weight (right box): kg or lbs", () => {
   });
 });
 
+describe("second box without a weight (ergs, runs): what is recorded live", () => {
+  const one = (name: string) => addBlockItem(addBlock(plan(), "b", T), "b", name, T);
+  it("a set distance or reps -> the time (timer); a set time -> the distance; max reps / distance -> the time", () => {
+    const r = one("Row");
+    expect(itemUnit2(r.payload.items![0])).toBe("seconds");
+    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "seconds" }, T).payload.items![0])).toBe("distance");
+    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "reps" }, T).payload.items![0])).toBe("seconds");
+    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "max", max_of: "distance" }, T).payload.items![0])).toBe("seconds");
+    expect(itemUnit2(updateBlockItem(r, "b", 0, { unit: "max", max_of: "seconds" }, T).payload.items![0])).toBe("distance");
+  });
+});
+
 describe("parseAmount", () => {
   it("reps a number; time m:s, plain seconds or 1m30s; distance metres, 1000m or km", () => {
     expect(["15", "abc", "0"].map((t) => parseAmount("reps", t))).toEqual([15, null, null]);
@@ -244,8 +256,8 @@ describe("itemLine (one round, live)", () => {
   it("this round's amount, the weight, the note", () => {
     let l = addBlockItem(addBlock(plan(), "b", T), "b", "Row", T);
     l = setAmounts(l, "b", 0, [1000], T);
-    l = updateBlockItem(l, "b", 0, { target_text: '4:00 @2k+10"' }, T);
-    expect(itemLine(l.payload.items![0])).toBe('1000 m · 4:00 @2k+10"');
+    l = updateBlockItem(l, "b", 0, { target_text: '@2k+10"' }, T);
+    expect(itemLine(l.payload.items![0])).toBe('1000 m · @2k+10"');
     let w = setBlockRounds(addBlockItem(addBlock(plan(), "w", T), "w", "Wall Balls", T), "w", 3, T);
     w = setLoad(setAmounts(w, "w", 0, [21, 15, 9], T), "w", 0, 6, T);
     expect(w.payload.items!.map(itemLine)).toEqual(["21 reps · 6 kg", "15 reps · 6 kg", "9 reps · 6 kg"]);

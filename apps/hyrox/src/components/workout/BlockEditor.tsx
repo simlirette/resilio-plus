@@ -1,11 +1,12 @@
 // HYROX session builder, lean (ENDUR screens): numbered block cards (name · Optional · min); one open at a time
 // shows "N rounds · Rest after each round ✎" and its exercises ("Tempo Bike   90 s"). Editing happens in two small
 // sheets: the block (name, rounds, rest, optional, Normal / EMOM / AMRAP) and the exercise (REPS / TIME / DISTANCE /
-// MAX with its amount or one per round, the weight in KG or LBS when the exercise takes one, note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
+// MAX with its amount or one per round; next to it the weight in KG or LBS, or, without a weight, what the session
+// records: the time of a set distance, the distance of a set time; note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
 import { useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, hasLoad, itemUnit, loadOf, MAX_BLOCK_ROUNDS, parseAmount,
+  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, hasLoad, itemUnit, itemUnit2, loadOf, MAX_BLOCK_ROUNDS, parseAmount,
   removeBlock, removeBlockItem, setAmounts, setBlockRounds, setLoad, updateBlock, updateBlockItem,
 } from "../../lib/blocks";
 import { fmtS, parseDuration } from "../../lib/dates";
@@ -176,7 +177,7 @@ export default function BlockEditor({ log, bank, last, commit }: {
         {ex && editEx && (
           <>
             <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
-            <div className="bk-grid" style={loadBox ? undefined : { gridTemplateColumns: "1fr" }}>
+            <div className="bk-grid">
               <div className="bk-amount">
                 <MeasureTitle label="Measure" value={m} options={MEASURES}
                   onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k,
@@ -197,12 +198,17 @@ export default function BlockEditor({ log, bank, last, commit }: {
                   );
                 })()}
               </div>
-              {loadBox && (
+              {loadBox ? (
                 <div className="bk-amount">
                   <MeasureTitle label="Weight unit" value={ex.load_unit ?? "kg"} options={LOAD_UNITS}
                     onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { load_unit: v }, now()))} />
                   <NumInput label="Weight" className="sin" value={loadOf(ex)}
                     onCommit={(v) => commit(setLoad(log, editEx.id, editEx.k, v, now()))} />
+                </div>
+              ) : (
+                <div className="bk-amount" aria-label="Recorded live">
+                  <span className="bk-mt bk-mt-set">{itemUnit2(ex) === "seconds" ? "TIME" : "DISTANCE"}</span>
+                  <span className="bk-max">{itemUnit2(ex) === "seconds" ? "Timed live" : "Logged live"}</span>
                 </div>
               )}
             </div>

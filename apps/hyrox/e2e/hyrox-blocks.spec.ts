@@ -40,7 +40,11 @@ test("build an ENDUR-style HYROX session in blocks, START it, per-round targets"
     await page.getByLabel("Exercise name (block)").fill(name);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
     if (set.unit) await exSheet.getByLabel("Measure", { exact: true }).selectOption({ label: set.unit });
-    if (name === "Row") await expect(exSheet.getByLabel("Weight", { exact: true })).toHaveCount(0); // no weight on an erg
+    if (name === "Row") { // no weight on an erg: the second box is the time, taken live
+      await expect(exSheet.getByLabel("Weight", { exact: true })).toHaveCount(0);
+      await expect(exSheet.getByLabel("Recorded live")).toContainText("TIMETimed live");
+      await shot(page, "hyrox-exercise-sheet-row");
+    }
     if (name === "Wall Balls") {
       await expect(exSheet.getByLabel("Measure", { exact: true })).toHaveValue("reps");
       await expect(exSheet.getByLabel("Weight unit")).toHaveValue("kg");

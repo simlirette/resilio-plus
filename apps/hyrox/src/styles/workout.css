@@ -95,11 +95,13 @@
   .bk2-ex .nm { font-weight: 600; font-size: 16px; }
   .bk2-ex .amt { font-size: 14px; color: var(--text-2); text-align: right; }
   .bk-help { margin: -4px 0 0; font-size: 13px; }
-  .bk-amount { display: flex; flex-direction: column; gap: 4px; }
+  .bk-amount { display: flex; flex-direction: column; gap: 4px; align-self: start; }
+  .bk-amount > .sin, .bk-amount > .bk-in, .bk-amount > .bk-max { height: 56px; min-height: 56px; box-sizing: border-box; width: 100%; }
   .bk-mt { position: relative; align-self: flex-start; display: inline-flex; color: var(--accent);
     font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.12em; }
   .bk-mt select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
-  .bk-max { min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
+  .bk-mt-set { color: var(--text-2); }
+  .bk-max { min-height: 56px; border: 1px dashed var(--line, #333); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--text-2); }
   .bk-amount .bk-in { min-height: 56px; text-align: center; font-size: 18px; }
   .pk-best { border-color: var(--accent) !important; }
   .wrow .tm { font-family: var(--font-display); font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
