@@ -136,7 +136,8 @@ export function startPlanned(log: SessionLog, now: string, today: string): Sessi
           duration_seconds: s.duration_seconds ?? s.ph?.duration_seconds ?? null },
       }));
     for (const x of l.payload.items ?? []) {
-      x.ph = { weight_kg: x.weight_kg ?? x.ph.weight_kg, reps: x.reps ?? x.ph.reps, distance_meters: x.distance_meters ?? x.ph.distance_meters };
+      x.ph = { weight_kg: x.weight_kg ?? x.ph.weight_kg, reps: x.reps ?? x.ph.reps, distance_meters: x.distance_meters ?? x.ph.distance_meters,
+        duration_seconds: x.duration_seconds ?? x.ph.duration_seconds ?? null };
       Object.assign(x, { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false });
     }
     Object.assign(l, { status: "in_progress", started_at: now, ended_at: null, date: today });

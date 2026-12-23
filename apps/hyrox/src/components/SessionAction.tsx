@@ -22,7 +22,8 @@ export interface ActionHandlers {
   planned?: PlannedActionHandlers;
 }
 
-export default function SessionAction({ s, today, onStart, onOpen, onMissed, planned }: { s: SessionRef; today: string } & ActionHandlers) {
+/** `pencil`: the card above already has the edit pencil (Today), so no "Edit the plan" link here. */
+export default function SessionAction({ s, today, pencil, onStart, onOpen, onMissed, planned }: { s: SessionRef; today: string; pencil?: boolean } & ActionHandlers) {
   const { logs } = useApp();
   const st = statusOf(s, logs, today);
   const log = logs[s.logId] && !logs[s.logId].deleted ? logs[s.logId] : null;
@@ -44,7 +45,7 @@ export default function SessionAction({ s, today, onStart, onOpen, onMissed, pla
     return (
       <>
         <button className="btn-start" onClick={() => onStart(s)}><Icon name="start" size={18} color="var(--on-accent)" />START SESSION</button>
-        <button className="quiet-link" onClick={() => onOpen(s)}>Edit the plan</button>
+        {!pencil && <button className="quiet-link" onClick={() => onOpen(s)}>Edit the plan</button>}
       </>
     );
   if (st === "in_progress" && log && s.kind !== "run") return <><Resume log={log} onTap={() => onOpen(s)} />{missed}</>;

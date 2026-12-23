@@ -67,24 +67,29 @@ test("plan a lifting session for Thursday, then START it today: targets become t
 test("plan a HYROX session for today with 2 rounds; Today shows it; delete it", async ({ page }) => {
   await signIn(page);
   await planIt(page, null, "HYROX", "");
+  await page.getByRole("button", { name: "+ ADD BLOCK" }).click();
+  await page.getByRole("button", { name: "Rounds: 1" }).click();
+  const wheel = page.getByRole("dialog", { name: "Rounds" });
+  await wheel.getByRole("option", { name: "2 rounds", exact: true }).click();
+  await wheel.getByRole("button", { name: "DONE" }).click();
   for (const st of ["Run", "Wall balls"]) {
-    await page.getByRole("button", { name: /^\+ Add station/ }).click();
-    await page.getByLabel("Station name").fill(st);
+    await page.getByRole("button", { name: "+ EXERCISE" }).click();
+    await page.getByLabel("Exercise name (block)").fill(st);
     await page.getByRole("button", { name: "ADD", exact: true }).click();
   }
-  await page.getByLabel("Rounds").fill("2");
-  await expect(page.getByRole("region", { name: "Round 2" })).toBeVisible();
   await shot(page, "plan-hyrox");
   await expect.poll(async () => (await mine())?.payload.items?.map((x) => `${x.round}:${x.label}`))
     .toEqual(["1:Run", "1:Wall balls", "2:Run", "2:Wall balls"]);
-  await page.getByRole("button", { name: "DONE" }).click();
+  await page.getByRole("button", { name: "SAVE" }).click();
 
   const card = page.getByRole("region", { name: "Extra HYROX session" });
   await expect(card.getByText("Wall balls")).toBeVisible();
   await expect(card.getByText("2 rounds")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit the plan" })).toBeVisible();
+  // The pencil after the card's title is the only way in from Today (no "Edit the plan" link under START).
+  await expect(page.getByRole("button", { name: "Edit the plan" })).toHaveCount(1);
+  await card.getByRole("button", { name: "Edit the plan" }).scrollIntoViewIfNeeded();
   await shot(page, "plan-today");
-  await page.getByRole("button", { name: "Edit the plan" }).click();
+  await card.getByRole("button", { name: "Edit the plan" }).click();
   await page.getByRole("button", { name: "Delete this plan" }).click();
   await page.getByRole("dialog", { name: "Delete this plan?" }).getByRole("button", { name: "DELETE" }).click();
   await expect(page.getByRole("region", { name: "Extra HYROX session" })).toHaveCount(0);

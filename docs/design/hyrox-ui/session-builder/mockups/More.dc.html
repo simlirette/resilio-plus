@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exercise menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif">
+
+<div style="padding: 120px 18px 0" aria-hidden="true">
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 16px; font-weight: 600">Wall Balls</span>
+<div style="display: flex; gap: 8px">
+<div style="flex: 1; height: 50px; border: 1px solid #3A3A3F; border-radius: 12px; display: flex; align-items: center; padding: 0 14px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">21-15-9</div>
+<div style="flex: 1; height: 50px; border: 1px solid #3A3A3F; border-radius: 12px; display: flex; align-items: center; padding: 0 14px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px">6</div>
+</div>
+</div>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,.62)"></div>
+
+<section role="dialog" aria-label="Wall Balls options" style="position: absolute; left: 0; right: 0; bottom: 0; background: #151517; border-top: 1px solid #2A2A2E; border-radius: 22px 22px 0 0; padding: 10px 18px 34px; display: flex; flex-direction: column; gap: 10px">
+<span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #3A3A3F"></span>
+<div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px">
+<h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .04em">WALL BALLS</h2>
+<span style="font-size: 14px; color: #8D8D93">Wall Ball Ladder · 3 rounds</span>
+</div>
+
+<div style="display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; border: 1px solid #2A2A2E">
+<button role="switch" aria-checked="true" style="min-height: 64px; padding: 8px 14px; border: 0; border-bottom: 1px solid #2A2A2E; background: #1E1E21; color: #F5F5F2; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font: 500 16px Inter, sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg><span style="flex: 1; display: flex; flex-direction: column"><span>Reps ladder</span><span style="font-size: 13px; color: #8D8D93">Type 21-15-9: one number per round</span></span><span style="width: 50px; height: 30px; border-radius: 15px; background: #F5F5F2; position: relative; flex: none"><span style="position: absolute; right: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #0A0A0B"></span></span></button>
+<button style="min-height: 56px; padding: 8px 14px; border: 0; border-bottom: 1px solid #2A2A2E; background: #1E1E21; color: #F5F5F2; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font: 500 16px Inter, sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg><span style="flex: 1">Add a note</span></button>
+<button style="min-height: 56px; padding: 8px 14px; border: 0; border-bottom: 1px solid #2A2A2E; background: #1E1E21; color: #F5F5F2; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font: 500 16px Inter, sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg><span style="flex: 1">Replace exercise</span></button>
+<button style="min-height: 56px; padding: 8px 14px; border: 0; background: #1E1E21; color: #F5F5F2; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font: 500 16px Inter, sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg><span style="flex: 1">Remove from block</span></button>
+</div>
+
+<button style="height: 52px; border-radius: 14px; border: 1px solid #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .08em; cursor: pointer">CLOSE</button>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

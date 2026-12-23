@@ -1,6 +1,7 @@
 // What the workout screen shows: one-line texts, the current exercise / station, progress, the
 // "next" label of the rest bar and the "where" of the live bar. Pure; reads logs, never edits them.
 import { fmtS, roundKg, shortDate } from "./dates";
+import { blocksOf, loadOf } from "./blocks";
 import { exerciseBlocks, isBand } from "./logs";
 import type { HyroxItem, LastEntry, LogExercise, LogSet, SessionLog } from "./types";
 
@@ -33,10 +34,17 @@ export function planTarget(e: LogExercise): string {
   return reps ? `${n} × ${reps}${w ? ` @ ${kg(w)} kg` : ""}` : `${n} set${n === 1 ? "" : "s"}`;
 }
 
-/** A station planned ahead: "6 kg · 100 reps", "1000 m". */
+/** A station or block exercise: "6 kg · 100 reps", "1000 m", "0:20 · each side", "20 lbs · 10 reps · RPE 9".
+ *  Typed values first, else the placeholders. The note shows for block items (they have a unit). */
 export function itemPlanTarget(x: HyroxItem): string {
-  const w = x.weight_kg ?? x.ph.weight_kg, m = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps;
-  return [w ? `${kg(w)} kg` : "", m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
+  const m = x.distance_meters ?? x.ph.distance_meters, r = x.reps ?? x.ph.reps;
+  const sec = x.duration_seconds ?? x.ph.duration_seconds ?? null;
+  const w = loadOf(x);
+  const amount = x.unit === "seconds" ? (sec ? fmtS(sec) : "")
+    : x.unit === "distance" ? (m ? `${m} m` : "") : x.unit === "reps" ? (r ? `${r} reps` : "")
+    : [m ? `${m} m` : "", r ? `${r} reps` : ""].filter(Boolean).join(" · ");
+  return [w ? (x.load_unit === "lbs" ? `${w} lbs` : `${kg(w)} kg`) : "", amount, x.each_side ? "each side" : "", x.unit ? x.target_text : ""]
+    .filter(Boolean).join(" · ");
 }
 
 /** HYROX stations done over a distance (race format); wall balls are reps. */
@@ -176,7 +184,7 @@ export const currentItem = (l: SessionLog): number => (l.payload.items ?? []).fi
 export function prevRoundTime(items: HyroxItem[], i: number): { round: number; seconds: number } | null {
   const x = items[i];
   if (!inRound(x)) return null;
-  const p = items.find((y) => inRound(y) && y.round === x.round - 1 && y.segment_index === x.segment_index);
+  const p = items.find((y) => inRound(y) && y.block_id === x.block_id && y.round === x.round - 1 && y.segment_index === x.segment_index);
   return p?.done && p.duration_seconds ? { round: p.round, seconds: p.duration_seconds } : null;
 }
 
@@ -209,7 +217,7 @@ export function whereText(l: SessionLog): string {
     const items = l.payload.items ?? [];
     const i = currentItem(l);
     if (i < 0) return `${l.title} · ${items.length ? "all done" : "no station yet"}`;
-    const rounds = new Set(items.filter(inRound).map((x) => x.round)).size;
+    const rounds = blocksOf(l).find((v) => v.items.some((it) => it.i === i))?.block.rounds ?? 1;
     const x = items[i];
     const where = x.section === "warmup" ? "warm-up, " : x.section === "cooldown" ? "cool-down, " : rounds > 1 ? `round ${x.round}, ` : "";
     return `${l.title} · ${where}${x.label.toLowerCase()}`;

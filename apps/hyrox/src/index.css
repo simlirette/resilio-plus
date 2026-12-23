@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 @import "./styles/workout.css";
+@import "./styles/builder.css";
 @import "./styles/screens.css";
 @import "./styles/history.css";
 @import "./styles/wellness.css";
@@ -92,11 +93,6 @@
   .ck.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .done-row { opacity: .7; }
   .mini { min-height: 36px; font-size: 14px; padding: 0 10px; }
-  .rest { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); background: var(--acc); color: var(--acc-ink); display: flex; align-items: center; gap: 10px; padding: 8px 14px; z-index: 5; }
-  .rest .t { font-family: var(--font-display); font-size: 30px; flex: 1; }
-  .rest button { border-color: #fff8; color: var(--acc-ink); min-height: 44px; }
-  .rest.over { background: var(--ink); color: var(--bg); }
-  .rest.over button { color: var(--bg); border-color: var(--bg); }
   nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--card); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); z-index: 6; }
   nav.tabs button { border: 0; border-radius: 0; font-weight: 600; color: var(--mute); }
   nav.tabs button.on { color: var(--acc); }

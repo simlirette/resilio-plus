@@ -33,7 +33,11 @@ export function NoPlan() {
   );
 }
 
-function Card({ s, today }: { s: SessionRef; today: string }) {
+/** A session the athlete planned (not started yet) gets a pencil after its title: it opens the builder. */
+const editable = (s: SessionRef, logs: ReturnType<typeof useApp>["logs"]) =>
+  logs[s.logId]?.status === "planned" && !logs[s.logId].deleted;
+
+function Card({ s, today, onEdit }: { s: SessionRef; today: string; onEdit?: () => void }) {
   const { logs } = useApp();
   let rows: PreviewRow[] = [];
   let more = "";
@@ -44,7 +48,9 @@ function Card({ s, today }: { s: SessionRef; today: string }) {
   return (
     <section className="tcard" aria-label={s.title}>
       <div className="tcard-head"><span className="d">{dayTitle(today)}</span><span className="m">{cardMeta(s)}</span></div>
-      <h2 className="tcard-title">{s.title}</h2>
+      <h2 className="tcard-title"><span className="t">{s.title}</span>
+        {onEdit && <button className="tcard-pen" aria-label="Edit the plan" onClick={onEdit}><Icon name="pencil" size={20} color="var(--text-3)" /></button>}
+      </h2>
       {s.movedFrom && <span className="moved-line">{movedLine(s)}</span>}
       <div className="tcard-rows">
         {rows.map((r, i) => <div className="r" key={i}><span><Title title={r.name} /></span><span>{r.target}</span></div>)}
@@ -97,8 +103,8 @@ export default function Today({ today, onNew, onDetail, onSettings, wellness, on
 
       {list.length ? list.map((s) => (
         <div key={s.id} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <Card s={s} today={today} />
-          <SessionAction s={s} today={today} {...act} />
+          <Card s={s} today={today} onEdit={editable(s, logs) ? () => act.onOpen(s) : undefined} />
+          <SessionAction s={s} today={today} pencil={editable(s, logs)} {...act} />
         </div>
       )) : <div className="rest-card">Rest day. Nothing planned today.</div>}
 

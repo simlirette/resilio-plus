@@ -1,70 +1,90 @@
-// 07 workout-hyrox: rounds are the sections. A finished round folds into one strip of station times;
-// the current station is a card (KG + METRES or REPS, timer button); technique cue behind ⓘ.
+// 07 workout-hyrox, in blocks (ENDUR format): each block is a section (name, round r / N, OPTIONAL with SKIP); a
+// finished round folds into one strip of times; the current item is a card (KG or LBS + REPS / METRES, timer); rest
+// after an item = its own, or the block's rest at the end of a round. Planning mode is the block builder.
+// Own sessions (no coach plan) can add a block or an exercise live; coach sessions show their derived blocks.
 import { useEffect, useState } from "react";
+import type { BankRow } from "../../lib/bank";
+import { addBlock, addBlockItem, blockMinutes, blocksOf, fromKg, hasLoad, itemLine, itemUnit, restAfter, setOf, skipBlock, toKg, weightBox } from "../../lib/blocks";
 import { fmtS } from "../../lib/dates";
-import { addItem, repeatRounds, stopItemTimer, undoItem, updateItem } from "../../lib/logs";
-import type { HyroxItem, SessionLog } from "../../lib/types";
-import { currentItem, inRound, itemPlanTarget, itemSummary, nextAfterItem, prevRoundTime, roundStats, shortStation, stationUnit } from "../../lib/workout";
+import { stopItemTimer, undoItem, updateItem } from "../../lib/logs";
+import type { HyroxItem, LastIndex, SessionLog } from "../../lib/types";
+import { currentItem, itemPlanTarget, itemSummary, nextAfterItem, prevRoundTime, shortStation } from "../../lib/workout";
 import { useTimers } from "../../state/Timers";
 import { NumInput } from "../ui";
-import { AddForm, CoachNote, ConfirmSheet, SectionHead, TimerButton, type TimerState } from "./parts";
+import BlockEditor, { BlockHead, blockLine } from "./BlockEditor";
+import ExercisePicker from "./ExercisePicker";
+import { CoachNote, ConfirmSheet, TimerButton, type TimerState } from "./parts";
 
 const nowIso = () => new Date().toISOString();
-const STATIONS = ["Run", "SkiErg", "Sled push", "Sled pull", "Burpee broad jumps", "Rowing", "Farmers carry", "Sandbag lunges", "Wall balls"];
 const itemKey = (id: string, i: number) => `h:${id}:${i}`;
+const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
 
-function StationCard({ log, i, isCurrent, commit, onUndo, planning }: {
-  log: SessionLog; i: number; isCurrent: boolean; commit: (l: SessionLog) => void; onUndo: () => void; planning: boolean;
+/** What the item asks for, from the plan / builder (placeholders), never from what was typed live. */
+const targetOf = (x: HyroxItem): string =>
+  x.unit ? itemLine({ ...x, weight_kg: null, reps: null, distance_meters: null, duration_seconds: null }) : x.target_text;
+
+function StationCard({ log, i, isCurrent, commit, onUndo, bank }: {
+  log: SessionLog; i: number; isCurrent: boolean; commit: (l: SessionLog) => void; onUndo: () => void; bank: BankRow[];
 }) {
   const { sw, startSw, stopSw, startRest } = useTimers();
-  const items = log.payload.items!;
-  const x = items[i];
+  const x = log.payload.items![i];
   const key = itemKey(log.id, i);
   const running = sw?.key === key;
-  const prev = prevRoundTime(items, i);
+  const prev = prevRoundTime(log.payload.items!, i);
   const st: TimerState = running ? "running" : x.done ? "done" : isCurrent ? "ready" : "idle";
-  const look = planning ? "" : running || (isCurrent && !x.done) ? "cur" : x.done ? "done" : "";
-  const run = x.segment_type === "run";
-  const second = stationUnit(x, !log.planned_session_id);
-  const cols = run ? 1 : 2;
+  const look = running || (isCurrent && !x.done) ? "cur" : x.done ? "done" : "";
+  const u = itemUnit(x, !log.planned_session_id);
+  // No load on a run, an erg / bike, burpee broad jumps or a cardio exercise (unless one was planned or typed).
+  const kind = bank.find((r) => r.id === x.template_id)?.kind;
+  // The weight in the builder's unit (kg or lbs; stored in kg), always for block reps; a time is the timer.
+  const kgBox = x.unit ? weightBox(x, kind) : hasLoad(x, kind);
+  const lu = x.load_unit;
+  // A set time is the timer; without a weight, the metres done in it are logged too ("Bike 5 min").
+  const second = u === "seconds" ? (x.unit && !kgBox ? "distance" : null) : u;
+  const cols = (kgBox ? 1 : 0) + (second ? 1 : 0);
   const tap = () => {
     if (running) {
       const r = stopItemTimer(log, i, stopSw(), nowIso());
       commit(r.log);
-      startRest(r.rest, nextAfterItem(r.log, i));
+      startRest(restAfter(r.log, i), nextAfterItem(r.log, i));
     } else if (x.done) onUndo();
     else startSw(key);
   };
-  const target = [x.target_text, x.rest_seconds ? `rest ${fmtS(x.rest_seconds)} after` : ""].filter(Boolean).join(" · ");
+  const target = [targetOf(x), !x.unit && x.rest_seconds ? `rest ${fmtS(x.rest_seconds)} after` : ""].filter(Boolean).join(" · ");
+  const so = setOf(log, i);
   return (
     <div className="ex-card">
       <CoachNote note={x.notes}>
         <h3 className="ex-name">{x.label}</h3>
+        {so && <span className="ex-set">Set {so.set} / {so.of}</span>}
         {target && <span className="ex-target">{target}</span>}
         {prev && <span className="ex-last">Round {prev.round}: {fmtS(prev.seconds)}</span>}
       </CoachNote>
-      <div className="sgrid hgrid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))${planning ? "" : " 104px"}` }}>
-        {!run && <span className="h">KG</span>}
-        <span className="h">{second === "distance" ? "METRES" : "REPS"}</span>
-        {!planning && <span className="h">TIME</span>}
-        {!run && (
-          <NumInput label={`${x.label} kg`} className={`sin ${look}`} value={x.weight_kg} placeholder={x.ph.weight_kg}
-            onCommit={(v) => commit(updateItem(log, i, { weight_kg: v }, nowIso()))} />
+      <div className="sgrid hgrid" style={{ gridTemplateColumns: `${cols ? `repeat(${cols}, minmax(0, 1fr)) ` : "minmax(0, 1fr) "}104px` }}>
+        {kgBox && <span className="h">{lu === "lbs" ? "LBS" : "KG"}</span>}
+        {second && <span className="h">{second === "distance" ? "METRES" : "REPS"}</span>}
+        {!cols && <span className="h" />}
+        <span className="h">TIME</span>
+        {kgBox && (
+          <NumInput label={`${x.label} ${lu ?? "kg"}`} className={`sin ${look}`} value={fromKg(x.weight_kg, lu)} placeholder={fromKg(x.ph.weight_kg, lu)}
+            onCommit={(v) => commit(updateItem(log, i, { weight_kg: v == null ? null : toKg(v, lu) }, nowIso()))} />
         )}
-        {second === "distance" ? (
+        {second === "distance" && (
           <NumInput label={`${x.label} metres`} className={`sin ${look}`} decimal={false} value={x.distance_meters}
             placeholder={x.ph.distance_meters} onCommit={(v) => commit(updateItem(log, i, { distance_meters: v }, nowIso()))} />
-        ) : (
-          <NumInput label={`${x.label} reps`} className={`sin ${look}`} decimal={false} value={x.reps} placeholder={x.ph.reps}
-            onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
         )}
-        {!planning && <TimerButton state={st} seconds={x.duration_seconds} label={x.label} big onTap={tap} />}
+        {second === "reps" && (
+          <NumInput label={`${x.label} reps`} className={`sin ${look}`} decimal={false} value={x.reps}
+            placeholder={x.ph.reps} onCommit={(v) => commit(updateItem(log, i, { reps: v }, nowIso()))} />
+        )}
+        {!cols && <span />}
+        <TimerButton state={st} seconds={x.duration_seconds} label={x.label} big onTap={tap} />
       </div>
     </div>
   );
 }
 
-/** Warm-up / cool-down item (design 07): name + cue, one timer button; no KG / REPS fields. */
+/** Coach warm-up / cool-down item (design 07): name + cue, one timer button. */
 function PrepCard({ log, i, isCurrent, commit, onUndo }: {
   log: SessionLog; i: number; isCurrent: boolean; commit: (l: SessionLog) => void; onUndo: () => void;
 }) {
@@ -85,42 +105,34 @@ function PrepCard({ log, i, isCurrent, commit, onUndo }: {
         {x.target_text && <span className="ex-target">{x.target_text}</span>}
       </CoachNote>
       <div className="sgrid hgrid" style={{ gridTemplateColumns: "minmax(0, 1fr) 104px" }}>
-        <span className="h" />
-        <span className="h">TIME</span>
-        <span />
+        <span className="h" /><span className="h">TIME</span><span />
         <TimerButton state={st} seconds={x.duration_seconds} label={x.label} big onTap={tap} />
       </div>
     </div>
   );
 }
 
-function Row({ x, onOpen, planning }: { x: HyroxItem; onOpen: () => void; planning?: boolean }) {
-  const target = planning ? itemPlanTarget(x) : x.target_text;
-  // Planning: later rounds are copies of round 1, shown, not edited (a change to round 1 is copied again).
-  if (planning && x.round > 1 && !x.section)
-    return (
-      <div className="wrow next copy">
-        <span className="nm">{x.label}</span><span className="meta">{target || "as round 1"}</span>
-      </div>
-    );
+function Row({ x, set, onOpen }: { x: HyroxItem; set: { set: number; of: number } | null; onOpen: () => void }) {
+  const name = set ? `${x.label} · Set ${set.set} / ${set.of}` : x.label;
   if (x.done)
     return (
       <button className="wrow done" onClick={onOpen}>
-        <span><span className="nm">{x.label}</span> · {itemSummary(x)}</span>
+        <span><span className="nm">{name}</span> · {x.unit ? itemPlanTarget(x) : itemSummary(x)}</span>
         <span className="tm">{x.duration_seconds ? fmtS(x.duration_seconds) : "—"}</span>
       </button>
     );
   return (
     <button className="wrow next" onClick={onOpen}>
-      <span className="nm">{x.label}</span><span className="meta">{target}</span>
+      <span className="nm">{name}</span><span className="meta">{targetOf(x)}</span>
     </button>
   );
 }
 
-export default function HyroxWorkout({ log, commit, planning = false }: {
+export default function HyroxWorkout({ log, commit, planning = false, bank = [], last = {} }: {
   log: SessionLog; commit: (l: SessionLog) => void;
-  /** Planned ahead: kg / metres / reps typed are targets; round 1's stations repeat for the rounds chosen. */
+  /** Planned ahead / saved session: the block builder (targets, no timers). */
   planning?: boolean;
+  bank?: BankRow[]; last?: LastIndex;
 }) {
   const items = log.payload.items ?? [];
   const cur = currentItem(log);
@@ -128,66 +140,57 @@ export default function HyroxWorkout({ log, commit, planning = false }: {
   useEffect(() => setPicked(null), [cur, items.length]);
   const open = picked ?? cur;
   const [undo, setUndo] = useState<number | null>(null);
-  const rounds = [...new Set(items.filter(inRound).map((x) => x.round))].sort((a, b) => a - b);
-  const nRounds = Math.max(1, ...rounds);
-  const prep = (section: "warmup" | "cooldown", title: string) => {
-    const idx = items.map((x, i) => ({ x, i })).filter(({ x }) => x.section === section);
-    if (!idx.length) return null;
-    const done = idx.every(({ x }) => x.done);
-    return (
-      <section className="sec" aria-label={title}>
-        <SectionHead title={title} done={done && !planning} count={planning ? undefined : `${idx.filter(({ x }) => x.done).length} / ${idx.length}`} />
-        {idx.map(({ x, i }) => i === open
-          ? (planning ? <Row key={i} x={x} onOpen={() => setPicked(i)} />
-            : <PrepCard key={i} log={log} i={i} isCurrent={i === cur} commit={commit} onUndo={() => setUndo(i)} />)
-          : <Row key={i} x={x} onOpen={() => setPicked(i)} />)}
-      </section>
-    );
-  };
+  const [adding, setAdding] = useState<string | null>(null);
+  const own = !log.planned_session_id;
+  const { sw } = useTimers();
+  /** A timer is keyed by an item's index: no structural change while one runs on this session. */
+  const locked = !!sw?.key.startsWith(`h:${log.id}:`);
+
+  if (planning && own) return <BlockEditor log={log} bank={bank} last={last} commit={commit} />;
+
+  const card = (x: HyroxItem, i: number) => (x.segment_type === "prep"
+    ? <PrepCard key={i} log={log} i={i} isCurrent={i === cur} commit={commit} onUndo={() => setUndo(i)} />
+    : <StationCard key={i} log={log} i={i} isCurrent={i === cur} commit={commit} onUndo={() => setUndo(i)} bank={bank} />);
 
   return (
     <>
-      {prep("warmup", "Warm-up")}
-      {rounds.map((r) => {
-        const idx = items.map((x, i) => ({ x, i })).filter(({ x }) => inRound(x) && x.round === r);
-        const s = roundStats(items, r);
-        const folded = s.done === s.total && s.total > 0 && !idx.some(({ i }) => i === open);
+      {blocksOf(log).map(({ block: b, items: its }, n) => {
+        const done = its.filter(({ x }) => x.done).length;
+        const rounds = [...new Set(its.map(({ x }) => x.round))].sort((a, c) => a - c);
         return (
-          <section className="sec" key={r} aria-label={`Round ${r}`}>
-            <SectionHead title={`Round ${r}`} done={folded} lg
-              count={planning ? undefined : `${s.done} / ${s.total}${s.done === s.total && s.total ? ` · ${fmtS(s.seconds)}` : ""}`} />
-            {folded ? (
-              <button className="strip" style={{ gridTemplateColumns: `repeat(${Math.min(4, idx.length)}, minmax(0, 1fr))` }}
-                aria-label={`Round ${r}, done in ${fmtS(s.seconds)}. Show it`} onClick={() => setPicked(idx[0].i)}>
-                {idx.map(({ x, i }) => (
-                  <span key={i}><span className="k">{shortStation(x)}</span><span className="v">{x.duration_seconds ? fmtS(x.duration_seconds) : "—"}</span></span>
-                ))}
-              </button>
-            ) : idx.map(({ x, i }) => i === open && !(planning && x.round > 1)
-              ? <StationCard key={i} log={log} i={i} isCurrent={i === cur} commit={commit} onUndo={() => setUndo(i)} planning={planning} />
-              : <Row key={i} x={x} planning={planning} onOpen={() => setPicked(i)} />)}
+          <section className="sec bk2 open bk2-live" key={b.id} aria-label={b.name}>
+            <BlockHead n={n + 1} b={b} min={blockMinutes(log, b.id)} />
+            <span className="bk-sub">{blockLine(b)}{its.length ? ` · ${done} / ${its.length} done` : ""}</span>
+            {b.optional && done < its.length && (
+              <button className="quiet-link" onClick={() => commit(skipBlock(log, b.id, nowIso()))}>Skip {b.name.toLowerCase()}</button>
+            )}
+            {rounds.map((r) => {
+              const idx = its.filter(({ x }) => x.round === r);
+              const rDone = idx.every(({ x }) => x.done);
+              const folded = (b.rounds > 1 || b.section === "main") && rDone && idx.length > 0 && !idx.some(({ i }) => i === open);
+              const secs = idx.reduce((a, { x }) => a + (x.duration_seconds ?? 0), 0);
+              return (
+                <div key={r} className="bk-round">
+                  {b.rounds > 1 && <span className="bk-rh">Round {r} / {b.rounds}</span>}
+                  {folded ? (
+                    <button className="strip" style={{ gridTemplateColumns: `repeat(${Math.min(4, idx.length)}, minmax(0, 1fr))` }}
+                      aria-label={`Round ${r}, done in ${fmtS(secs)} (${b.name}). Show it`} onClick={() => setPicked(idx[0].i)}>
+                      {idx.map(({ x, i }) => (
+                        <span key={i}><span className="k">{shortStation(x)}</span><span className="v">{x.duration_seconds ? fmtS(x.duration_seconds) : "—"}</span></span>
+                      ))}
+                    </button>
+                  ) : idx.map(({ x, i }) => (i === open ? card(x, i) : <Row key={i} x={x} set={setOf(log, i)} onOpen={() => setPicked(i)} />))}
+                </div>
+              );
+            })}
+            {own && <button className="dashed" disabled={locked} onClick={() => setAdding(b.id)}>+ Add exercise</button>}
           </section>
         );
       })}
-      {prep("cooldown", "Cool-down")}
-      {!log.planned_session_id && (
-        <section className="sec" aria-label="Add a station">
-          {planning && (
-            <label className="rounds-in">
-              <span>ROUNDS</span>
-              <NumInput label="Rounds" className="sin" decimal={false} value={nRounds}
-                onCommit={(v) => { if (v != null && v >= 1) commit(repeatRounds(log, v, nowIso())); }} />
-              <span className="mute">Round 1's stations, repeated</span>
-            </label>
-          )}
-          <datalist id="stations">{STATIONS.map((t) => <option key={t} value={t} />)}</datalist>
-          <AddForm text={planning ? "+ Add station to round 1" : "+ Add station"} label="Station name" list="stations"
-            onAdd={(t) => {
-              const added = addItem(log, t, nowIso());
-              commit(planning && nRounds > 1 ? repeatRounds(added, nRounds, nowIso()) : added);
-            }} />
-        </section>
-      )}
+      {own && <button className="dashed lg" disabled={locked} onClick={() => commit(addBlock(log, newId(), nowIso()))}>+ Add block</button>}
+
+      <ExercisePicker open={adding != null} title="Add exercise" inputLabel="Exercise name (block)" action="ADD" bank={bank} last={last}
+        onClose={() => setAdding(null)} onPick={(p) => { if (adding) commit(addBlockItem(log, adding, p, nowIso(), { live: true })); setAdding(null); }} />
       <ConfirmSheet open={undo != null} title="Undo this?" sub="It goes back to ▶ and its time is cleared. What you typed stays."
         no="KEEP" yes="UNDO" onNo={() => setUndo(null)}
         onYes={() => { if (undo != null) commit(undoItem(log, undo, nowIso())); setUndo(null); }} />

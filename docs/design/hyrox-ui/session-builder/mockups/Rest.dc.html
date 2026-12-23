@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rest wheel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+.wheel::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif">
+
+<div style="padding: 120px 18px 0" aria-hidden="true">
+<div style="background: #151517; border: 1px solid #2A2A2E; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 16px; font-weight: 600">Wall Balls</span>
+<span style="align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 8px; background: #F5F5F2; color: #0A0A0B; display: flex; align-items: center; gap: 6px; font-size: 13px">Rest between sets <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 15px">{{label}}</b></span>
+</div>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,.62)"></div>
+
+<section role="dialog" aria-label="Rest between sets" style="position: absolute; left: 0; right: 0; bottom: 0; background: #151517; border-top: 1px solid #2A2A2E; border-radius: 22px 22px 0 0; padding: 10px 18px 34px; display: flex; flex-direction: column; gap: 14px">
+<span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #3A3A3F"></span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: .04em">REST BETWEEN SETS</h2>
+<span style="font-size: 14px; color: #8D8D93">Wall Balls · after each set but the last</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px" role="group" aria-label="Quick picks">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="5">
+<button onClick="{{q.pick}}" aria-pressed="{{q.on}}" style="{{q.style}}">{{q.label}}</button>
+</sc-for>
+</div>
+
+<div style="position: relative; height: 176px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="position: absolute; left: 0; right: 0; top: 66px; height: 44px; border-radius: 12px; background: #1E1E21; border: 1px solid #3A3A3F"></div>
+<div class="wheel" role="listbox" aria-label="Minutes" ref="{{mRef}}" onScroll="{{mScroll}}" style="position: relative; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 66px 0; box-sizing: border-box; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent)">
+<sc-for list="{{mins}}" as="n" hint-placeholder-count="11">
+<div role="option" aria-selected="{{n.on}}" onClick="{{n.pick}}" style="{{n.style}}">{{n.v}}<span style="{{n.wStyle}}">{{n.word}}</span></div>
+</sc-for>
+</div>
+<div class="wheel" role="listbox" aria-label="Seconds" ref="{{sRef}}" onScroll="{{sScroll}}" style="position: relative; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 66px 0; box-sizing: border-box; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent)">
+<sc-for list="{{secs}}" as="n" hint-placeholder-count="12">
+<div role="option" aria-selected="{{n.on}}" onClick="{{n.pick}}" style="{{n.style}}">{{n.v}}<span style="{{n.wStyle}}">{{n.word}}</span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<a href="Main.dc.html" style="height: 54px; border-radius: 14px; border: 1px solid #3A3A3F; color: #F5F5F2; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .08em; text-decoration: none">CANCEL</a>
+<a href="Main.dc.html" style="height: 54px; border-radius: 14px; background: #FFD60A; color: #0A0A0B; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .08em; text-decoration: none">DONE</a>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { m: 0, s: 6 }; this._m = null; this._s = null; }
+  renderVals() {
+    const H = 44, st = this.state;
+    const col = (count, sel, step, word, key, refKey) => {
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const d = Math.abs(i - sel);
+        out.push({
+          v: String(i * step).padStart(step > 1 ? 2 : 1, '0'), on: String(i === sel), word: i === sel ? word : '',
+          style: 'height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:' + (d === 0 ? 30 : d === 1 ? 24 : 20) + 'px;color:' + (d === 0 ? '#F5F5F2' : d === 1 ? '#C9C9CD' : '#6E6E74'),
+          wStyle: 'margin-left:6px;font-family:Inter,sans-serif;font-weight:500;font-size:15px;color:#C9C9CD',
+          pick: () => { this.setState({ [key]: i }); const el = this[refKey]; if (el) el.scrollTo({ top: i * H, behavior: 'smooth' }); },
+        });
+      }
+      return out;
+    };
+    const setBoth = (m, s) => { this.setState({ m: m, s: s }); if (this._m) this._m.scrollTo({ top: m * H, behavior: 'smooth' }); if (this._s) this._s.scrollTo({ top: s * H, behavior: 'smooth' }); };
+    const total = st.m * 60 + st.s * 5;
+    const label = total === 0 ? 'None' : st.m + ':' + String(st.s * 5).padStart(2, '0');
+    const picks = [[0, 0, 'None'], [0, 6, '0:30'], [1, 0, '1:00'], [1, 6, '1:30'], [2, 0, '2:00'], [3, 0, '3:00']];
+    const quick = picks.map(([m, s, l]) => {
+      const on = m === st.m && s === st.s;
+      return { label: l, on: String(on), pick: () => setBoth(m, s),
+        style: 'height:38px;padding:0;border-radius:19px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;letter-spacing:.04em;border:1px solid ' + (on ? '#F5F5F2' : '#2A2A2E') + ';background:' + (on ? '#F5F5F2' : '#1E1E21') + ';color:' + (on ? '#0A0A0B' : '#F5F5F2') };
+    });
+    const grab = (refKey, key, max) => (e) => { const v = Math.min(max, Math.max(0, Math.round(e.target.scrollTop / H))); if (v !== this.state[key]) this.setState({ [key]: v }); };
+    return {
+      label: label, quick: quick,
+      mins: col(11, st.m, 1, ' min', 'm', '_m'),
+      secs: col(12, st.s, 5, ' s', 's', '_s'),
+      mRef: (el) => { if (el && el !== this._m) { this._m = el; el.scrollTop = st.m * H; } },
+      sRef: (el) => { if (el && el !== this._s) { this._s = el; el.scrollTop = st.s * H; } },
+      mScroll: grab('_m', 'm', 10),
+      sScroll: grab('_s', 's', 11),
+    };
+  }
+}
+</script>
+</body>
+</html>

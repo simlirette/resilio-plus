@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HYROX session builder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0A0A0B}
+a{color:#C9C9CD}a:hover{color:#F5F5F2}
+input::placeholder{color:#6E6E74}
+select{appearance:none;-webkit-appearance:none}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 2560px; box-sizing: border-box; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+
+<div style="padding: 54px 16px 10px; display: flex; align-items: center; justify-content: space-between">
+<button style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #2A2A2E; background: transparent; color: #F5F5F2; font: 500 15px Inter, sans-serif; cursor: pointer">Cancel</button>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: .14em; color: #8D8D93">CREATE · HYROX</span>
+<button style="height: 44px; padding: 0 20px; border-radius: 12px; border: 0; background: #FFD60A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .08em; cursor: pointer">SAVE</button>
+</div>
+
+<div style="padding: 8px 18px 120px; display: flex; flex-direction: column; gap: 0">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 18px">
+<label style="display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #2A2A2E; padding-bottom: 6px">
+<input aria-label="Session name" value="SLED &amp; WALL BALLS" style="flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 38px; letter-spacing: .04em; line-height: 1.1; outline: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>
+</label>
+<span style="font-size: 14px; color: #8D8D93">5 blocks · about 44 min</span>
+</div>
+
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="5">
+<section onDragOver="{{b.over}}" onDrop="{{b.drop}}" style="background: #151517; border: 1px solid #2A2A2E; border-top: 2px solid {{b.line}}; border-radius: 16px; overflow: hidden; opacity: {{b.op}}" aria-label="{{b.aria}}">
+<button draggable="true" onDragStart="{{b.dragStart}}" onDragEnd="{{b.dragEnd}}" onClick="{{b.toggle}}" aria-expanded="{{b.open}}" aria-description="Hold and drag to move the block" style="width: 100%; min-height: 60px; padding: 10px 14px 10px 8px; background: transparent; border: 0; color: #F5F5F2; display: flex; align-items: center; gap: 10px; cursor: grab; text-align: left">
+<svg width="14" height="18" viewBox="0 0 14 24" fill="#6E6E74" aria-hidden="true"><circle cx="4" cy="6" r="1.7"></circle><circle cx="10" cy="6" r="1.7"></circle><circle cx="4" cy="12" r="1.7"></circle><circle cx="10" cy="12" r="1.7"></circle><circle cx="4" cy="18" r="1.7"></circle><circle cx="10" cy="18" r="1.7"></circle></svg>
+<span style="{{b.numStyle}}">{{b.n}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.name}}</span></span>
+<span style="font-size: 13px; color: #8D8D93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><sc-if value="{{b.optional}}" hint-placeholder-val="{{false}}"><span style="font-size: 10px; font-weight: 600; letter-spacing: .08em; color: #C9C9CD; border: 1px solid #3A3A3F; border-radius: 999px; padding: 1px 6px; margin-right: 6px">OPTIONAL</span></sc-if>{{b.summary}}</span>
+</span>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 17px; color: #C9C9CD; white-space: nowrap">{{b.min}}</span>
+<sc-if value="{{b.open}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></sc-if><sc-if value="{{b.closed}}" hint-placeholder-val="{{true}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></sc-if>
+</button>
+
+<sc-if value="{{b.open}}" hint-placeholder-val="{{false}}">
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column">
+<div style="display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 10px">
+<sc-if value="{{b.free}}" hint-placeholder-val="{{true}}"><a href="Rounds.dc.html" style="height: 38px; padding: 0 12px; border-radius: 19px; background: #1E1E21; border: 1px solid #3A3A3F; color: #F5F5F2; display: flex; align-items: center; gap: 6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .06em; text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"></path></svg>{{b.roundsLabel}} ▾</a></sc-if>
+<sc-if value="{{b.fromLadder}}" hint-placeholder-val="{{false}}"><span style="height: 38px; padding: 0 12px; border-radius: 19px; border: 1px dashed #3A3A3F; color: #F5F5F2; display: flex; align-items: center; gap: 6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .06em">{{b.roundsLabel}}<span style="font-family: Inter, sans-serif; font-weight: 500; font-size: 12px; letter-spacing: 0; color: #8D8D93">set by the ladder</span></span></sc-if>
+<button style="height: 38px; padding: 0 12px; border-radius: 19px; background: #1E1E21; border: 1px solid #2A2A2E; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .06em; cursor: pointer">{{b.type}} ▾</button>
+</div>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-bottom: 12px">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .12em; color: #8D8D93">REST</span>
+<a href="Rest.dc.html" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #2A2A2E; color: #C9C9CD; display: flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none">Exercises <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 16px; color: #F5F5F2">{{b.restEx}}</b></a>
+<sc-if value="{{b.multi}}" hint-placeholder-val="{{true}}"><a href="Rest.dc.html" style="height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #2A2A2E; color: #C9C9CD; display: flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none">Rounds <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 16px; color: #F5F5F2">{{b.restRound}}</b></a></sc-if>
+</div>
+
+<sc-for list="{{b.ex}}" as="e" hint-placeholder-count="3">
+<div onDragOver="{{e.over}}" onDrop="{{e.drop}}" style="display: flex; flex-direction: column; gap: 6px; padding: 12px 0 14px; border-top: 2px solid {{e.line}}; opacity: {{e.op}}">
+<div draggable="true" onDragStart="{{e.dragStart}}" onDragEnd="{{e.dragEnd}}" aria-description="Hold and drag to move the exercise" style="display: flex; align-items: center; gap: 8px; cursor: grab; margin-left: -4px">
+<svg width="14" height="18" viewBox="0 0 14 24" fill="#6E6E74" aria-hidden="true"><circle cx="4" cy="6" r="1.7"></circle><circle cx="10" cy="6" r="1.7"></circle><circle cx="4" cy="12" r="1.7"></circle><circle cx="10" cy="12" r="1.7"></circle><circle cx="4" cy="18" r="1.7"></circle><circle cx="10" cy="18" r="1.7"></circle></svg>
+<span style="flex: 1; font-size: 16px; font-weight: 600">{{e.name}}</span>
+<button aria-label="{{e.menuLabel}}" style="width: 36px; height: 36px; border-radius: 10px; border: 0; background: transparent; color: #C9C9CD; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+</div>
+<sc-if value="{{e.normal}}" hint-placeholder-val="{{true}}">
+<sc-if value="{{e.multi}}" hint-placeholder-val="{{false}}"><a href="Rest.dc.html" style="align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 8px; background: #1E1E21; color: #C9C9CD; display: flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C9C9CD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>Rest between sets <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 15px; color: #F5F5F2">{{e.restSet}}</b></a></sc-if>
+<div style="display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; padding-top: 2px">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #8D8D93">SET</span>
+<label style="position: relative; display: flex; align-items: center; gap: 2px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #8D8D93">{{e.aHead}} ▾<select aria-label="{{e.aSel}}" onChange="{{e.setA}}" style="position: absolute; inset: 0; opacity: 0; cursor: pointer"><option>REPS</option><option>TIME</option><option>DISTANCE</option></select></label>
+<label style="position: relative; display: flex; align-items: center; gap: 2px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #8D8D93">{{e.bHead}} ▾<select aria-label="{{e.bSel}}" onChange="{{e.setB}}" style="position: absolute; inset: 0; opacity: 0; cursor: pointer"><option>WEIGHT KG</option><option>WEIGHT LBS</option><option>NO WEIGHT</option></select></label>
+</div>
+<sc-for list="{{e.sets}}" as="s" hint-placeholder-count="1">
+<div style="display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center">
+<span style="height: 50px; border-radius: 10px; background: #1E1E21; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; color: #C9C9CD">{{s.n}}</span>
+<label style="height: 50px; box-sizing: border-box; border: 1px solid #3A3A3F; border-radius: 12px; background: #0A0A0B; display: flex; align-items: baseline; gap: 6px; padding: 12px 12px 0 14px">
+<input aria-label="{{s.aLabel}}" value="{{s.a}}" placeholder="0" inputmode="decimal" style="flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; outline: none">
+<span style="font-size: 14px; color: #8D8D93">{{e.aUnit}}</span>
+</label>
+<sc-if value="{{e.load}}" hint-placeholder-val="{{true}}">
+<label style="height: 50px; box-sizing: border-box; border: 1px solid #3A3A3F; border-radius: 12px; background: #0A0A0B; display: flex; align-items: baseline; gap: 6px; padding: 12px 12px 0 14px">
+<input aria-label="{{s.bLabel}}" value="{{s.b}}" placeholder="0" inputmode="decimal" style="flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; outline: none">
+<span style="font-size: 14px; color: #8D8D93">{{e.bUnit}}</span>
+</label>
+</sc-if>
+<sc-if value="{{e.live}}" hint-placeholder-val="{{false}}">
+<span style="height: 50px; box-sizing: border-box; border: 1px dashed #3A3A3F; border-radius: 12px; display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: #8D8D93">recorded live</span>
+</sc-if>
+</div>
+</sc-for>
+<button onClick="{{e.addSet}}" style="height: 40px; margin-top: 2px; border-radius: 10px; border: 0; background: #1E1E21; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .1em; cursor: pointer">+ SET</button>
+</sc-if>
+<sc-if value="{{e.ladder}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #F5F5F2">REPS LADDER ▾</span>
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .12em; color: #8D8D93">WEIGHT ▾</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px">
+<label style="height: 50px; box-sizing: border-box; border: 1px solid #3A3A3F; border-radius: 12px; background: #0A0A0B; display: flex; align-items: baseline; gap: 6px; padding: 12px 12px 0 14px">
+<input aria-label="Reps ladder, one number per round" value="{{e.ladderText}}" onChange="{{e.setLadder}}" placeholder="21-15-9" style="flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; outline: none">
+<span style="font-size: 14px; color: #8D8D93">reps</span>
+</label>
+<label style="height: 50px; box-sizing: border-box; border: 1px solid #3A3A3F; border-radius: 12px; background: #0A0A0B; display: flex; align-items: baseline; gap: 6px; padding: 12px 12px 0 14px">
+<input aria-label="Weight" value="6" style="flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 24px; outline: none">
+<span style="font-size: 14px; color: #8D8D93">kg</span>
+</label>
+</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap" aria-label="Reps per round">
+<sc-for list="{{e.steps}}" as="st" hint-placeholder-count="3">
+<span style="height: 28px; padding: 0 10px; border-radius: 8px; background: #1E1E21; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8D8D93">{{st.r}} <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 16px; color: #F5F5F2">{{st.v}}</b></span>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{e.note}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #C9C9CD; display: flex; gap: 6px; align-items: center; padding-top: 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>{{e.note}}</span></sc-if>
+</div>
+</sc-for>
+
+<button style="height: 48px; border-radius: 12px; border: 1px dashed #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .1em; cursor: pointer">+ EXERCISE</button>
+</div>
+</sc-if>
+</section>
+<sc-if value="{{b.hasAfter}}" hint-placeholder-val="{{true}}">
+<a href="Rest.dc.html" style="align-self: center; display: flex; align-items: center; gap: 10px; padding: 10px 0; text-decoration: none; color: #C9C9CD; font-size: 13px">
+<span style="width: 1px; height: 14px; background: #3A3A3F"></span>
+<span style="height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid #2A2A2E; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8D8D93" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>Rest between blocks <b style="font-family: 'Barlow Condensed', sans-serif; font-size: 15px; color: #F5F5F2">{{b.after}}</b></span>
+<span style="width: 1px; height: 14px; background: #3A3A3F"></span>
+</a>
+</sc-if>
+</sc-for>
+
+<button style="margin-top: 16px; height: 56px; border-radius: 16px; border: 1.5px dashed #3A3A3F; background: transparent; color: #F5F5F2; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .1em; cursor: pointer">+ ADD BLOCK</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2560}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: { b2: true, b3: true }, extra: {}, a: {}, b: {}, ladder: {}, bOrder: null, exOrder: {}, drag: null, over: null, folded: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const A = { REPS: 'reps', TIME: '', DISTANCE: 'm' };
+    const raw = [
+      { id: 'b1', name: 'WARM-UP RUN', optional: true, min: '5 min', summary: 'Run · 5:00', rounds: 1, type: 'NORMAL', restEx: 'None', restRound: '', after: '1:00',
+        ex: [{ id: 'run0', name: 'Run', a: 'TIME', b: 'NONE', sets: [['5:00', '']] }] },
+      { id: 'b2', name: 'FOR TIME · PARTNER A', optional: false, min: '17 min', summary: '3 rounds · Sled Push, Burpee Broad Jumps, Run', rounds: 3, type: 'NORMAL', restEx: 'None', restRound: '2:00', after: '3:00',
+        ex: [
+          { id: 'sled', name: 'Sled Push', a: 'DISTANCE', b: 'KG', note: 'Open weight. Low hips, short steps.', sets: [['50', '152']] },
+          { id: 'bbj', name: 'Burpee Broad Jumps', a: 'DISTANCE', b: 'NONE', sets: [['20', '']] },
+          { id: 'run1', name: 'Run', a: 'DISTANCE', b: 'NONE', sets: [['500', '']] },
+        ] },
+      { id: 'b3', name: 'WALL BALL LADDER', optional: false, min: '9 min', summary: '', rounds: 3, type: 'NORMAL', restEx: 'None', restRound: '1:00', after: '2:00',
+        ex: [
+          { id: 'wb', name: 'Wall Balls', a: 'REPS', b: 'KG', ladder: '21-15-9', sets: [['', '6']] },
+          { id: 'row', name: 'Row', a: 'DISTANCE', b: 'NONE', sets: [['250', '']] },
+        ] },
+      { id: 'b4', name: 'EMOM', optional: false, min: '10 min', summary: 'Every 1:00 · Sandbag Lunges 20 m · 20 kg', rounds: 10, type: 'EMOM', restEx: 'None', restRound: '—', after: 'None',
+        ex: [{ id: 'sbl', name: 'Sandbag Lunges', a: 'DISTANCE', b: 'KG', sets: [['20', '20']] }] },
+      { id: 'b5', name: 'COOL-DOWN', optional: true, min: '3 min', summary: 'Easy run · 3:00', rounds: 1, type: 'NORMAL', restEx: 'None', restRound: '', after: '',
+        ex: [{ id: 'run2', name: 'Easy run', a: 'TIME', b: 'NONE', sets: [['3:00', '']] }] },
+    ];
+    const byId = {}; raw.forEach((x) => { byId[x.id] = x; });
+    const order = s.bOrder || raw.map((x) => x.id);
+    const move = (arr, from, to) => { const a = arr.filter((x) => x !== from); a.splice(a.indexOf(to), 0, from); return a; };
+    const end = () => this.setState({ drag: null, over: null, folded: false });
+    const dragging = s.drag;
+    const blocks = order.map((id, i) => {
+      const bk = byId[id];
+      const exIds = s.exOrder[bk.id] || bk.ex.map((e) => e.id);
+      const exById = {}; bk.ex.forEach((e) => { exById[e.id] = e; });
+      bk.ex = exIds.map((x) => exById[x]);
+      const lad = bk.ex.find((e) => e.ladder);
+      const ladVals = lad ? (s.ladder[lad.id] != null ? s.ladder[lad.id] : lad.ladder).split(/[-,\s]+/).map((t) => parseInt(t, 10)).filter((n) => n > 0) : null;
+      if (ladVals && ladVals.length) { bk.rounds = ladVals.length; bk.summary = ladVals.length + ' rounds · ' + lad.name + ' ' + ladVals.join('-') + ', ' + bk.ex.filter((e) => !e.ladder).map((e) => e.name + (e.sets[0][0] ? ' ' + e.sets[0][0] + ' m' : '')).join(', '); }
+      const open = !!s.open[bk.id] && !s.folded;
+      const isDragB = dragging && dragging.t === 'b';
+      const bOver = isDragB && s.over === bk.id && dragging.id !== bk.id;
+      return {
+        ...bk, n: String(i + 1), open: open, closed: !open, aria: 'Block ' + (i + 1) + ', ' + bk.name,
+        line: bOver ? '#F5F5F2' : '#2A2A2E', op: isDragB && dragging.id === bk.id ? '.35' : '1',
+        dragStart: (ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', bk.id); this.setState({ drag: { t: 'b', id: bk.id } }); setTimeout(() => this.setState({ folded: true }), 0); },
+        dragEnd: end,
+        over: (ev) => { if (!isDragB) return; ev.preventDefault(); if (s.over !== bk.id) this.setState({ over: bk.id }); },
+        drop: (ev) => { if (!isDragB) return; ev.preventDefault(); this.setState({ bOrder: move(order, dragging.id, bk.id), drag: null, over: null, folded: false }); },
+        roundsLabel: bk.rounds + (bk.rounds === 1 ? ' ROUND' : ' ROUNDS'), multi: bk.rounds > 1, fromLadder: !!(ladVals && ladVals.length), free: !(ladVals && ladVals.length),
+        hasAfter: i < order.length - 1,
+        numStyle: 'flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:16px;' + (bk.optional ? 'border:1.5px solid #3A3A3F;color:#C9C9CD' : 'background:#F5F5F2;color:#0A0A0B'),
+        toggle: () => this.setState({ open: { ...s.open, [bk.id]: !open } }),
+        ex: bk.ex.map((e) => {
+          const a = s.a[e.id] || e.a;
+          const bRaw = s.b[e.id] || e.b;
+          const load = bRaw !== 'NONE';
+          const extra = s.extra[e.id] || 0;
+          const sets = e.sets.slice();
+          for (let k = 0; k < extra; k++) sets.push(sets[sets.length - 1]);
+          const isDragE = dragging && dragging.t === 'e' && dragging.b === bk.id;
+          const eOver = isDragE && s.over === e.id && dragging.id !== e.id;
+          return {
+            line: eOver ? '#F5F5F2' : '#2A2A2E', op: isDragE && dragging.id === e.id ? '.35' : '1',
+            dragStart: (ev) => { ev.stopPropagation(); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', e.id); this.setState({ drag: { t: 'e', b: bk.id, id: e.id } }); },
+            dragEnd: end,
+            over: (ev) => { if (!isDragE) return; ev.preventDefault(); ev.stopPropagation(); if (s.over !== e.id) this.setState({ over: e.id }); },
+            drop: (ev) => { if (!isDragE) return; ev.preventDefault(); ev.stopPropagation(); this.setState({ exOrder: { ...s.exOrder, [bk.id]: move(exIds, dragging.id, e.id) }, drag: null, over: null }); },
+            ladder: !!e.ladder, normal: !e.ladder,
+            ladderText: e.ladder ? (s.ladder[e.id] != null ? s.ladder[e.id] : e.ladder) : '',
+            setLadder: (ev) => this.setState({ ladder: { ...s.ladder, [e.id]: ev.target.value } }),
+            steps: e.ladder && ladVals ? ladVals.map((v, k) => ({ r: 'Round ' + (k + 1), v: String(v) })) : [],
+            name: e.name, note: e.note || '', menuLabel: 'More for ' + e.name,
+            multi: sets.length > 1, restSet: e.restSet || '0:30',
+            aHead: a, aUnit: A[a], aSel: 'What ' + e.name + ' measures',
+            bHead: load ? 'WEIGHT' : (a === 'TIME' ? 'DISTANCE' : 'TIME'), bUnit: bRaw === 'LBS' ? 'lbs' : 'kg', bSel: 'Weight for ' + e.name,
+            load: load, live: !load,
+            setA: (ev) => this.setState({ a: { ...s.a, [e.id]: ev.target.value } }),
+            setB: (ev) => { const v = ev.target.value; this.setState({ b: { ...s.b, [e.id]: v === 'NO WEIGHT' ? 'NONE' : v === 'WEIGHT LBS' ? 'LBS' : 'KG' } }); },
+            addSet: () => this.setState({ extra: { ...s.extra, [e.id]: extra + 1 } }),
+            sets: sets.map((v, k) => ({ n: String(k + 1), a: v[0], b: v[1], aLabel: e.name + ' set ' + (k + 1) + ' ' + a.toLowerCase(), bLabel: e.name + ' set ' + (k + 1) + ' weight' })),
+          };
+        }),
+      };
+    });
+    return { blocks };
+  }
+}
+</script>
+</body>
+</html>

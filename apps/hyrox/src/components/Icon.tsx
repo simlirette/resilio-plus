@@ -3,7 +3,8 @@ import type { CSSProperties } from "react";
 
 export type IconName =
   | "dumbbell" | "shoe" | "chevron-down" | "chevron-up" | "chevron-right" | "chevron-left"
-  | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch" | "swap" | "pulse";
+  | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch" | "swap" | "pulse"
+  | "pencil" | "repeat" | "trash" | "ladder" | "grip" | "more";
 
 const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean; circle?: boolean }>> = {
   dumbbell: { d: ["M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"], w: 2 },
@@ -20,6 +21,16 @@ const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean;
   watch: { d: ["M12 10v3l2 2M9 3h6"], w: 2, circle: true },
   pulse: { d: ["M3 12h4l2-5 4 10 2-5h6"], w: 2, join: true },
   swap: { d: ["M7 4L3 8l4 4", "M3 8h13", "M17 20l4-4-4-4", "M21 16H8"], w: 2, join: true },
+  // Session builder (docs/design/hyrox-ui/session-builder).
+  pencil: { d: ["M4 20h4L19 9l-4-4L4 16z"], w: 2, join: true },
+  repeat: { d: ["M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"], w: 2.2 },
+  trash: { d: ["M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"], w: 2 },
+  ladder: { d: ["M4 6h16M7 12h10M10 18h4"], w: 2 },
+};
+/** Filled dots: the drag grip (six) and the ⋮ menu (three). */
+const DOTS: Partial<Record<IconName, [number, number][]>> = {
+  grip: [[4, 6], [10, 6], [4, 12], [10, 12], [4, 18], [10, 18]],
+  more: [[12, 5], [12, 12], [12, 19]],
 };
 
 export function Icon({ name, size = 20, color = "currentColor", strokeWidth, style, label }: {
@@ -37,6 +48,13 @@ export function Icon({ name, size = 20, color = "currentColor", strokeWidth, sty
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth ?? 2}
         strokeLinecap="round" strokeLinejoin="round" style={style} {...a11y}>
         <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" />
+      </svg>
+    );
+  const dots = DOTS[name];
+  if (dots)
+    return (
+      <svg width={name === "grip" ? size * 0.7 : size} height={size} viewBox={name === "grip" ? "0 0 14 24" : "0 0 24 24"} fill={color} style={style} {...a11y}>
+        {dots.map(([cx, cy]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={name === "grip" ? 1.7 : 1.8} />)}
       </svg>
     );
   const s = STROKE[name]!;
