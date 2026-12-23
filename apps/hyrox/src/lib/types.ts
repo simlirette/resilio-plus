@@ -164,7 +164,8 @@ export interface LogExercise {
 /** How an item's amount is given (ENDUR format): reps, a time or metres. */
 export type ItemUnit = "reps" | "seconds" | "distance";
 /** The unit the weight is typed and shown in; weight_kg always holds kilograms. */
-export type LoadUnit = "kg" | "lbs";
+/** "none": the athlete chose NO WEIGHT (absent = the automatic rule, hasLoad). */
+export type LoadUnit = "kg" | "lbs" | "none";
 
 /** A block of a HYROX session (ENDUR format): its items are repeated for `rounds`, with `rest_seconds` after each round. */
 export interface HyroxBlock {
@@ -180,6 +181,10 @@ export interface HyroxBlock {
   /** AMRAP: time cap; rounds done are counted in `amrap_rounds`. */
   cap_seconds?: number | null;
   amrap_rounds?: number | null;
+  /** Rest after an exercise's last set, before the next exercise of the same round (default 0). */
+  rest_between_exercises_seconds?: number;
+  /** Rest after this block's last round, before the next block (default 0; ignored on the last block). */
+  rest_after_seconds?: number;
 }
 
 export interface HyroxItem {
@@ -194,8 +199,14 @@ export interface HyroxItem {
   /** Exercise bank id when picked from the bank. */
   template_id?: string | null;
   unit?: ItemUnit;
-  /** Weight shown in lbs (absent = kg). */
+  /** Weight shown in lbs (absent = kg); "none" = no weight. */
   load_unit?: LoadUnit;
+  /** One exercise of its block: all its sets in all rounds share it (own sessions; absent on coach sessions). */
+  ex_id?: string;
+  /** 1-based set of the exercise in its round (absent = 1). rest_seconds = rest after this set. */
+  set?: number;
+  /** On every item of a reps-ladder exercise (one number per round). */
+  ladder?: boolean;
   each_side?: boolean;
   station: string | null;
   label: string;

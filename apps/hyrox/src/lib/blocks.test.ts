@@ -80,11 +80,11 @@ describe("building blocks", () => {
       Array(4).fill([6, "seconds", "Pro weight", true, 40]));
   });
 
-  it("block settings; rest after an item: its own, or the block's at the end of a round, none at the very end", () => {
+  it("block settings; rest after an item: between exercises, the block's at the end of a round, none at the very end", () => {
     let l = addBlock(plan(), "b1", T);
-    l = updateBlock(l, "b1", { name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60 }, T);
+    l = updateBlock(l, "b1", { name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60, rest_between_exercises_seconds: 60 }, T);
     l = addBlockItem(addBlockItem(l, "b1", "Bench Press", T), "b1", "Pike Push Ups", T);
-    l = updateBlockItem(l, "b1", 0, { rest_seconds: 60 }, T);
+    l = updateBlockItem(l, "b1", 0, { rest_seconds: 30 }, T); // rest between sets: one set, not used
     l = setBlockRounds(l, "b1", 2, T);
     expect(l.payload.blocks![0]).toMatchObject({ name: "Strength Circuit", rest_seconds: 120, type: "emom", interval_seconds: 60 });
     expect([0, 1, 2, 3].map((i) => restAfter(l, i))).toEqual([60, 120, 60, 0]);
