@@ -137,9 +137,8 @@ export function startPlanned(log: SessionLog, now: string, today: string): Sessi
       }));
     for (const x of l.payload.items ?? []) {
       x.ph = { weight_kg: x.weight_kg ?? x.ph.weight_kg, reps: x.reps ?? x.ph.reps, distance_meters: x.distance_meters ?? x.ph.distance_meters,
-        duration_seconds: x.duration_seconds ?? x.ph.duration_seconds ?? null, calories: x.calories ?? x.ph.calories ?? null };
+        duration_seconds: x.duration_seconds ?? x.ph.duration_seconds ?? null };
       Object.assign(x, { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false });
-      if (x.calories != null) x.calories = null;
     }
     Object.assign(l, { status: "in_progress", started_at: now, ended_at: null, date: today });
   });
@@ -359,7 +358,6 @@ const fillItem = (x: HyroxItem) => {
   x.weight_kg ??= x.ph.weight_kg;
   x.reps ??= x.ph.reps;
   x.distance_meters ??= x.ph.distance_meters;
-  if (x.ph.calories != null) x.calories ??= x.ph.calories;
 };
 
 export function toggleItem(log: SessionLog, i: number, now: string): EditResult {

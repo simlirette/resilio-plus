@@ -1,30 +1,30 @@
 // HYROX session builder, lean (ENDUR screens): numbered block cards (name · Optional · min); one open at a time
 // shows "N rounds · Rest after each round ✎" and its exercises ("Tempo Bike   90 s"). Editing happens in two small
-// sheets: the block (name, rounds, rest, optional, Normal / EMOM / AMRAP) and the exercise (unit, amount or one per
-// round, kg, note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
+// sheets: the block (name, rounds, rest, optional, Normal / EMOM / AMRAP) and the exercise (REPS / TIME / DISTANCE /
+// MAX with its amount or one per round, the weight in KG or LBS when the exercise takes one, note). "+ Add exercise" uses the same picker as lifting (done before, bank, custom).
 import { useState } from "react";
 import type { BankRow } from "../../lib/bank";
 import {
-  addBlock, addBlockItem, amount2, amountLine, amountsText, blockMinutes, blocksOf, itemUnit, itemUnit2, setAmount2, MAX_BLOCK_ROUNDS, removeBlock, removeBlockItem,
-  setAmounts, setBlockRounds, updateBlock, updateBlockItem,
+  addBlock, addBlockItem, amountLine, amountsText, blockMinutes, blocksOf, hasLoad, itemUnit, loadOf, MAX_BLOCK_ROUNDS, parseAmount,
+  removeBlock, removeBlockItem, setAmounts, setBlockRounds, setLoad, updateBlock, updateBlockItem,
 } from "../../lib/blocks";
 import { fmtS, parseDuration } from "../../lib/dates";
-import type { HyroxBlock, ItemUnit, LastIndex, SessionLog, Unit2 } from "../../lib/types";
+import type { HyroxBlock, HyroxItem, LastIndex, LoadUnit, MaxOf, SessionLog } from "../../lib/types";
 import { NumInput } from "../ui";
 import ExercisePicker from "./ExercisePicker";
 import { Sheet2 } from "./parts";
 
 const nowIso = () => new Date().toISOString();
 const newId = () => `b_${crypto.randomUUID().slice(0, 8)}`;
-const UNITS: { u: ItemUnit; label: string }[] = [
-  { u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }, { u: "calories", label: "CAL" }, { u: "max", label: "MAX" },
+/** The left box's title: what is counted. MAX picks what it counts (its box is then an optional time cap). */
+type Measure = "reps" | "seconds" | "distance" | `max:${MaxOf}`;
+const MEASURES: { u: Measure; label: string }[] = [
+  { u: "reps", label: "REPS" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" },
+  { u: "max:reps", label: "MAX REPS" }, { u: "max:seconds", label: "MAX TIME" }, { u: "max:distance", label: "MAX DISTANCE" },
 ];
-
-const UNITS2: { u: Unit2; label: string }[] = [
-  { u: "kg", label: "KG" }, { u: "seconds", label: "TIME" }, { u: "distance", label: "DISTANCE" }, { u: "calories", label: "CAL" }, { u: "none", label: "NONE" },
-];
-/** The right box can't repeat the left one's measure. */
-const SAME: Partial<Record<ItemUnit, Unit2>> = { seconds: "seconds", distance: "distance", calories: "calories" };
+const LOAD_UNITS: { u: LoadUnit; label: string }[] = [{ u: "kg", label: "KG" }, { u: "lbs", label: "LBS" }];
+const measureOf = (x: HyroxItem): Measure => { const u = itemUnit(x, true); return u === "max" ? `max:${x.max_of ?? "reps"}` : u; };
+const PLACEHOLDER = { reps: "15 or 21,15,9", seconds: "1:30 or 1m30s", distance: "1000 m" } as const;
 
 /** A box title you tap to choose its measure: "REPS ▾" (a native select over the label, so the ▾ sits by the word). */
 function MeasureTitle<T extends string>({ label, value, options, onChange }: {
@@ -94,8 +94,8 @@ export default function BlockEditor({ log, bank, last, commit }: {
   const eb = views.find((v) => v.block.id === editBlock)?.block;
   const ev = editEx ? views.find((v) => v.block.id === editEx.id) : undefined;
   const ex = ev && editEx ? ev.items.filter(({ x }) => x.round === 1)[editEx.k]?.x : undefined;
-  const u = ex ? itemUnit(ex, true) : "reps";
-  const u2: Unit2 = ex ? itemUnit2(ex, bank.find((r) => r.id === ex.template_id)?.kind) : "none";
+  const m = ex ? measureOf(ex) : "reps";
+  const loadBox = ex ? hasLoad(ex, bank.find((r) => r.id === ex.template_id)?.kind) : false;
 
   return (
     <>
@@ -176,34 +176,37 @@ export default function BlockEditor({ log, bank, last, commit }: {
         {ex && editEx && (
           <>
             <div className="sh-head"><h2 className="sh-title">{ex.label}</h2></div>
-            <div className="bk-grid">
+            <div className="bk-grid" style={loadBox ? undefined : { gridTemplateColumns: "1fr" }}>
               <div className="bk-amount">
-                <MeasureTitle label="Measure" value={u} options={UNITS}
-                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit: v }, now()))} />
-                {u === "max" ? <span className="bk-max">Max reps</span> : (
-                  <TextIn label="Amount" placeholder={u === "seconds" ? "90 or 1:30" : u === "distance" ? "1000 (m)" : "15 or 21,15,9"}
-                    value={u === "seconds" ? amountsText(log, editEx.id, editEx.k).split(",").filter(Boolean).map((s) => mmss(Number(s))).join(",")
-                      : amountsText(log, editEx.id, editEx.k)}
-                    onCommit={(v) => {
-                      const vals = v.split(",").map((s) => (u === "seconds" ? secs(s) : Number(s.trim())))
-                        .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
-                      if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
-                    }} />
-                )}
+                <MeasureTitle label="Measure" value={m} options={MEASURES}
+                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k,
+                    v.startsWith("max:") ? { unit: "max", max_of: v.slice(4) as MaxOf } : { unit: v as "reps" | "seconds" | "distance" }, now()))} />
+                {m.startsWith("max:") ? (
+                  <TextIn label="Time cap" placeholder="Time cap (optional)" value={mmss(ex.cap_seconds)}
+                    onCommit={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { cap_seconds: parseAmount("seconds", v) }, now()))} />
+                ) : (() => {
+                  const u = m as keyof typeof PLACEHOLDER;
+                  const text = amountsText(log, editEx.id, editEx.k);
+                  return (
+                    <TextIn label="Amount" placeholder={PLACEHOLDER[u]}
+                      value={u === "seconds" ? text.split(",").filter(Boolean).map((t) => mmss(Number(t))).join(",") : text}
+                      onCommit={(v) => {
+                        const vals = v.split(",").map((t) => parseAmount(u, t)).filter((n): n is number => n != null);
+                        if (vals.length || !v.trim()) commit(setAmounts(log, editEx.id, editEx.k, vals, now())); // "abc" changes nothing
+                      }} />
+                  );
+                })()}
               </div>
-              <div className="bk-amount">
-                <MeasureTitle label="Second measure" value={u2} options={UNITS2.filter((o) => o.u !== SAME[u])}
-                  onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { unit2: v }, now()))} />
-                {u2 === "none" ? <span className="bk-max">—</span> : u2 === "seconds" ? (
-                  <TextIn label="Second amount" placeholder="4:00" value={mmss(amount2(ex))}
-                    onCommit={(v) => commit(setAmount2(log, editEx.id, editEx.k, secs(v), now()))} />
-                ) : (
-                  <NumInput label="Second amount" className="sin" decimal={u2 === "kg"} value={amount2(ex)}
-                    onCommit={(v) => commit(setAmount2(log, editEx.id, editEx.k, v, now()))} />
-                )}
-              </div>
+              {loadBox && (
+                <div className="bk-amount">
+                  <MeasureTitle label="Weight unit" value={ex.load_unit ?? "kg"} options={LOAD_UNITS}
+                    onChange={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { load_unit: v }, now()))} />
+                  <NumInput label="Weight" className="sin" value={loadOf(ex)}
+                    onCommit={(v) => commit(setLoad(log, editEx.id, editEx.k, v, now()))} />
+                </div>
+              )}
             </div>
-            <p className="mute bk-help">One number for every round, or one per round: 21,15,9.</p>
+            <p className="mute bk-help">{m.startsWith("max:") ? "The time cap is optional: max reps in 1:00." : "One amount for every round, or one per round: 21,15,9."}</p>
             <TextIn label="Note" value={ex.target_text} placeholder={'Note: RPE 7, @2k+10", Pro weight'}
               onCommit={(v) => commit(updateBlockItem(log, editEx.id, editEx.k, { target_text: v.trim() }, now()))} />
             <div className="sh-btns">

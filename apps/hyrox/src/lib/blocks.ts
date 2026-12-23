@@ -4,7 +4,7 @@
 // blocksOf derives Warm-up / Main / Cool-down, and editing an own session materialises them (withBlocks).
 import type { ExercisePick } from "./bank";
 import { fmtS } from "./dates";
-import type { HyroxBlock, HyroxItem, ItemUnit, SessionLog, Unit2 } from "./types";
+import type { HyroxBlock, HyroxItem, ItemUnit, LoadUnit, SessionLog } from "./types";
 
 export interface BlockView { block: HyroxBlock; derived: boolean; items: { x: HyroxItem; i: number }[] }
 
@@ -139,8 +139,8 @@ export function addBlockItem(l: SessionLog, id: string, pick: string | ExerciseP
     const base: HyroxItem = {
       round: 1, segment_index: 0, segment_type: run ? "run" : station ? "station" : "exercise", station, label: title,
       template_id: templateId, target_text: "", notes: "", rest_seconds: 0,
-      ph: { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null },
-      weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, calories: null, done: false,
+      ph: { weight_kg: null, reps: null, distance_meters: null, duration_seconds: null },
+      weight_kg: null, reps: null, distance_meters: null, duration_seconds: null, done: false,
     };
     base.unit = itemUnit(base, true);
     const open = opts.live ? rs.map((row, r) => (row.length === 0 || row.some((x) => !x.done) ? r : -1)).filter((r) => r >= 0) : rs.map((_, r) => r);
@@ -149,18 +149,19 @@ export function addBlockItem(l: SessionLog, id: string, pick: string | ExerciseP
   });
 }
 
-type ItemPatch = Partial<Pick<HyroxItem, "label" | "template_id" | "unit" | "unit2" | "each_side" | "target_text" | "rest_seconds" | "notes">>;
+type ItemPatch = Partial<Pick<HyroxItem, "label" | "template_id" | "unit" | "max_of" | "cap_seconds" | "load_unit" | "each_side" | "target_text" | "rest_seconds" | "notes">>;
 
-/** Same change on the k-th item of every round. A new unit clears the amounts of the old one (no phantom reps). */
+/** Same change on the k-th item of every round. A new unit clears the amounts of the old one (no phantom reps);
+ *  leaving max drops what it counts and its cap. */
 export function updateBlockItem(l: SessionLog, id: string, k: number, patch: ItemPatch, now: string): SessionLog {
   return edit(l, now, (c) => {
     for (const row of rows(c, id)) {
       const x = row[k];
       if (!x) continue;
       if (patch.unit && patch.unit !== itemUnit(x, true)) {
-        Object.assign(x, { reps: null, distance_meters: null, duration_seconds: null, calories: null });
-        Object.assign(x.ph, { reps: null, distance_meters: null, duration_seconds: null, calories: null });
-        if (!patch.unit2) delete x.unit2; // the second measure goes back to the default of the new first one
+        Object.assign(x, { reps: null, distance_meters: null, duration_seconds: null });
+        Object.assign(x.ph, { reps: null, distance_meters: null, duration_seconds: null });
+        if (patch.unit !== "max") { delete x.max_of; delete x.cap_seconds; }
       }
       Object.assign(x, patch);
     }
@@ -171,9 +172,27 @@ export function removeBlockItem(l: SessionLog, id: string, k: number, now: strin
   return edit(l, now, (c) => put(c, id, rows(c, id).map((row) => row.filter((_, j) => j !== k))));
 }
 
-const AMOUNT_FIELD: Record<ItemUnit, "reps" | "duration_seconds" | "distance_meters" | "calories" | null> = {
-  reps: "reps", seconds: "duration_seconds", distance: "distance_meters", calories: "calories", max: null,
+const AMOUNT_FIELD: Record<ItemUnit, "reps" | "duration_seconds" | "distance_meters" | null> = {
+  reps: "reps", seconds: "duration_seconds", distance: "distance_meters", max: null,
 };
+
+/** A typed amount: reps a whole number; a time "1:30", "90" (seconds), "1m30s", "1min30", "2min", "45s"; a distance
+ *  "1000", "1000m", "1.5km", "2k". null when it can't be read or is not above 0. */
+export function parseAmount(u: Exclude<ItemUnit, "max">, text: string): number | null {
+  const t = text.trim().toLowerCase();
+  let v: number | null = null;
+  if (u === "reps") v = /^\d+$/.test(t) ? Number(t) : null;
+  else if (u === "distance") {
+    const m = t.match(/^(\d+(?:[.,]\d+)?)\s*(m|km|k)?$/);
+    v = m ? Math.round(Number(m[1].replace(",", ".")) * (m[2] && m[2] !== "m" ? 1000 : 1)) : null;
+  } else if (/^\d+$/.test(t)) v = Number(t);
+  else if (/^\d+:\d{1,2}$/.test(t)) { const [a, b] = t.split(":").map(Number); v = a * 60 + b; }
+  else {
+    const m = t.match(/^(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s?(?:ec)?)?$/);
+    v = m && (m[1] || m[2]) ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : null;
+  }
+  return v != null && Number.isFinite(v) && v > 0 ? v : null;
+}
 
 /** One value for every round, or one per round ("21,15,9"); the last value repeats for later rounds. More values
  *  than rounds add the rounds (ENDUR "21,15,9" = 3 rounds). */
@@ -200,8 +219,32 @@ export function amountsText(l: SessionLog, id: string, k: number): string {
   return vals.every((v) => v === vals[0]) ? String(vals[0]) : vals.map((v) => v ?? "").join(",");
 }
 
-export function setItemKg(l: SessionLog, id: string, k: number, kg: number | null, now: string): SessionLog {
-  return edit(l, now, (c) => { for (const row of rows(c, id)) if (row[k]) row[k].weight_kg = kg; });
+const KG_PER_LB = 0.45359237;
+/** A weight typed in kg or lbs → kg; kg → the unit it is shown in. */
+export const toKg = (v: number, u: LoadUnit | undefined) => (u === "lbs" ? Math.round(v * KG_PER_LB * 100) / 100 : v);
+export const fromKg = (kg: number | null | undefined, u: LoadUnit | undefined): number | null =>
+  kg == null ? null : u === "lbs" ? Math.round((kg / KG_PER_LB) * 10) / 10 : kg;
+
+/** The weight (right box) on every round, typed in the item's unit (kg or lbs); stored in kg. */
+export function setLoad(l: SessionLog, id: string, k: number, v: number | null, now: string): SessionLog {
+  return edit(l, now, (c) => { for (const row of rows(c, id)) if (row[k]) row[k].weight_kg = v == null ? null : toKg(v, row[k].load_unit); });
+}
+
+/** The weight in the item's unit (typed, else planned): 9.07 kg in lbs → 20. */
+export function loadOf(x: HyroxItem): number | null {
+  return fromKg(x.weight_kg ?? x.ph.weight_kg, x.load_unit);
+}
+
+/** "6 kg", "20 lbs"; "" when none. */
+export function loadText(x: HyroxItem): string {
+  const v = loadOf(x);
+  return v ? `${v} ${x.load_unit ?? "kg"}` : "";
+}
+
+/** "max reps", "max reps in 1:00", "max time", "max distance in 2:00". */
+export function maxWord(x: HyroxItem): string {
+  const of = x.max_of === "seconds" ? "time" : x.max_of ?? "reps";
+  return `max ${of}${x.cap_seconds ? ` in ${fmtS(x.cap_seconds)}` : ""}`;
 }
 
 /** Rest after item i: the block's rest when it ends a round of its block, else its own; none after the last item. */
@@ -221,60 +264,23 @@ export function skipBlock(l: SessionLog, id: string, now: string): SessionLog {
   return edit(l, now, (c) => { for (const x of c.payload.items ?? []) if (x.block_id === id && !x.done) x.done = true; });
 }
 
-const UNIT_WORD: Record<ItemUnit, string> = { reps: "reps", seconds: "", distance: "m", calories: "cal", max: "max reps" };
+const UNIT_WORD: Record<ItemUnit, string> = { reps: "reps", seconds: "", distance: "m", max: "" };
 /** As ENDUR says it: 300 → "5 min", 90 → "90 s". */
 const timeWord = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 
-/** The exercise line of a block, ENDUR style: "21, 15, 9 reps · 6 kg · Pro weight", "5 min", "1000 m", "max reps". */
+/** The exercise line of a block, ENDUR style: "21, 15, 9 reps · 6 kg · Pro weight", "5 min", "1000 m", "max reps in 1:00". */
 export function amountLine(l: SessionLog, id: string, k: number): string {
   const x = rows(withBlocks(l), id)[0]?.[k];
   if (!x) return "";
   const u = itemUnit(x, true);
   const vals = amountsText(l, id, k).split(",").filter(Boolean).map(Number);
-  const amount = u === "max" ? "max reps" : !vals.length ? "" : u === "seconds" ? vals.map(timeWord).join(", ")
+  const amount = u === "max" ? maxWord(x) : !vals.length ? "" : u === "seconds" ? vals.map(timeWord).join(", ")
     : `${vals.join(", ")} ${UNIT_WORD[u]}`;
-  return [amount, secondText(x), x.target_text].filter(Boolean).join(" · ");
+  return [amount, loadText(x), x.target_text].filter(Boolean).join(" · ");
 }
 
-/** The right box by default: a load for reps (when the exercise takes one), the time for a distance, else none. */
-export function itemUnit2(x: HyroxItem, bankKind?: string | null): Unit2 {
-  if (x.unit2) return x.unit2;
-  const u = itemUnit(x, true);
-  if (u === "distance") return "seconds";
-  if (u === "seconds" || u === "calories") return "none";
-  return hasLoad(x, bankKind) ? "kg" : "none";
-}
-
-const UNIT2_FIELD: Record<Unit2, "weight_kg" | "duration_seconds" | "distance_meters" | "calories" | null> = {
-  kg: "weight_kg", seconds: "duration_seconds", distance: "distance_meters", calories: "calories", none: null,
-};
-
-/** The right box's value (the same every round). */
-export function setAmount2(l: SessionLog, id: string, k: number, v: number | null, now: string): SessionLog {
-  return edit(l, now, (c) => {
-    for (const row of rows(c, id)) {
-      const x = row[k];
-      const f = x && UNIT2_FIELD[itemUnit2(x)];
-      if (f) x[f] = v;
-    }
-  });
-}
-
-export function amount2(x: HyroxItem): number | null {
-  const f = UNIT2_FIELD[itemUnit2(x)];
-  return f ? x[f] ?? x.ph[f] ?? null : null;
-}
-
-/** "6 kg", "4:00", "500 m", "20 cal" for the right box; "" when none. */
-function secondText(x: HyroxItem): string {
-  const v = amount2(x);
-  if (!v) return "";
-  const u2 = itemUnit2(x);
-  return u2 === "kg" ? `${v} kg` : u2 === "seconds" ? fmtS(v) : u2 === "distance" ? `${v} m` : u2 === "calories" ? `${v} cal` : "";
-}
-
-/** Block time in minutes, as ENDUR shows it: EMOM = interval × rounds, AMRAP = the cap, else the time amounts of
- *  every round + the rests between rounds; null when an exercise has no time. */
+/** Block time in minutes, as ENDUR shows it: EMOM = interval × rounds, AMRAP = the cap, else the time amounts (a
+ *  max: its cap) of every round + the rests between rounds; null when an exercise has no time. */
 export function blockMinutes(l: SessionLog, id: string): number | null {
   const c = withBlocks(l);
   const b = c.payload.blocks?.find((x) => x.id === id);
@@ -285,7 +291,8 @@ export function blockMinutes(l: SessionLog, id: string): number | null {
   if (!rs.length || !rs[0].length) return null;
   let secs = 0;
   for (const row of rs) for (const x of row) {
-    const t = itemUnit(x, true) === "seconds" ? x.duration_seconds ?? x.ph.duration_seconds ?? null : null;
+    const u = itemUnit(x, true);
+    const t = u === "seconds" ? x.duration_seconds ?? x.ph.duration_seconds ?? null : u === "max" ? x.cap_seconds ?? null : null;
     if (!t) return null;
     secs += t;
   }
@@ -306,11 +313,11 @@ export function hasLoad(x: HyroxItem, bankKind?: string | null): boolean {
   return !NO_LOAD_NAME.test(x.label.trim());
 }
 
-/** One item's line (one round, live): "21 reps · 6 kg", "1000 m · 4:00 · @2k+10\"", "5 min", "max reps". */
+/** One item's line (one round, live): "21 reps · 6 kg", "1000 m · @2k+10\"", "5 min", "max reps in 1:00". */
 export function itemLine(x: HyroxItem): string {
   const u = itemUnit(x, true);
   const f = AMOUNT_FIELD[u];
   const v = f ? x[f] ?? x.ph[f] ?? null : null;
-  const amount = u === "max" ? "max reps" : v == null ? "" : u === "seconds" ? timeWord(v) : `${v} ${UNIT_WORD[u]}`;
-  return [amount, secondText(x), x.target_text].filter(Boolean).join(" · ");
+  const amount = u === "max" ? maxWord(x) : v == null ? "" : u === "seconds" ? timeWord(v) : `${v} ${UNIT_WORD[u]}`;
+  return [amount, loadText(x), x.target_text].filter(Boolean).join(" · ");
 }

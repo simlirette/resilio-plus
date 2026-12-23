@@ -184,10 +184,11 @@ describe("planning targets", () => {
 
 describe("block item targets", () => {
   const T = "2026-12-01T08:00:00.000Z";
-  it("itemPlanTarget reads the unit: time, calories, max, each side, note", () => {
+  it("itemPlanTarget reads the unit: time, max, each side, lbs, note", () => {
     const base = addItem(newSelfPlan("2026-12-03", "x_h", T, "hyrox", ""), "Bench Press", T).payload.items![0];
     expect(itemPlanTarget({ ...base, unit: "seconds", duration_seconds: 20, each_side: true })).toBe("0:20 · each side");
-    expect(itemPlanTarget({ ...base, unit: "calories", calories: 12 })).toBe("12 cal");
+    expect(itemPlanTarget({ ...base, unit: "max", max_of: "reps", cap_seconds: 60 })).toBe("max reps in 1:00");
+    expect(itemPlanTarget({ ...base, unit: "reps", reps: 10, weight_kg: 9.07, load_unit: "lbs" })).toBe("20 lbs · 10 reps");
     expect(itemPlanTarget({ ...base, unit: "max", target_text: "unbroken" })).toBe("max reps · unbroken");
     expect(itemPlanTarget({ ...base, unit: "reps", reps: 15, weight_kg: 40, target_text: "RPE 7" })).toBe("40 kg · 15 reps · RPE 7");
   });
