@@ -356,7 +356,10 @@ class LiftAdherenceReport(BaseModel):
 
 
 def adherence(planned: list, workouts: list[HevyWorkout], week_number: Optional[int] = None) -> LiftAdherenceReport:
-    """Pair planned sessions with Hevy workouts (same day first, ±1 day if exercises overlap)."""
+    """Pair planned sessions with Hevy workouts (same day first, ±1 day if exercises overlap).
+
+    A HYROX app session's exercises count in volume, but the session is never a planned lift done (nor unplanned)."""
+    workouts = [w for w in workouts if w.kind != "hyrox"]
     candidates = []
     for i, s in enumerate(planned):
         planned_ids = {e.exercise_template_id for e in s.exercises}

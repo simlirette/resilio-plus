@@ -53,7 +53,9 @@ def lift_sync_command(
     """Pull logged lifting into data/lifting/: HYROX app logs (and Hevy if enabled).
 
     The app's done strength logs are written in the Hevy workout format, so history,
-    progression, adherence and volume keep working. Hevy is read only with
+    progression, adherence and volume keep working. Done HYROX sessions add the exercises
+    of their blocks (not runs or stations), tagged kind: hyrox: volume and history count
+    them, lift adherence does not. Hevy is read only with
     lifting.hevy_enabled: true (config/settings.yaml) or RESILIO_HEVY_ENABLED=1.
 
     Examples:

@@ -69,6 +69,8 @@ class HevyWorkout(BaseModel):
     duration_seconds: Optional[int] = None  # whole workout, Start -> Finish
     rpe: Optional[float] = None
     flag_for_coach: Optional[bool] = None
+    # "hyrox": the strength exercises of a HYROX app session (volume and history count them; lift adherence does not).
+    kind: Optional[str] = None
 
     @property
     def local_date(self) -> date:

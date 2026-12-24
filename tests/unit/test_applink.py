@@ -331,6 +331,135 @@ def test_adherence_counts_an_app_session(tmp_path):
     assert rep.sessions[0].exercises[0].sets_done == 2  # the warm-up set is not a working set
 
 
+# ------------------------------------------------------------------ HYROX app logs → lifting volume
+
+
+def _it(label, kind="exercise", rnd=1, done=True, ex_id=None, st=1, tid=None, reps=None, kg=None, dur=None, dist=None,
+        section=None, block="b1"):
+    return {"segment_type": kind, "round": rnd, "segment_index": 0, "block_id": block, "ex_id": ex_id, "set": st,
+            "template_id": tid, "label": label, "station": None, "section": section, "reps": reps, "weight_kg": kg,
+            "duration_seconds": dur, "distance_meters": dist, "done": done}
+
+
+def _hyrox_log(items, **kw) -> dict:
+    return _log(id="x_h1", planned_session_id=None, kind="hyrox", title="Engine",
+                payload={"duration_seconds": 2400, "items": items}, **kw)
+
+
+def test_hyrox_log_exports_its_done_exercise_sets_only():
+    w = log_to_workout(_hyrox_log([
+        _it("Air Squats", tid="b_air_squats", dur=20, section="warmup", block="w"),  # coach warm-up item: not exported
+        _it("Run", kind="run", dist=1000, dur=290),
+        _it("Wall Balls", kind="station", reps=20, kg=6),
+        _it("Burpees", kind="prep", reps=10),
+        _it("Goblet Squat", ex_id="e1", st=1, tid="3D0C7C75", reps=10, kg=24),
+        _it("Goblet Squat", ex_id="e1", st=2, tid="3D0C7C75", reps=8, kg=24),
+        _it("Push Up", ex_id="e2", tid="b_push_up", reps=15),
+        _it("Goblet Squat", rnd=2, ex_id="e1", st=1, tid="3D0C7C75", reps=10, kg=24),
+        _it("Goblet Squat", rnd=2, ex_id="e1", st=2, tid="3D0C7C75", reps=8, kg=24, done=False),
+        _it("Push Up", rnd=2, ex_id="e2", tid="b_push_up", reps=12),
+        _it("Lunge", ex_id="e3", tid="b_lunge", reps=10, done=False),  # never done: no exercise
+    ]))
+    assert w is not None and w.kind == "hyrox" and w.source == "app" and w.id == "x_h1"
+    assert [(e.title, e.exercise_template_id) for e in w.exercises] == [("Goblet Squat", "3D0C7C75"), ("Push Up", "b_push_up")]
+    squat, push = w.exercises
+    assert [(s.reps, s.weight_kg) for s in squat.sets] == [(10, 24), (8, 24), (10, 24)]  # each done set, every round
+    assert [s.index for s in squat.sets] == [0, 1, 2] and all(s.type == "normal" for s in squat.sets)
+    assert [s.reps for s in push.sets] == [15, 12] and push.sets[0].weight_kg is None
+    assert w.duration_seconds == 2400
+
+
+def _blk(bid, name, section="main"):
+    return {"id": bid, "name": name, "section": section, "rounds": 1, "rest_seconds": 0, "optional": True, "type": "normal"}
+
+
+@pytest.mark.parametrize("name", ["Warm-up", "warm up", "WARMUP", "Run warm-up", "Cool-down", "Cool down", "cooldown"])
+def test_warm_up_and_cool_down_blocks_never_count_by_their_name(name):
+    log = _hyrox_log([_it("Air Squats", ex_id="e1", tid="b_air_squats", reps=20, block="w"),
+                      _it("Push Up", ex_id="e2", tid="b_push_up", reps=15, block="m")])
+    log["payload"]["blocks"] = [_blk("w", name), _blk("m", "Workout")]
+    assert [e.title for e in log_to_workout(log).exercises] == ["Push Up"]
+
+
+@pytest.mark.parametrize("section", ["warmup", "cooldown"])
+def test_warm_up_and_cool_down_blocks_never_count_by_their_section(section):
+    log = _hyrox_log([_it("Air Squats", ex_id="e1", tid="b_air_squats", reps=20, block="w")])
+    log["payload"]["blocks"] = [_blk("w", "Prime", section)]
+    assert log_to_workout(log) is None
+
+
+@pytest.mark.parametrize("name", ["Workout", "Strength", "Upper body", "Warmth drills"])
+def test_other_blocks_count(name):
+    log = _hyrox_log([_it("Push Up", ex_id="e2", tid="b_push_up", reps=15, block="m")])
+    log["payload"]["blocks"] = [_blk("m", name)]
+    assert [e.title for e in log_to_workout(log).exercises] == ["Push Up"]
+
+
+def test_hyrox_log_without_ex_ids_groups_by_block_and_name():
+    w = log_to_workout(_hyrox_log([
+        _it("KB Swing", rnd=1, tid="b_kb_swing", reps=15, kg=16),
+        _it("KB Swing", rnd=2, tid="b_kb_swing", reps=15, kg=16),
+        _it("KB Swing", rnd=1, tid="b_kb_swing", reps=20, kg=16, block="b2"),
+    ]))
+    assert w is not None and [(e.title, len(e.sets)) for e in w.exercises] == [("KB Swing", 2), ("KB Swing", 1)]
+
+
+@pytest.mark.parametrize("items", [[], [_it("Run", kind="run", dist=1000)], [_it("Push Up", tid="b_push_up", reps=5, done=False)]])
+def test_hyrox_log_without_a_done_exercise_writes_no_file(items, tmp_path):
+    assert log_to_workout(_hyrox_log(items)) is None
+    summary = sync_app_logs([_hyrox_log(items)], LiftingStore(tmp_path))
+    assert (summary.hyrox_without_exercises, summary.skipped_not_done, summary.total_app_workouts) == (1, 0, 0)
+
+
+def test_a_hyrox_payload_never_exports_strength_exercises():
+    log = _hyrox_log([_it("Push Up", tid="b_push_up", reps=5)])
+    log["payload"]["exercises"] = [{"template_id": "X", "title": "Stray", "sets": [_set(10, 10)]}]
+    assert [e.title for e in log_to_workout(log).exercises] == ["Push Up"]
+
+
+def test_hyrox_workout_file_is_tagged_and_removed_when_the_log_is_reopened(tmp_path):
+    store = LiftingStore(tmp_path)
+    log = _hyrox_log([_it("Push Up", ex_id="e2", tid="b_push_up", reps=15)])
+    assert sync_app_logs([log], store).added == 1
+    path = tmp_path / "workouts" / "2026-11" / "x_h1.yaml"
+    assert "kind: hyrox" in path.read_text(encoding="utf-8")
+    assert sync_app_logs([{**log, "status": "in_progress"}], store).removed == 1 and not path.exists()
+
+
+def test_strength_files_carry_no_kind(tmp_path):
+    store = LiftingStore(tmp_path)
+    sync_app_logs([_log()], store)
+    assert "kind:" not in (tmp_path / "workouts" / "2026-11" / "log_s_1.yaml").read_text(encoding="utf-8")
+
+
+def test_lift_adherence_never_pairs_a_hyrox_workout_with_a_planned_lift(tmp_path):
+    from types import SimpleNamespace
+
+    store = LiftingStore(tmp_path)
+    sync_app_logs([_hyrox_log([_it("Goblet Squat", ex_id="e1", tid="3D0C7C75", reps=10, kg=24)])], store)
+    planned = [SimpleNamespace(date=date(2026, 11, 30), title="Legs + abs", exercises=[
+        SimpleNamespace(exercise_template_id="3D0C7C75", title="Goblet Squat", sets=2, rep_range=[6, 8], load_kg=32.0)])]
+    rep = adherence(planned, store.load_workouts(), week_number=1)
+    assert rep.sessions[0].status == "missed" and rep.unplanned_workouts == []
+
+
+def test_hyrox_strength_sets_count_in_weekly_volume_by_bank_kind(tmp_path):
+    from resilio.core.lifting.analysis import weekly_volume
+    from resilio.core.lifting.bank import BankExercise
+    from resilio.core.lifting.catalog import build_catalog
+
+    rows = [BankExercise(id="b_push_up", name="Push Up", primary_muscle="chest", other_muscles=["triceps"]),
+            BankExercise(id="b_hip_circle", name="Hip Circles", primary_muscle="glutes", kind="mobility")]
+    cat = build_catalog({r.id: r.as_template() for r in rows})
+    w = log_to_workout(_hyrox_log([
+        _it("Push Up", ex_id="e1", tid="b_push_up", reps=15), _it("Push Up", rnd=2, ex_id="e1", tid="b_push_up", reps=12),
+        _it("Hip Circles", ex_id="e2", tid="b_hip_circle", dur=30),
+    ]))
+    rep = weekly_volume([w], cat, date(2026, 11, 30))
+    sets = {g.group: g.hard_sets for g in rep.groups}
+    assert sets["chest"] == 2 and sets["triceps"] == 1.0 and sets.get("glutes", 0) == 0
+
+
 # ------------------------------------------------------------------ gate signals
 
 
