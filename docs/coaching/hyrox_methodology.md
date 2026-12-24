@@ -77,6 +77,10 @@ lunges (H16). Technique cues are tier E: starting points, not rules.
   RowErg 0.90/0.40 (systemic / lower body). Calibrate with real RPE and next-day run quality.
 - Station work adds hard sets to lifting volume (1 per segment per round; secondary muscles 0.5).
   Work also logged in Hevy on the same day counts once.
+- The other exercises of a HYROX app session's blocks (strength moves, drills) reach `lift volume` through
+  `resilio lift sync`: one done set = one hard set, muscles from the exercise bank (warm-up, mobility and cardio
+  rows add none). Warm-up and cool-down blocks never count (marked so or named so). They are never a planned
+  lift done in `lift adherence`.
 - Strava sessions named with a HYROX keyword (`hyrox`, `sled`, `wall ball`, `ski erg`, `sim`, `brick`, …)
   get HYROX types; runs always stay runs.
 

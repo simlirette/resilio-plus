@@ -15,7 +15,7 @@ from resilio.core.applink.client import AppLinkError, SupabaseRest, connect
 from resilio.core.applink.logs import (
     AppLogSyncSummary,
     AppWeekSignals,
-    fetch_app_strength_logs,
+    fetch_app_lift_logs,
     fetch_moves,
     fetch_week_logs,
     moved_sessions,
@@ -165,10 +165,10 @@ def push_to_app(
 
 
 def sync_app_lifting() -> Union[AppLogSyncSummary, AppError]:
-    """App strength logs (done) → data/lifting/workouts, Hevy format."""
+    """App strength and HYROX logs (done) → data/lifting/workouts, Hevy format (HYROX: its exercises only)."""
     try:
         db, athlete_id = _connect()
-        logs = fetch_app_strength_logs(db, athlete_id)
+        logs = fetch_app_lift_logs(db, athlete_id)
     except AppLinkError as exc:
         return _err(exc)
     return sync_app_logs(logs, _store())

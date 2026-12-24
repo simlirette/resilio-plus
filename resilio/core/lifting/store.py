@@ -54,7 +54,7 @@ def is_app_workout_id(workout_id: str) -> bool:
     return workout_id.startswith(APP_ID_PREFIXES)
 
 
-_APP_WORKOUT_FIELDS = ("source", "planned_session_id", "duration_seconds", "rpe", "flag_for_coach")
+_APP_WORKOUT_FIELDS = ("source", "planned_session_id", "duration_seconds", "rpe", "flag_for_coach", "kind")
 
 
 def _workout_doc(workout: HevyWorkout) -> dict:

@@ -462,7 +462,7 @@ false` in `config/settings.yaml`); its history stays in `data/lifting/workouts` 
 **Data and profile**
 
 ```bash
-resilio lift sync                          # HYROX app logs (done strength sessions) → data/lifting/
+resilio lift sync                          # HYROX app logs (done strength + HYROX sessions) → data/lifting/
                                            # (Hevy format; + Hevy itself only when the flag is on)
 resilio lift profile get                   # goal, gym days, split, rep ranges, RIR, protected exercises
 resilio lift templates search "<name>"     # exercise template ids (Hevy ids, cached catalog)
@@ -474,6 +474,10 @@ resilio lift progression --exercise "<name>"
 App workouts are stored as `data/lifting/workouts/YYYY-MM/log_<planned id>.yaml` (or `x_<uuid>`
 for an extra session) with `source: app`, `section` per exercise and `duration_seconds`. Only sets
 the athlete finished are written; a discarded or reopened log removes its file on the next sync.
+A done HYROX session adds only its block exercises (not runs, stations or prep), one done set each, with
+`kind: hyrox`: they count in `lift volume` and history (the bank kind decides: warm-up, mobility and cardio
+rows add no muscle), never in `lift adherence`. Warm-up and cool-down blocks never count (marked so, or
+named "Warm-up" / "Cool-down": the athlete's own blocks are plain blocks, the name says it). Station sets keep their own rule (planned HYROX sessions).
 
 **Planning** (macro-plan-create → weekly-plan-generate → weekly-plan-apply)
 

@@ -122,7 +122,8 @@ Exercises tied to the athlete's history stay in every week unless the athlete re
 
 - `resilio lift sync`, then `resilio lift adherence --week N`: sessions done, sets done vs planned,
   reps vs range, loads vs prescribed.
-- `resilio lift volume --week-start <Monday>`: actual hard sets per muscle.
+- `resilio lift volume --week-start <Monday>`: actual hard sets per muscle (includes the strength exercises
+  of HYROX app sessions and HYROX station sets).
 - Signals to act on: sessions repeatedly moved or missed (fix the schedule, not the athlete),
   reps below range two sessions in a row (hold or reduce load), heavy-legs complaints before
   quality runs (move legs or cut lower-body sets), unmapped exercises (classify them).
