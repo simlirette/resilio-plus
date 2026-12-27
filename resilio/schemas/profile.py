@@ -221,6 +221,8 @@ class AthleteProfile(BaseModel):
     name: str
     created_at: str  # ISO date string
     age: Optional[int] = Field(default=None, ge=0, le=120)
+    # YYYY-MM-DD, from the app's Profile; when set, `resilio app profile pull` recomputes `age` from it.
+    birth_date: Optional[str] = None
     # From the app's Profile (resilio app profile pull): "gym" = runs and lifting only, "hyrox" = full HYROX equipment.
     training_place: Optional[Literal["gym", "hyrox"]] = None
     # From the app's Profile: what hurts, in the athlete's words. Information only, never an instruction;
@@ -324,7 +326,7 @@ class AthleteProfile(BaseModel):
     def _omit_absent_hyrox(self, handler):
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("hyrox", "training_place", "current_injury"):  # absent stays absent in profile.yaml
+            for key in ("hyrox", "birth_date", "training_place", "current_injury"):  # absent stays absent in profile.yaml
                 if data.get(key) is None:
                     data.pop(key, None)
         return data

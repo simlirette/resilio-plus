@@ -10,13 +10,19 @@ export const DAY_LETTER: Record<Day, string> = { monday: "M", tuesday: "T", wedn
 export type Place = "gym" | "hyrox";
 export const PLACE_LABEL: Record<Place, string> = { gym: "Normal gym", hyrox: "HYROX equipment" };
 
+export type WeightUnit = "kg" | "lbs";
+export const LB_KG = 0.45359237;
+
 export interface ProfileRow {
   athlete_id: string;
-  age: number | null;
+  /** YYYY-MM-DD; the age is worked out from it every day. */
+  birth_date: string | null;
   train_days: string[] | null;
   max_session_min: number | null;
   training_place: Place | null;
   injury: string;
+  /** The unit the athlete types and reads body weight in (stored in kg). */
+  weight_unit: WeightUnit;
   updated_at: string;
 }
 export interface Weight { day: string; kg: number }
@@ -26,11 +32,21 @@ export const INJURY_MAX = 300;
 
 // ---------------------------------------------------------------- rows
 
-export const ageText = (age: number | null | undefined) => (age == null ? "Add" : String(age));
+/** Whole years on `today` (a 29 Feb birthday counts on 1 Mar in other years). */
+export function ageOn(birth: string, today: string): number {
+  const [by, bm, bd] = birth.split("-").map(Number), [ty, tm, td] = today.split("-").map(Number);
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+export const ageText = (birth: string | null | undefined, today: string) => (birth ? String(ageOn(birth, today)) : "Add");
 
-const kgText = (kg: number) => `${Number.isInteger(kg) ? kg : kg.toFixed(1)} kg`;
-export function weightRow(w: Weight | null): { date: string | null; value: string } {
-  return w ? { date: shortDate(w.day), value: kgText(Number(w.kg)) } : { date: null, value: "Add" };
+/** The weight in the unit, to one decimal, without a trailing ".0" ("" when missing). */
+export function weightText(kg: number | null | undefined, unit: WeightUnit): string {
+  if (kg == null) return "";
+  const v = Math.round((unit === "lbs" ? kg / LB_KG : kg) * 10) / 10;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+export function weightRow(w: Weight | null, unit: WeightUnit): { date: string | null; value: string } {
+  return w ? { date: shortDate(w.day), value: `${weightText(Number(w.kg), unit)} ${unit}` } : { date: null, value: "Add" };
 }
 
 export function trainingText(p: Pick<ProfileRow, "train_days" | "max_session_min"> | null): string {
@@ -50,17 +66,22 @@ export function injuryText(s: string | null | undefined): string {
 
 // ---------------------------------------------------------------- windows
 
-export type Parsed = { ok: true; value: number } | { ok: false; error: string };
+export type Parsed<T = number> = { ok: true; value: T } | { ok: false; error: string };
 
-export function parseAge(s: string): Parsed {
+/** A real calendar date that makes the athlete 13 to 100 today. */
+export function parseBirthday(s: string, today: string): Parsed<string> {
   const t = s.trim();
-  const n = /^\d+$/.test(t) ? Number(t) : NaN;
-  return n >= 13 && n <= 100 ? { ok: true, value: n } : { ok: false, error: "Enter a whole number from 13 to 100." };
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(t) && toIso(parseIso(t)) === t;
+  const age = real ? ageOn(t, today) : NaN;
+  return age >= 13 && age <= 100 ? { ok: true, value: t } : { ok: false, error: "Choose a birthday that makes you 13 to 100." };
 }
 
-export function parseKg(s: string): Parsed {
+/** Body weight typed in kg or lbs (comma or point, one decimal) → kg with 2 decimals (35-200 kg). */
+export function parseWeight(s: string, unit: WeightUnit): Parsed {
   const t = s.trim().replace(",", ".");
   const n = /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t) * 10) / 10 : NaN;
+  if (unit === "lbs")
+    return n >= 78 && n <= 440 ? { ok: true, value: Math.round(n * LB_KG * 100) / 100 } : { ok: false, error: "Enter a weight from 78 to 440 lbs." };
   return n >= 35 && n <= 200 ? { ok: true, value: n } : { ok: false, error: "Enter a weight from 35 to 200 kg." };
 }
 

@@ -92,3 +92,19 @@
   .pf-watch .btn-1, .pf-watch .btn-2 { flex: none; width: 100%; }
   .pf-lead { font-size: 14px; line-height: 1.45; color: var(--text-2); }
 }
+
+@layer components {
+  /* Birthday (date picker) and the kg / lbs switch (athlete's request 2026-12-27). */
+  .pf-date {
+    min-width: 220px; height: 56px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg);
+    color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; color-scheme: dark;
+  }
+  .pf-date:focus, .pf-date:focus-visible { outline: none; border-color: var(--text-2); }
+  .pf-age { font-family: var(--font-display); font-weight: 700; font-size: 26px; }
+  .pf-units { display: grid; grid-template-columns: repeat(2, 72px); gap: 6px; }
+  .pf-units button {
+    height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text-2);
+    font-size: 15px; font-weight: 600;
+  }
+  .pf-units button[aria-pressed="true"] { background: var(--text); color: var(--on-accent); border-color: var(--text); }
+}

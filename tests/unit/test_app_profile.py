@@ -49,7 +49,7 @@ class ProfileDb:
 
 
 def _row(**kw):
-    row = dict(athlete_id="A", age=30, train_days=["monday", "tuesday", "thursday", "friday", "saturday"],
+    row = dict(athlete_id="A", birth_date="1996-03-01", weight_unit="kg", train_days=["monday", "tuesday", "thursday", "friday", "saturday"],
                max_session_min=90, training_place="gym", injury="", updated_at=NOW)
     row.update(kw)
     return row
@@ -103,7 +103,7 @@ def test_pull_with_no_row_creates_it_from_the_coach_profile():
     res = pull_profile(db, "A", _profile(), lifting_days={"monday"}, now=NOW)
     assert res.created is True
     assert db.upserts == [{
-        "athlete_id": "A", "age": 24, "train_days": ALL, "max_session_min": 100, "training_place": None, "injury": "", "updated_at": NOW,
+        "athlete_id": "A", "birth_date": None, "train_days": ALL, "max_session_min": 100, "training_place": None, "injury": "", "updated_at": NOW,
     }]
     assert res.profile.age == 24
     assert any("place" in n.lower() for n in res.notes)
@@ -115,11 +115,11 @@ def test_first_row_days_are_run_or_lift_days():
     c = TrainingConstraints(min_run_days_per_week=2, max_run_days_per_week=3,
                             unavailable_run_days=[Weekday.MONDAY, Weekday.TUESDAY, Weekday.SUNDAY], max_time_per_session_minutes=240)
     db = ProfileDb()
-    pull_profile(db, "A", _profile(constraints=c, age=None), lifting_days={"tuesday"}, now=NOW)
+    pull_profile(db, "A", _profile(constraints=c, age=None, birth_date="2002-05-10"), lifting_days={"tuesday"}, now=NOW)
     row = db.upserts[0]
+    assert row["birth_date"] == "2002-05-10"  # a coach birthday goes to the app
     assert row["train_days"] == ["tuesday", "wednesday", "thursday", "friday", "saturday"]
     assert row["max_session_min"] == 180  # clipped to the app's 30-180
-    assert row["age"] is None
 
 
 def test_pull_with_a_full_row_copies_it_into_the_profile():
@@ -129,7 +129,8 @@ def test_pull_with_a_full_row_copies_it_into_the_profile():
     res = pull_profile(db, "A", _profile(), lifting_days=set(), now=NOW)
     p = res.profile
     assert res.created is False and db.upserts == []
-    assert p.age == 30
+    assert p.birth_date == "1996-03-01"
+    assert p.age == 30  # worked out from the birthday on the day of the pull (27 Dec 2026)
     assert p.constraints.max_time_per_session_minutes == 90
     assert p.constraints.app_rest_days == [Weekday.WEDNESDAY, Weekday.SUNDAY]
     assert p.constraints.unavailable_run_days == []  # never overwritten
@@ -143,9 +144,9 @@ def test_empty_app_fields_never_erase_coach_values_but_an_empty_injury_clears_it
     before = _profile(training_place="gym", current_injury="old knee",
                       constraints=TrainingConstraints(min_run_days_per_week=4, max_run_days_per_week=5,
                                                       max_time_per_session_minutes=100, app_rest_days=[Weekday.SUNDAY]))
-    db = ProfileDb(_row(age=None, train_days=None, max_session_min=None, training_place=None, injury="  "))
+    db = ProfileDb(_row(birth_date=None, train_days=None, max_session_min=None, training_place=None, injury="  "))
     p = pull_profile(db, "A", before, lifting_days=set(), now=NOW).profile
-    assert p.age == 24
+    assert p.age == 24 and p.birth_date is None
     assert p.constraints.max_time_per_session_minutes == 100
     assert p.constraints.app_rest_days == [Weekday.SUNDAY]
     assert p.training_place == "gym"
@@ -180,19 +181,27 @@ def test_api_pull_saves_and_reports(monkeypatch):
     monkeypatch.setattr(api, "_lifting_days", lambda: set())
     out = api.pull_app_profile()
     assert not api.is_app_error(out)
-    assert saved and saved[0].age == 30
+    assert saved and saved[0].birth_date == "1996-03-01" and saved[0].age is not None
     assert out["created"] is False
     assert out["warnings"] and "1 run day" in out["warnings"][0]  # min 4 run days, one day left
 
 
 # ---------------------------------------------------------------- profile set → app
 
+def test_age_follows_the_birthday_every_pull():
+    from resilio.core.applink.profile import age_on
+
+    assert age_on("1996-03-01", "2026-12-27") == 30
+    assert age_on("1996-12-28", "2026-12-27") == 29
+    assert age_on("2004-02-29", "2027-02-28") == 22
+
+
 def test_push_profile_fields_upserts_only_the_given_columns():
     from resilio.core.applink.profile import push_profile_fields
 
     db = ProfileDb(_row())
-    push_profile_fields(db, "A", {"age": 31}, now=NOW)
-    assert db.upserts == [{"athlete_id": "A", "age": 31, "updated_at": NOW}]
+    push_profile_fields(db, "A", {"birth_date": "1996-03-01"}, now=NOW)
+    assert db.upserts == [{"athlete_id": "A", "birth_date": "1996-03-01", "updated_at": NOW}]
     push_profile_fields(db, "A", {"max_session_min": 240}, now=NOW)
     assert db.upserts[-1]["max_session_min"] == 180
 
@@ -202,13 +211,13 @@ def test_profile_set_updates_the_app_or_says_the_next_pull_wins(monkeypatch):
 
     db = ProfileDb(_row())
     monkeypatch.setattr(api, "_connect", lambda: (db, "A"))
-    assert api.push_app_profile_fields(age=31, max_session_minutes=None) == {"ok": True, "message": "The app profile was updated too."}
-    assert db.upserts[-1] == {"athlete_id": "A", "age": 31, "updated_at": db.upserts[-1]["updated_at"]}
+    assert api.push_app_profile_fields(birth_date="1996-03-01", max_session_minutes=None) == {"ok": True, "message": "The app profile was updated too."}
+    assert db.upserts[-1] == {"athlete_id": "A", "birth_date": "1996-03-01", "updated_at": db.upserts[-1]["updated_at"]}
     monkeypatch.setattr(api, "_connect", lambda: (ProfileDb(fail=True), "A"))
-    out = api.push_app_profile_fields(age=31, max_session_minutes=None)
+    out = api.push_app_profile_fields(birth_date=None, max_session_minutes=90)
     assert out["ok"] is False
     assert "replaced by the app's value at the next pull" in out["message"]
-    assert api.push_app_profile_fields(age=None, max_session_minutes=None) is None
+    assert api.push_app_profile_fields(birth_date=None, max_session_minutes=None) is None
 
 
 # ---------------------------------------------------------------- goal headline
@@ -274,3 +283,23 @@ def test_lifting_validation_uses_gym_days_minus_app_rest_days(monkeypatch):
     assert lp.gym_days == ["monday"] and lp.optional_days == []
     monkeypatch.setattr(lift_api, "_app_rest_days", lambda: [])
     assert lift_api._effective_lifting_profile().gym_days == ["monday", "wednesday"]
+
+
+def test_profile_set_birth_date_sets_the_age_and_sends_the_birthday(monkeypatch):
+    from typer.testing import CliRunner
+
+    from resilio.cli.commands import profile as cli
+
+    got = {}
+    monkeypatch.setattr(cli, "update_profile", lambda **f: got.update(f) or _profile(age=f.get("age"), birth_date=f.get("birth_date")))
+    sent = {}
+    import resilio.api.app as api
+
+    monkeypatch.setattr(api, "push_app_profile_fields", lambda **f: sent.update(f) or {"ok": True, "message": "The app profile was updated too."})
+    r = CliRunner().invoke(cli.app, ["set", "--birth-date", "2002-05-10"])
+    assert r.exit_code == 0, r.output
+    assert got["birth_date"] == "2002-05-10" and 13 <= got["age"] <= 100
+    assert sent == {"birth_date": "2002-05-10", "max_session_minutes": None}
+    assert "The app profile was updated too." in r.output
+    bad = CliRunner().invoke(cli.app, ["set", "--birth-date", "2020-01-01"])
+    assert bad.exit_code == 5

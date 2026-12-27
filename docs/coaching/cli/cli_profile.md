@@ -74,21 +74,23 @@ resilio profile set --detail-level detailed --coaching-style analytical --intens
 resilio profile set --weather-location "Paris, France"
 ```
 
-**App Profile:** `--age` and `--max-session-minutes` also update the athlete's row in the HYROX app (the app is the
-source for these fields). When the app can't be reached the message says so: the app's value replaces the change at
+**App Profile:** `--birth-date YYYY-MM-DD` (sets `birth_date` and `age`) and `--max-session-minutes` also update the
+athlete's row in the HYROX app; `--age` alone does not (the app works the age out from the birthday). The app is the
+source for these fields. When the app can't be reached the message says so: the app's value replaces the change at
 the next `resilio app profile pull`.
 
 ## resilio app profile pull
 
-Copy the athlete's app Profile (age, training days, longest session, place, injury) into `profile.yaml`.
+Copy the athlete's app Profile (birthday, training days, longest session, place, injury) into `profile.yaml`; `age` is
+recomputed from the birthday at every pull.
 
 ```bash
 resilio app profile pull
 ```
 
-- No row in the app yet: it is created from `profile.yaml` (age, training days = days he can run or lift, longest
+- No row in the app yet: it is created from `profile.yaml` (birthday when known, training days = days he can run or lift, longest
   session clipped to 30-180); the place stays empty.
-- Row exists: `age` → `age`, `max_session_min` → `constraints.max_time_per_session_minutes`, the days **not** selected →
+- Row exists: `birth_date` → `birth_date` and `age` (on the day of the pull), `max_session_min` → `constraints.max_time_per_session_minutes`, the days **not** selected →
   `constraints.app_rest_days`, `training_place` → `training_place` (`gym` | `hyrox`), `injury` → `current_injury`.
   An empty app field never erases a coach value; an empty injury means none.
 - `app_rest_days` is an outer limit: `unavailable_run_days`, `gym_days` and `optional_days` are never overwritten. Read

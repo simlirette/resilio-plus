@@ -222,6 +222,7 @@ def pull_app_profile() -> Union[dict, AppError]:
         "warnings": [problem] if problem else [],
         "profile": {
             "age": p.age,
+            "birth_date": p.birth_date,
             "max_time_per_session_minutes": p.constraints.max_time_per_session_minutes if p.constraints else None,
             "app_rest_days": [d.value for d in (p.constraints.app_rest_days if p.constraints else [])],
             "effective_run_days_off": [d.value for d in effective_run_days_off(p.constraints)],
@@ -231,15 +232,15 @@ def pull_app_profile() -> Union[dict, AppError]:
     }
 
 
-def push_app_profile_fields(age: Optional[int], max_session_minutes: Optional[int]) -> Optional[dict]:
-    """``resilio profile set --age / --max-session-minutes`` → the app row too. None when neither is given."""
+def push_app_profile_fields(birth_date: Optional[str], max_session_minutes: Optional[int]) -> Optional[dict]:
+    """``resilio profile set --birth-date / --max-session-minutes`` → the app row too. None when neither is given."""
     from datetime import datetime, timezone
 
     from resilio.core.applink.profile import push_profile_fields
 
     fields: dict = {}
-    if age is not None:
-        fields["age"] = age
+    if birth_date is not None:
+        fields["birth_date"] = birth_date
     if max_session_minutes is not None:
         fields["max_session_min"] = max_session_minutes
     if not fields:

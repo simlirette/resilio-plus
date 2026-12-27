@@ -3,8 +3,8 @@
 import { useState } from "react";
 import type { Conn } from "../../supabase/functions/_shared/connections";
 import {
-  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, cleanInjury, parseAge, parseKg, polarWindow, stepMinutes,
-  stravaWindow, toggleDay, validateWeek, type Day, type Place, type ProfileRow,
+  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, ageOn, cleanInjury, parseBirthday, parseWeight, polarWindow, stepMinutes,
+  stravaWindow, toggleDay, validateWeek, weightText, type Day, type Place, type ProfileRow, type WeightUnit,
 } from "../lib/profile";
 import type { WatchCode } from "../lib/watchcodes";
 import WatchCodes from "./WatchCodes";
@@ -24,31 +24,21 @@ function useSave(save: () => Promise<void>, onDone: () => void) {
   return { busy, err, setErr, run };
 }
 
-function NumberWindow({ title, initial, unit, inputMode, line, parse, save, onClose }: {
-  title: string; initial: string; unit?: string; inputMode: "numeric" | "decimal"; line: string;
-  parse: (s: string) => { ok: true; value: number } | { ok: false; error: string };
-  save: (v: number) => Promise<void>; onClose: () => void;
+/** Set once: the age is worked out from it every day. The phone's own date picker. */
+export function BirthdayWindow({ birth, today, save, onClose }: {
+  birth: string | null; today: string; save: (v: string) => Promise<void>; onClose: () => void;
 }) {
-  const [text, setText] = useState(initial);
-  const s = useSave(async () => {
-    const p = parse(text);
-    if (!p.ok) throw new Error(p.error);
-    await save(p.value);
-  }, onClose);
-  const submit = () => {
-    const p = parse(text);
-    if (!p.ok) { s.setErr(p.error); return; }
-    void s.run();
-  };
+  const [text, setText] = useState(birth ?? "");
+  const p = parseBirthday(text, today);
+  const s = useSave(async () => { if (p.ok) await save(p.value); }, onClose);
+  const submit = () => { if (!p.ok) { s.setErr(p.error); return; } void s.run(); };
   return (
-    <WindowSheet title={title} onClose={onClose} short>
+    <WindowSheet title="Birthday" onClose={onClose} short>
       <form className="pf-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <label className="pf-num">
-          <input data-autofocus aria-label={title} inputMode={inputMode} value={text} onChange={(e) => setText(e.target.value)}
-            enterKeyHint="done" autoComplete="off" />
-          {unit && <span className="u">{unit}</span>}
-        </label>
-        <span className="pf-line">{line}</span>
+        <input data-autofocus className="pf-date" type="date" aria-label="Birthday" value={text} max={today}
+          onChange={(e) => { setText(e.target.value); s.setErr(""); }} />
+        <span className="pf-age">{p.ok ? `${ageOn(p.value, today)} years old` : "\u00a0"}</span>
+        <span className="pf-line">Set it once: your age updates by itself. Used to compare your endurance in the Fitness score.</span>
         {s.err && <span className="pf-err" role="alert">{s.err}</span>}
         <button className="btn-1 pf-save" type="submit" disabled={s.busy}>{s.busy ? "SAVING…" : "SAVE"}</button>
       </form>
@@ -56,14 +46,48 @@ function NumberWindow({ title, initial, unit, inputMode, line, parse, save, onCl
   );
 }
 
-export function AgeWindow({ age, save, onClose }: { age: number | null; save: (v: number) => Promise<void>; onClose: () => void }) {
-  return <NumberWindow title="Age" initial={age == null ? "" : String(age)} inputMode="numeric" parse={parseAge} save={save} onClose={onClose}
-    line="Used to compare your endurance in the Fitness score." />;
-}
-
-export function WeightWindow({ kg, save, onClose }: { kg: number | null; save: (v: number) => Promise<void>; onClose: () => void }) {
-  return <NumberWindow title="Body weight" initial={kg == null ? "" : String(kg)} unit="kg" inputMode="decimal" parse={parseKg} save={save}
-    onClose={onClose} line="Used to compare your lifts in the Fitness score." />;
+/** Typed in kg or lbs (the choice is kept); saved in kg. */
+export function WeightWindow({ kg, unit, save, onClose }: {
+  kg: number | null; unit: WeightUnit; save: (kg: number, unit: WeightUnit) => Promise<void>; onClose: () => void;
+}) {
+  const [u, setU] = useState<WeightUnit>(unit);
+  const [text, setText] = useState(weightText(kg, unit));
+  const s = useSave(async () => {
+    const p = parseWeight(text, u);
+    if (p.ok) await save(p.value, u);
+  }, onClose);
+  const submit = () => {
+    const p = parseWeight(text, u);
+    if (!p.ok) { s.setErr(p.error); return; }
+    void s.run();
+  };
+  /** Switching the unit converts what is typed, so the same weight stays on screen. */
+  const switchTo = (next: WeightUnit) => {
+    if (next === u) return;
+    const p = parseWeight(text, u);
+    if (p.ok) setText(weightText(p.value, next));
+    setU(next);
+    s.setErr("");
+  };
+  return (
+    <WindowSheet title="Body weight" onClose={onClose} short>
+      <form className="pf-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="pf-units" role="group" aria-label="Unit">
+          {(["kg", "lbs"] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={u === k} onClick={() => switchTo(k)}>{k}</button>
+          ))}
+        </div>
+        <label className="pf-num">
+          <input data-autofocus aria-label="Body weight" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)}
+            enterKeyHint="done" autoComplete="off" />
+          <span className="u">{u}</span>
+        </label>
+        <span className="pf-line">Used to compare your lifts in the Fitness score.</span>
+        {s.err && <span className="pf-err" role="alert">{s.err}</span>}
+        <button className="btn-1 pf-save" type="submit" disabled={s.busy}>{s.busy ? "SAVING…" : "SAVE"}</button>
+      </form>
+    </WindowSheet>
+  );
 }
 
 export function WeekWindow({ p, save, onClose }: {

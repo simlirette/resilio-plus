@@ -22,7 +22,7 @@ insert into public.session_logs (athlete_id, id, date, kind, status, notes, upda
 insert into public.session_overrides (athlete_id, planned_session_id, new_date, moved_at, updated_at) values
   ('11111111-0000-4000-8000-000000000002', 'w_b', '2026-12-02', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z');
 insert into public.strava_tokens (athlete_id, refresh_token) values ('11111111-0000-4000-8000-000000000001', 'secret-a');
-insert into public.athlete_profile (athlete_id, age, injury) values ('11111111-0000-4000-8000-000000000002', 40, 'B knee');
+insert into public.athlete_profile (athlete_id, birth_date, injury) values ('11111111-0000-4000-8000-000000000002', '1986-01-01', 'B knee');
 insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000002', '2026-12-01', 90);
 
 -- ---- as athlete A ----
@@ -115,18 +115,18 @@ do $$ begin
 end $$;
 
 -- profile + body weights (phase 2): own row only, values checked, one weight per day, no delete
-insert into public.athlete_profile (athlete_id, age, train_days, max_session_min, training_place, injury)
-  values ('11111111-0000-4000-8000-000000000001', 24, '{monday,wednesday}', 90, 'gym', '');
-update public.athlete_profile set age = 25, updated_at = now() where athlete_id = '11111111-0000-4000-8000-000000000001';
+insert into public.athlete_profile (athlete_id, birth_date, train_days, max_session_min, training_place, injury)
+  values ('11111111-0000-4000-8000-000000000001', '2002-05-10', '{monday,wednesday}', 90, 'gym', '');
+update public.athlete_profile set weight_unit = 'lbs', updated_at = now() where athlete_id = '11111111-0000-4000-8000-000000000001';
 update public.athlete_profile set injury = 'hacked' where athlete_id = '11111111-0000-4000-8000-000000000002';
 insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-20', 75);
-insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-20', 74.5)
+insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-20', 74.84)
   on conflict (athlete_id, day) do update set kg = excluded.kg, updated_at = excluded.updated_at;
 do $$ begin
   if (select count(*) from public.athlete_profile) <> 1 then raise exception 'FAIL athlete_profile: A sees B'; end if;
-  if (select age from public.athlete_profile) <> 25 then raise exception 'FAIL athlete_profile: own update'; end if;
+  if (select weight_unit from public.athlete_profile) <> 'lbs' then raise exception 'FAIL athlete_profile: own update'; end if;
   if (select count(*) from public.body_weights) <> 1 then raise exception 'FAIL body_weights: A sees B or two rows a day'; end if;
-  if (select kg from public.body_weights) <> 74.5 then raise exception 'FAIL body_weights: second save did not replace'; end if;
+  if (select kg from public.body_weights) <> 74.84 then raise exception 'FAIL body_weights: second save did not replace (2 decimals)'; end if;
   begin
     insert into public.athlete_profile (athlete_id) values ('11111111-0000-4000-8000-000000000002')
       on conflict (athlete_id) do nothing;
@@ -144,8 +144,13 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    update public.athlete_profile set age = 5;
-    raise exception 'FAIL: age 5 accepted';
+    update public.athlete_profile set birth_date = '1850-01-01';
+    raise exception 'FAIL: birth date 1850 accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.athlete_profile set weight_unit = 'stone';
+    raise exception 'FAIL: weight unit stone accepted';
   exception when check_violation then null;
   end;
   begin

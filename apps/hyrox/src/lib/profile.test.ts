@@ -1,18 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAYS, ageText, cleanInjury, goalLines, injuryText, parseAge, parseKg, polarRow, polarWindow, stepMinutes, stravaRow, stravaWindow,
-  toggleDay, trainingText, validateWeek, watchRow, weightRow,
+  DAYS, ageOn, ageText, cleanInjury, goalLines, injuryText, parseBirthday, parseWeight, polarRow, polarWindow, stepMinutes, stravaRow,
+  stravaWindow, toggleDay, trainingText, validateWeek, watchRow, weightRow, weightText,
 } from "./profile";
 
 const NOW = new Date(2026, 11, 27, 9, 0); // Sun 27 Dec 2026, 09:00 local
 const at = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
 
 describe("About you rows", () => {
-  it("age: Add when missing", () => { expect(ageText(null)).toBe("Add"); expect(ageText(24)).toBe("24"); });
-  it("body weight: date + kg, one decimal only when needed", () => {
-    expect(weightRow(null)).toEqual({ date: null, value: "Add" });
-    expect(weightRow({ day: "2026-12-20", kg: 75 })).toEqual({ date: "20 Dec", value: "75 kg" });
-    expect(weightRow({ day: "2026-12-20", kg: 74.5 })).toEqual({ date: "20 Dec", value: "74.5 kg" });
+  it("age comes from the birthday, on today's date; Add when missing", () => {
+    expect(ageOn("2002-05-10", "2026-12-27")).toBe(24);
+    expect(ageOn("2002-12-27", "2026-12-27")).toBe(24); // birthday today
+    expect(ageOn("2002-12-28", "2026-12-27")).toBe(23); // tomorrow
+    expect(ageOn("2004-02-29", "2027-02-28")).toBe(22); // leap day: not yet
+    expect(ageText(null, "2026-12-27")).toBe("Add");
+    expect(ageText("2002-05-10", "2026-12-27")).toBe("24");
+  });
+  it("body weight: date + value in the chosen unit, one decimal only when needed", () => {
+    expect(weightRow(null, "kg")).toEqual({ date: null, value: "Add" });
+    expect(weightRow({ day: "2026-12-20", kg: 75 }, "kg")).toEqual({ date: "20 Dec", value: "75 kg" });
+    expect(weightRow({ day: "2026-12-20", kg: 74.5 }, "kg")).toEqual({ date: "20 Dec", value: "74.5 kg" });
+    expect(weightRow({ day: "2026-12-20", kg: 74.84 }, "lbs")).toEqual({ date: "20 Dec", value: "165 lbs" });
+    expect(weightRow({ day: "2026-12-20", kg: 75 }, "lbs").value).toBe("165.3 lbs");
+    expect(weightText(74.84, "kg")).toBe("74.8");
+    expect(weightText(74.84, "lbs")).toBe("165");
+    expect(weightText(null, "lbs")).toBe("");
   });
   it("training week", () => {
     expect(trainingText(null)).toBe("Add");
@@ -32,17 +44,25 @@ describe("About you rows", () => {
 });
 
 describe("edit windows", () => {
-  it("age: a whole number from 13 to 100", () => {
-    expect(parseAge("24")).toEqual({ ok: true, value: 24 });
-    expect(parseAge(" 100 ")).toEqual({ ok: true, value: 100 });
-    for (const bad of ["", "12", "101", "24.5", "abc"]) expect(parseAge(bad)).toEqual({ ok: false, error: "Enter a whole number from 13 to 100." });
+  it("birthday: a real date that makes you 13 to 100", () => {
+    expect(parseBirthday("2002-05-10", "2026-12-27")).toEqual({ ok: true, value: "2002-05-10" });
+    expect(parseBirthday("2013-12-27", "2026-12-27")).toEqual({ ok: true, value: "2013-12-27" }); // 13 today
+    const err = { ok: false, error: "Choose a birthday that makes you 13 to 100." };
+    expect(parseBirthday("1926-12-27", "2026-12-27")).toEqual({ ok: true, value: "1926-12-27" }); // 100
+    for (const bad of ["", "2013-12-28", "1925-12-27", "2002-02-30", "abc"]) expect(parseBirthday(bad, "2026-12-27")).toEqual(err);
   });
-  it("body weight: comma or point, one decimal, 35-200", () => {
-    expect(parseKg("75")).toEqual({ ok: true, value: 75 });
-    expect(parseKg("74,5")).toEqual({ ok: true, value: 74.5 });
-    expect(parseKg("74.56")).toEqual({ ok: true, value: 74.6 });
-    expect(parseKg("200")).toEqual({ ok: true, value: 200 });
-    for (const bad of ["", "34.9", "201", "7a", "1,2,3"]) expect(parseKg(bad)).toEqual({ ok: false, error: "Enter a weight from 35 to 200 kg." });
+  it("body weight in kg: comma or point, one decimal, 35-200", () => {
+    expect(parseWeight("75", "kg")).toEqual({ ok: true, value: 75 });
+    expect(parseWeight("74,5", "kg")).toEqual({ ok: true, value: 74.5 });
+    expect(parseWeight("74.56", "kg")).toEqual({ ok: true, value: 74.6 });
+    expect(parseWeight("200", "kg")).toEqual({ ok: true, value: 200 });
+    for (const bad of ["", "34.9", "201", "7a", "1,2,3"]) expect(parseWeight(bad, "kg")).toEqual({ ok: false, error: "Enter a weight from 35 to 200 kg." });
+  });
+  it("body weight in lbs: stored as kg (2 decimals), 78-440 lbs (inside 35-200 kg)", () => {
+    expect(parseWeight("165", "lbs")).toEqual({ ok: true, value: 74.84 });
+    expect(parseWeight("165,5", "lbs")).toEqual({ ok: true, value: 75.07 });
+    expect(parseWeight("440", "lbs")).toEqual({ ok: true, value: 199.58 });
+    for (const bad of ["", "77", "441"]) expect(parseWeight(bad, "lbs")).toEqual({ ok: false, error: "Enter a weight from 78 to 440 lbs." });
   });
   it("longest session: steps of 15 from 30 to 180; an odd value moves to the next step", () => {
     expect(stepMinutes(90, 1)).toBe(105);

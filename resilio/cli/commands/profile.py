@@ -4,6 +4,7 @@ resilio profile - Manage athlete profile.
 Get or update athlete profile fields like name, max_hr, resting_hr, etc.
 """
 
+from datetime import date
 from typing import Optional
 import os
 import subprocess
@@ -176,6 +177,9 @@ def profile_set_command(
     ctx: typer.Context,
     name: Optional[str] = typer.Option(None, "--name", help="Athlete name"),
     age: Optional[int] = typer.Option(None, "--age", help="Age in years"),
+    birth_date: Optional[str] = typer.Option(
+        None, "--birth-date", help="Birthday YYYY-MM-DD (sets the age; also sent to the app's Profile)"
+    ),
     max_hr: Optional[int] = typer.Option(None, "--max-hr", help="Maximum heart rate"),
     resting_hr: Optional[int] = typer.Option(None, "--resting-hr", help="Resting heart rate"),
     vdot: Optional[int] = typer.Option(None, "--vdot", help="VDOT (running fitness level)"),
@@ -250,6 +254,23 @@ def profile_set_command(
         fields["name"] = name
     if age is not None:
         fields["age"] = age
+    if birth_date is not None:
+        from resilio.core.applink.profile import age_on
+
+        try:
+            born_age = age_on(birth_date, date.today().isoformat())
+        except ValueError:
+            born_age = -1
+        if not 13 <= born_age <= 100:
+            envelope = create_error_envelope(
+                error_type="validation",
+                message=f"Invalid --birth-date {birth_date}: use YYYY-MM-DD, for an age of 13 to 100.",
+                data={},
+            )
+            output_json(envelope)
+            raise typer.Exit(code=5)
+        fields["birth_date"] = birth_date
+        fields["age"] = born_age
     if max_hr is not None:
         fields["max_hr"] = max_hr
     if resting_hr is not None:
@@ -378,6 +399,8 @@ def profile_set_command(
         updated_fields.append("name")
     if age is not None:
         updated_fields.append("age")
+    if birth_date is not None:
+        updated_fields.append("birth_date")
     if max_hr is not None:
         updated_fields.append("max_hr")
     if resting_hr is not None:
@@ -403,10 +426,11 @@ def profile_set_command(
 
     message = f"Updated profile fields: {', '.join(updated_fields)}"
     if not hasattr(result, "error_type"):
-        # Age and longest session also live in the app's Profile: keep the two in step.
+        # Birthday and longest session also live in the app's Profile: keep the two in step. (The age alone is
+        # not sent: the app works it out from the birthday, and the next pull recomputes it.)
         from resilio.api.app import push_app_profile_fields
 
-        app_sync = push_app_profile_fields(age=age, max_session_minutes=max_session_minutes)
+        app_sync = push_app_profile_fields(birth_date=birth_date, max_session_minutes=max_session_minutes)
         if app_sync is not None:
             message = f"{message}. {app_sync['message']}"
 

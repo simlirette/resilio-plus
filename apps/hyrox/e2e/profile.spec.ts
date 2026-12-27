@@ -20,7 +20,7 @@ const CONNS = (polar: object, strava: object) => ({ polar, strava });
 async function open(page: Page, conns: unknown = CONNS(
   { state: "connected", last_success_at: new Date(2026, 11, 27, 7, 2).toISOString() }, { state: "connected", last_success_at: null })) {
   await page.clock.setSystemTime(new Date("2026-12-27T09:00:00"));
-  await page.addInitScript(() => localStorage.removeItem("hyrox.profile.v1"));
+  await page.addInitScript(() => localStorage.removeItem("hyrox.profile.v2"));
   await page.route("**/functions/v1/wellness", (r) => r.abort());
   await page.route("**/functions/v1/connections", (r) => r.fulfill({ json: conns, headers: { "access-control-allow-origin": "*" } }));
   await signIn(page);
@@ -52,35 +52,46 @@ test("five tabs; Today has no settings button; empty profile reads Add", async (
   await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
 });
 
-test("age and body weight: save, cancel, comma decimal, twice in a day", async ({ page }) => {
+test("birthday sets the age; body weight in kg or lbs, comma decimal, twice in a day", async ({ page }) => {
   await open(page);
   await row(page, "Age").click();
-  const age = page.getByRole("dialog", { name: "Age" });
-  await age.getByRole("textbox", { name: "Age" }).fill("12");
-  await age.getByRole("button", { name: "SAVE" }).click();
-  await expect(age.getByText("Enter a whole number from 13 to 100.")).toBeVisible();
-  await age.getByRole("textbox", { name: "Age" }).fill("24");
-  await age.getByRole("button", { name: "SAVE" }).click();
-  await expect(age).toHaveCount(0);
+  const bd = page.getByRole("dialog", { name: "Birthday" });
+  await bd.getByLabel("Birthday").fill("2014-01-10"); // 12 on 27 Dec 2026
+  await bd.getByRole("button", { name: "SAVE" }).click();
+  await expect(bd.getByText("Choose a birthday that makes you 13 to 100.")).toBeVisible();
+  await bd.getByLabel("Birthday").fill("2002-05-10");
+  await expect(bd.getByText("24 years old")).toBeVisible();
+  await shot(page, "profile-birthday");
+  await bd.getByRole("button", { name: "SAVE" }).click();
+  await expect(bd).toHaveCount(0);
   await expect(row(page, "Age")).toContainText("24");
   await row(page, "Age").click();
-  await page.getByRole("dialog", { name: "Age" }).getByRole("textbox").fill("30");
-  await page.getByRole("dialog", { name: "Age" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Birthday" }).getByLabel("Birthday").fill("1990-01-01");
+  await page.getByRole("dialog", { name: "Birthday" }).getByRole("button", { name: "Close" }).click();
   await expect(row(page, "Age")).toContainText("24");
 
   await row(page, "Body weight").click();
   const bw = page.getByRole("dialog", { name: "Body weight" });
   await bw.getByRole("textbox").fill("74,5");
-  await shot(page, "profile-07-body-weight");
   await bw.getByRole("button", { name: "SAVE" }).click();
   await expect(row(page, "Body weight")).toContainText("27 Dec");
   await expect(row(page, "Body weight")).toContainText("74.5 kg");
+
+  // lbs: the typed value converts when switching, the choice is kept, the row reads in lbs
   await row(page, "Body weight").click();
-  await page.getByRole("dialog", { name: "Body weight" }).getByRole("textbox").fill("75");
-  await page.getByRole("dialog", { name: "Body weight" }).getByRole("button", { name: "SAVE" }).click();
-  await expect(row(page, "Body weight")).toContainText("75 kg");
+  await bw.getByRole("button", { name: "lbs" }).click();
+  await expect(bw.getByRole("textbox")).toHaveValue("164.2");
+  await bw.getByRole("textbox").fill("165");
+  await shot(page, "profile-07-body-weight");
+  await bw.getByRole("button", { name: "SAVE" }).click();
+  await expect(row(page, "Body weight")).toContainText("165 lbs");
   const rows = await (await rest(`body_weights?athlete_id=eq.${athlete}&select=day,kg`)).json();
-  expect(rows).toEqual([{ day: "2026-12-27", kg: 75 }]);
+  expect(rows).toEqual([{ day: "2026-12-27", kg: 74.84 }]);
+  const prof = (await (await rest(`athlete_profile?athlete_id=eq.${athlete}&select=birth_date,weight_unit`)).json())[0];
+  expect(prof).toEqual({ birth_date: "2002-05-10", weight_unit: "lbs" });
+  await row(page, "Body weight").click();
+  await expect(bw.getByRole("button", { name: "lbs" })).toHaveAttribute("aria-pressed", "true");
+  await expect(bw.getByRole("textbox")).toHaveValue("165");
 });
 
 test("training week: at least one day, steps of 15, the place", async ({ page }) => {

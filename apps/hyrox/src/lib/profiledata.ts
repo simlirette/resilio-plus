@@ -14,8 +14,8 @@ export interface ProfileData {
   codes: WatchCode[] | null;
   conns: ConnectionsBody | null;
 }
-export const PROFILE_CACHE_KEY = "hyrox.profile.v1";
-const PROFILE_COLS = "athlete_id,age,train_days,max_session_min,training_place,injury,updated_at";
+export const PROFILE_CACHE_KEY = "hyrox.profile.v2"; // v2: birth_date + weight_unit
+const PROFILE_COLS = "athlete_id,birth_date,train_days,max_session_min,training_place,injury,weight_unit,updated_at";
 const CODE_COLS = "id,label,created_at,last_used_at,revoked_at";
 
 export async function readProfile(client: SupabaseClient): Promise<ProfileData> {
@@ -44,7 +44,7 @@ export async function readConnections(client: SupabaseClient): Promise<Connectio
   } catch { return null; }
 }
 
-export type ProfilePatch = Partial<Pick<ProfileRow, "age" | "train_days" | "max_session_min" | "training_place" | "injury">>;
+export type ProfilePatch = Partial<Pick<ProfileRow, "birth_date" | "train_days" | "max_session_min" | "training_place" | "injury" | "weight_unit">>;
 
 /** Insert the row or change only the given columns. */
 export async function saveProfile(client: SupabaseClient, athleteId: string, patch: ProfilePatch): Promise<ProfileRow> {

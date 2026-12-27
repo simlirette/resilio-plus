@@ -2,7 +2,7 @@
 // coach at its next pull) and Apps and devices (status only in phase 2: no connect / disconnect buttons yet).
 import { useCallback, useState } from "react";
 import { Icon } from "../components/Icon";
-import { AgeWindow, InjuryWindow, PolarWindow, StravaWindow, WatchWindow, WeekWindow, WeightWindow } from "../components/ProfileWindows";
+import { BirthdayWindow, InjuryWindow, PolarWindow, StravaWindow, WatchWindow, WeekWindow, WeightWindow } from "../components/ProfileWindows";
 import { ageText, goalLines, injuryText, polarRow, stravaRow, trainingText, watchRow, weightRow, type RowStatus } from "../lib/profile";
 import { saveProfile, saveWeight, type ProfilePatch } from "../lib/profiledata";
 import { supabase } from "../lib/supabase";
@@ -48,7 +48,8 @@ export default function Profile({ today }: { today: string }) {
   }
   const p = data.profile;
   const goal = goalLines(plan?.goal, today);
-  const w = weightRow(data.weight);
+  const unit = p?.weight_unit ?? "kg";
+  const w = weightRow(data.weight, unit);
   const now = new Date();
   const patch = async (x: ProfilePatch) => {
     const row = await saveProfile(supabase, data.athleteId, x);
@@ -70,7 +71,7 @@ export default function Profile({ today }: { today: string }) {
 
       <h2 className="pf-h2">ABOUT YOU</h2>
       <div className="pf-card">
-        <Row label="Age" value={ageText(p?.age)} onOpen={() => setWin("age")} />
+        <Row label="Age" value={ageText(p?.birth_date, today)} onOpen={() => setWin("age")} />
         <Row label="Body weight" value={w.value} date={w.date} onOpen={() => setWin("weight")} />
         <Row label="Training week" value={trainingText(p)} onOpen={() => setWin("week")} />
         <Row label="Injuries or pain" value={injuryText(p ? p.injury : null)} onOpen={() => setWin("injury")} />
@@ -83,10 +84,11 @@ export default function Profile({ today }: { today: string }) {
         <Conn name="HYROX watch app" what="Your HYROX sessions" st={watchRow(data.codes)} onOpen={() => setWin("watch")} />
       </div>
 
-      {win === "age" && <AgeWindow age={p?.age ?? null} save={(v) => patch({ age: v })} onClose={close} />}
-      {win === "weight" && <WeightWindow kg={data.weight?.kg ?? null} onClose={close} save={async (kg) => {
+      {win === "age" && <BirthdayWindow birth={p?.birth_date ?? null} today={today} save={(v) => patch({ birth_date: v })} onClose={close} />}
+      {win === "weight" && <WeightWindow kg={data.weight?.kg ?? null} unit={unit} onClose={close} save={async (kg, u) => {
         const saved = await saveWeight(supabase, data.athleteId, today, kg);
         set((d) => ({ ...d, weight: saved }));
+        if (u !== unit) await patch({ weight_unit: u });
       }} />}
       {win === "week" && <WeekWindow p={p} save={(v) => patch(v)} onClose={close} />}
       {win === "injury" && <InjuryWindow injury={p?.injury ?? ""} save={(v) => patch({ injury: v })} onClose={close} />}
