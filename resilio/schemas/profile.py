@@ -3,7 +3,7 @@ Profile schemas - Athlete profile data models.
 """
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
-from typing import Optional, List
+from typing import List, Literal, Optional
 from datetime import date
 from enum import Enum
 import warnings
@@ -111,12 +111,15 @@ class Goal(BaseModel):
     target_date: Optional[str] = None  # ISO date string
     target_time: Optional[str] = None  # HH:MM:SS format
     division: Optional[str] = None  # HYROX only: divisions.json key, e.g. "men_open"
+    headline: Optional[str] = None  # shown in the app's Profile, e.g. "First HYROX, Men Doubles" (goal set --headline)
 
     @model_serializer(mode="wrap")
     def _omit_absent_division(self, handler):
         data = handler(self)
-        if isinstance(data, dict) and data.get("division") is None:
-            data.pop("division", None)
+        if isinstance(data, dict):
+            for key in ("division", "headline"):  # absent stays absent in profile.yaml
+                if data.get(key) is None:
+                    data.pop(key, None)
         return data
 
 
@@ -134,6 +137,20 @@ class TrainingConstraints(BaseModel):
     min_run_days_per_week: int = Field(ge=0, le=7)
     max_run_days_per_week: int = Field(ge=0, le=7)
     max_time_per_session_minutes: Optional[int] = Field(default=90, ge=0)
+    app_rest_days: List[Weekday] = Field(
+        default_factory=list,
+        description=(
+            "Days the athlete can't train at all, from the app's Profile (resilio app profile pull). An outer limit: "
+            "never merged into unavailable_run_days or gym_days; read through resilio.core.availability."
+        ),
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_app_rest_days(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("app_rest_days"):
+            data.pop("app_rest_days", None)  # no app rest days: profile.yaml stays as before
+        return data
 
 
 class OtherSport(BaseModel):
@@ -204,6 +221,11 @@ class AthleteProfile(BaseModel):
     name: str
     created_at: str  # ISO date string
     age: Optional[int] = Field(default=None, ge=0, le=120)
+    # From the app's Profile (resilio app profile pull): "gym" = runs and lifting only, "hyrox" = full HYROX equipment.
+    training_place: Optional[Literal["gym", "hyrox"]] = None
+    # From the app's Profile: what hurts, in the athlete's words. Information only, never an instruction;
+    # a non-empty value stops the unattended weekly run.
+    current_injury: Optional[str] = None
 
     # Vital Signs
     vital_signs: Optional[VitalSigns] = None
@@ -301,8 +323,10 @@ class AthleteProfile(BaseModel):
     @model_serializer(mode="wrap")
     def _omit_absent_hyrox(self, handler):
         data = handler(self)
-        if isinstance(data, dict) and data.get("hyrox") is None:
-            data.pop("hyrox", None)
+        if isinstance(data, dict):
+            for key in ("hyrox", "training_place", "current_injury"):  # absent stays absent in profile.yaml
+                if data.get(key) is None:
+                    data.pop(key, None)
         return data
 
     @model_validator(mode="after")

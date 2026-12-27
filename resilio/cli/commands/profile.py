@@ -401,9 +401,18 @@ def profile_set_command(
     if weather_location is not None:
         updated_fields.append("weather_location")
 
+    message = f"Updated profile fields: {', '.join(updated_fields)}"
+    if not hasattr(result, "error_type"):
+        # Age and longest session also live in the app's Profile: keep the two in step.
+        from resilio.api.app import push_app_profile_fields
+
+        app_sync = push_app_profile_fields(age=age, max_session_minutes=max_session_minutes)
+        if app_sync is not None:
+            message = f"{message}. {app_sync['message']}"
+
     envelope = api_result_to_envelope(
         result,
-        success_message=f"Updated profile fields: {', '.join(updated_fields)}",
+        success_message=message,
     )
 
     # Output JSON

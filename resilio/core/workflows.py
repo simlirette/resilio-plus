@@ -73,6 +73,7 @@ from resilio.schemas.activity import (
 )
 from resilio.schemas.metrics import DailyMetrics
 from resilio.schemas.profile import AthleteProfile, Goal, GoalType, StravaConnection
+from resilio.core.availability import effective_run_days_off
 from resilio.schemas.sync import SyncPhase, SyncProgress, SyncReport, SyncResumeState
 # ProfileError import removed to avoid circular dependency - using duck typing instead
 from resilio.schemas.plan import WeekPlan, MasterPlan, PlanPhase
@@ -1120,7 +1121,7 @@ def run_plan_generation(
             # Constraints summary
             "constraints_applied": [
                 f"runs_per_week: {profile.constraints.min_run_days_per_week}-{profile.constraints.max_run_days_per_week}",
-                f"available_days: {7 - len(profile.constraints.unavailable_run_days)}",
+                f"available_days: {7 - len(effective_run_days_off(profile.constraints))}",
                 f"max_session_minutes: {profile.constraints.max_time_per_session_minutes}",
             ] if profile.constraints else [],
         }

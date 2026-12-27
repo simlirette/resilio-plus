@@ -41,7 +41,7 @@ async function overflow(page: Page, sel: string) {
 }
 const TEXT = ".sc-ring .k, .sc-ring .n, .sc-ready span, .wk-row span, .scw-big span, .scw-part span, .scw-areas span, .scw-areas b, .scw-days span, .scw-stage span, .scw-stage b, .scw-axis span";
 
-test("Today: three rings, readiness, Recovery and Sleep windows open and close; four tabs", async ({ page }) => {
+test("Today: three rings, readiness, Recovery and Sleep windows open and close; five tabs", async ({ page }) => {
   await open(page, DAYS, state("2026-12-10T06:00:00Z"));
   const card = page.getByRole("region", { name: "How you are today" });
   const recovery = card.getByRole("button", { name: /^Recovery \d+ out of 100\. Open details$/ });
@@ -51,7 +51,7 @@ test("Today: three rings, readiness, Recovery and Sleep windows open and close; 
   await expect(card.getByText(/^(Ready to train hard|Ready, but your legs are tired|Go easy today)$/)).toBeVisible();
   await expect(page.getByText("Sessions done")).toHaveCount(0);
   await expect(page.getByText("Run this week")).toBeVisible();
-  await expect(page.locator("nav.tabs2 button")).toHaveText(["Today", "Plan", "Log", "Progress"]);
+  await expect(page.locator("nav.tabs2 button")).toHaveText(["Today", "Plan", "Log", "Progress", "Profile"]);
   await shot(page, "scores-01-today", true);
 
   // Recovery: X closes, focus goes back to the ring.

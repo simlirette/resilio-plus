@@ -74,6 +74,29 @@ resilio profile set --detail-level detailed --coaching-style analytical --intens
 resilio profile set --weather-location "Paris, France"
 ```
 
+**App Profile:** `--age` and `--max-session-minutes` also update the athlete's row in the HYROX app (the app is the
+source for these fields). When the app can't be reached the message says so: the app's value replaces the change at
+the next `resilio app profile pull`.
+
+## resilio app profile pull
+
+Copy the athlete's app Profile (age, training days, longest session, place, injury) into `profile.yaml`.
+
+```bash
+resilio app profile pull
+```
+
+- No row in the app yet: it is created from `profile.yaml` (age, training days = days he can run or lift, longest
+  session clipped to 30-180); the place stays empty.
+- Row exists: `age` → `age`, `max_session_min` → `constraints.max_time_per_session_minutes`, the days **not** selected →
+  `constraints.app_rest_days`, `training_place` → `training_place` (`gym` | `hyrox`), `injury` → `current_injury`.
+  An empty app field never erases a coach value; an empty injury means none.
+- `app_rest_days` is an outer limit: `unavailable_run_days`, `gym_days` and `optional_days` are never overwritten. Read
+  the effective days with `resilio.core.availability`: run days off = `unavailable_run_days` ∪ `app_rest_days`; gym
+  days = `gym_days` − `app_rest_days` (same for `optional_days`).
+- Data: `created`, `changes`, `notes`, `warnings` (too few days for the minimum run days), `profile`.
+- Runs at the start of weekly-plan-generate, macro-plan-create and the Sunday precheck; a failed pull is a note.
+
 **Weather location enrichment:** After the first successful `resilio weather week` lookup using a profile-based location (no `--location` flag), the resolved geocoding data (`resolved_name`, `latitude`, `longitude`, `timezone`) is automatically cached in `profile.weather_preferences`. Subsequent lookups skip geocoding and use cached coordinates for faster, more stable results. To update the location (e.g., after relocating or for travel weeks), run `resilio profile set --weather-location "New City, Country"`.
 
 ---

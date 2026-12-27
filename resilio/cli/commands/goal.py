@@ -73,6 +73,11 @@ def goal_set_command(
         "--division",
         help="HYROX only: men_open | women_open | men_pro | women_pro (default: HYROX profile)",
     ),
+    headline: Optional[str] = typer.Option(
+        None,
+        "--headline",
+        help='Line shown on the app\'s Profile, e.g. "First HYROX, Men Doubles" (sent by resilio app push)',
+    ),
 ) -> None:
     """Set a new race goal with automatic feasibility validation.
 
@@ -92,6 +97,7 @@ def goal_set_command(
         resilio goal set --type marathon --date 2026-10-20 --time 03:30:00
         resilio goal set --type general_fitness
         resilio goal set --type 10k --horizon-weeks 12
+        resilio goal set --type hyrox --date 2027-04-17 --headline "First HYROX, Men Doubles"
     """
     # Validate race_type
     valid_race_types = VALID_RACE_TYPES
@@ -245,6 +251,7 @@ def goal_set_command(
         target_date=date_obj,
         target_time=target_time,
         division=division,
+        headline=headline,
     )
 
     # 6. Build combined response

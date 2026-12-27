@@ -94,6 +94,30 @@ def _lifting_profile() -> LiftingProfile:
     return p.lifting
 
 
+def _app_rest_days() -> list:
+    """Days the athlete can't train at all (the app's Profile, ``constraints.app_rest_days``)."""
+    from resilio.api.profile import ProfileError, get_profile
+
+    p = get_profile()
+    if isinstance(p, ProfileError) or p.constraints is None:
+        return []
+    return list(p.constraints.app_rest_days)
+
+
+def _effective_lifting_profile() -> LiftingProfile:
+    """The lifting profile with gym and optional days minus the app's rest days (resilio.core.availability)."""
+    from resilio.core.availability import effective_gym_days
+
+    lp = _lifting_profile()
+    rest = _app_rest_days()
+    if not rest:
+        return lp
+    return lp.model_copy(update={
+        "gym_days": effective_gym_days(lp.gym_days, rest),
+        "optional_days": effective_gym_days(lp.optional_days, rest),
+    })
+
+
 def _map_hevy_error(exc: Exception) -> LiftError:
     if isinstance(exc, HevyConfigError):
         return LiftError(
@@ -406,7 +430,7 @@ def validate_week_lifting(week: dict) -> dict:
         sessions,
         workouts,
         catalog(),
-        _lifting_profile(),
+        _effective_lifting_profile(),
         week_start=week_start,
         week_number=int(week.get("week_number") or 0),
         context=_week_context(week, week_start),

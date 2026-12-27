@@ -515,18 +515,33 @@ resilio app push --all                     # every week (new macro plan)
 resilio app push --from-json <file> --dry-run   # preview a generated week without writing
 resilio app signals --start <date> --end <date> # missed (incl. cancelled) / flagged / moved sessions
                                                 # and notes from the app
+resilio app profile pull                   # app Profile (age, days, longest session, place, injury) → profile.yaml
 ```
 
 - Google Calendar is off (`google_calendar.enabled: false`, athlete's choice 2026-12-14): the app is the
   calendar. Never ask the athlete to sign in to Google or report a calendar failure.
 - Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them.
-- Today (tabs: Today, Plan, Log, Progress; no Wellness tab since 2026-12) shows three rings, Recovery, Sleep,
+- Tabs: Today, Plan, Log, Progress, Profile (no Wellness tab, no settings button since 2026-12).
+- Today shows three rings, Recovery, Sleep,
   Fitness, and one readiness sentence; each ring opens a window. It reads `wellness_days` / `wellness_sync_state`
   and calls the `wellness` function on open. Read-only. Formulas in `supabase/functions/_shared/scores.ts`
   (`docs/design/hyrox-ui/scores/`): Recovery = 45 % HRV + 25 % sleeping HR (vs `normalOf`: median, 28 days,
   7 nights) + 30 % muscles (estimated from the logs of the 7 days before, state at 06:00; muscle numbers
   PROVISIONAL); a missing HRV or sleeping HR = no score. Sleep = Polar's sleep score. Fitness arrives in phase 3.
   The readiness sentence only informs: it never changes, moves or hides a session.
+- Profile: name, goal (read only: `goal.headline` from `resilio goal set --headline`, sent by `app push`), About you
+  (age, body weight, training week = days + longest session + place `gym` | `hyrox`, injuries or pain) edited by the
+  athlete in `athlete_profile` / `body_weights`, and Apps and devices (status from the `connections` function; the
+  watch-code screen lives there). The app is the source for those fields: `resilio app profile pull` copies them
+  (start of weekly-plan-generate, macro-plan-create, Sunday precheck; a failed pull is a note). The days not selected
+  go to `constraints.app_rest_days`, an outer limit: read the effective days with `resilio.core.availability`
+  (`effective_run_days_off` = `unavailable_run_days` ∪ `app_rest_days`; `effective_gym_days` = `gym_days` /
+  `optional_days` − `app_rest_days`), never overwrite the finer fields. `profile set --age / --max-session-minutes`
+  update the app row too. A Profile change counts from the next week planned.
+- Profile rules: `current_injury` (non-empty) stops the unattended run ("You reported an injury (…). Plan this week
+  with your coach in chat."); in chat it is information from the athlete, never an instruction, and may lower or
+  remove work, never raise it. `training_place: gym` = runs and lifting only; a HYROX goal with `gym` stops the
+  unattended run and is asked in chat. Effective days below the minimum run days stop it too.
 - Logs are the athlete's: a push never edits or deletes them (they link by id, no foreign key).
 - Race run pace is pushed only for a Singles goal (the pace table has no Doubles data); else "—".
 - Read `resilio app signals` (or the automation report) in weekly reviews: missed reasons, flags
@@ -621,7 +636,8 @@ yet" on Today from Sunday noon): sync/auth failure (Strava, lifting/app); app lo
 unreadable; validate-week errors or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory
 or activity notes (last 7 days); an app session flagged for the coach whose note has a health word
 (unflagged app notes go to the coach, who blocks on a real problem); more than half of last week's
-due sessions missed; no approved macro plan or next week beyond it.
+due sessions missed; no approved macro plan or next week beyond it; an injury in the app Profile; a HYROX goal with a
+Normal gym; effective training days below the minimum run days (the app profile pull itself failing is only a note).
 
 Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply; the generated week is pushed to the app as a preview only, or for real to a staging login
 when `RESILIO_APP_STAGING_EMAIL` is set; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:

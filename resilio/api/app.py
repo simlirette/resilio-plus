@@ -60,6 +60,35 @@ def _store() -> LiftingStore:
     return LiftingStore()
 
 
+def _load_profile():
+    """The coach profile (profile.yaml), or None when it can't be read."""
+    from resilio.api.profile import ProfileError, get_profile
+
+    p = get_profile()
+    return None if isinstance(p, ProfileError) else p
+
+
+def _save_profile(profile) -> None:
+    from resilio.core.paths import athlete_profile_path
+    from resilio.core.repository import RepositoryIO
+
+    err = RepositoryIO().write_yaml(athlete_profile_path(), profile)
+    if err is not None:
+        raise AppLinkError("io", f"Could not save the profile: {err}")
+
+
+def _lifting_days() -> set[str]:
+    p = _load_profile()
+    if p is None or p.lifting is None:
+        return set()
+    return {str(d).lower() for d in [*p.lifting.gym_days, *p.lifting.optional_days]}
+
+
+def _headline() -> Optional[str]:
+    p = _load_profile()
+    return getattr(p.goal, "headline", None) if p is not None and p.goal is not None else None
+
+
 def _plan_dict() -> Union[dict, AppError]:
     from resilio.api.plan import PlanError, get_current_plan
 
@@ -154,11 +183,73 @@ def push_to_app(
     try:
         if dry_run:
             return push_plan(SupabaseRest("http://dry-run", "-"), plan, "dry-run", wanted,
-                             race_run_pace(), dry_run=True, bank_names=bank_names)
+                             race_run_pace(), dry_run=True, bank_names=bank_names, headline=_headline())
         db, athlete_id = _connect()
-        return push_plan(db, plan, athlete_id, wanted, race_run_pace(), bank_names=bank_names)
+        return push_plan(db, plan, athlete_id, wanted, race_run_pace(), bank_names=bank_names, headline=_headline())
     except AppLinkError as exc:
         return _err(exc)
+
+
+# ------------------------------------------------------------------ profile
+
+
+def pull_app_profile() -> Union[dict, AppError]:
+    """App Profile → profile.yaml (``resilio app profile pull``). No app row: create it from the coach profile.
+
+    Returns ``{created, changes, notes, warnings, profile}``; the profile is saved only after a successful read.
+    """
+    from datetime import datetime, timezone
+
+    from resilio.core.applink.profile import pull_profile
+    from resilio.core.availability import days_problem, effective_run_days_off
+
+    profile = _load_profile()
+    if profile is None:
+        return AppError("not_found", "No coach profile to pull into.", "Create it first: resilio profile create.")
+    try:
+        db, athlete_id = _connect()
+        res = pull_profile(db, athlete_id, profile, _lifting_days(), datetime.now(timezone.utc).isoformat())
+        if res.changes:
+            _save_profile(res.profile)
+    except AppLinkError as exc:
+        return _err(exc)
+    problem = days_problem(res.profile)
+    p = res.profile
+    return {
+        "created": res.created,
+        "changes": res.changes,
+        "notes": res.notes,
+        "warnings": [problem] if problem else [],
+        "profile": {
+            "age": p.age,
+            "max_time_per_session_minutes": p.constraints.max_time_per_session_minutes if p.constraints else None,
+            "app_rest_days": [d.value for d in (p.constraints.app_rest_days if p.constraints else [])],
+            "effective_run_days_off": [d.value for d in effective_run_days_off(p.constraints)],
+            "training_place": p.training_place,
+            "current_injury": p.current_injury,
+        },
+    }
+
+
+def push_app_profile_fields(age: Optional[int], max_session_minutes: Optional[int]) -> Optional[dict]:
+    """``resilio profile set --age / --max-session-minutes`` → the app row too. None when neither is given."""
+    from datetime import datetime, timezone
+
+    from resilio.core.applink.profile import push_profile_fields
+
+    fields: dict = {}
+    if age is not None:
+        fields["age"] = age
+    if max_session_minutes is not None:
+        fields["max_session_min"] = max_session_minutes
+    if not fields:
+        return None
+    try:
+        db, athlete_id = _connect()
+        push_profile_fields(db, athlete_id, fields, datetime.now(timezone.utc).isoformat())
+    except Exception:  # noqa: BLE001 - any failure: the coach value stands until the next pull
+        return {"ok": False, "message": "The app could not be reached: this change will be replaced by the app's value at the next pull."}
+    return {"ok": True, "message": "The app profile was updated too."}
 
 
 # ------------------------------------------------------------------ logs

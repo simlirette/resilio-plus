@@ -2639,7 +2639,8 @@ def determine_weekly_workouts(
     constraints = profile.get("constraints") if isinstance(profile, dict) else None
     raw_unavailable = []
     if isinstance(constraints, dict):
-        raw_unavailable = constraints.get("unavailable_run_days", []) or []
+        # Effective run days off = unavailable_run_days ∪ app_rest_days (resilio.core.availability).
+        raw_unavailable = list(constraints.get("unavailable_run_days", []) or []) + list(constraints.get("app_rest_days", []) or [])
     for item in raw_unavailable:
         if isinstance(item, str):
             key = item.strip().lower()

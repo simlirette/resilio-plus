@@ -81,6 +81,35 @@ def app_signals_command(
     _emit(result, msg)
 
 
+profile_app = typer.Typer(help="The athlete's Profile in the app (age, training days, longest session, place, injury)")
+app.add_typer(profile_app, name="profile")
+
+
+@profile_app.command(name="pull")
+def profile_pull_command() -> None:
+    """Copy the app's Profile into profile.yaml (the app is the source for these fields).
+
+    No row in the app yet: create it from profile.yaml (age, training days, longest session; place empty).
+    An empty app field never erases a coach value; an empty injury means none. The days not selected go to
+    constraints.app_rest_days (an outer limit: unavailable_run_days and gym_days are never overwritten).
+
+    Example:
+        resilio app profile pull
+    """
+    r = api.pull_app_profile()
+    msg = ""
+    if not api.is_app_error(r):
+        if r["created"]:
+            msg = r["notes"][0]
+        elif r["changes"]:
+            msg = f"Profile updated from the app: {', '.join(r['changes'])}"
+        else:
+            msg = "Profile already matches the app"
+        if r["warnings"]:
+            msg = f"{msg}. WARNING: {' '.join(r['warnings'])}"
+    _emit(r, msg)
+
+
 bank_app = typer.Typer(help="Exercise bank: Hevy catalog + ENDUR exercises, for the app and the coach")
 app.add_typer(bank_app, name="bank")
 

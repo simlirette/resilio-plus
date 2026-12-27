@@ -127,7 +127,7 @@ export interface PlanWeek {
 export interface Plan {
   plan_id: string;
   /** `name` and `race_run_pace` come from the coach later (V2); until then the app shows "HYROX" and "—". */
-  goal: { type: string; target_date: string; target_time?: string | null; name?: string | null; race_run_pace?: string | null };
+  goal: { type: string; target_date: string; target_time?: string | null; name?: string | null; headline?: string | null; race_run_pace?: string | null };
   phases: Phase[];
   weeks: PlanWeek[];
 }

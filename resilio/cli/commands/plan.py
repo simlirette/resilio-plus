@@ -343,9 +343,9 @@ def plan_status_command(ctx: typer.Context) -> None:
     run_days = None
     max_run_days_per_week = None
     if profile and getattr(profile, "constraints", None):
-        unavailable_days = {
-            day.value for day in getattr(profile.constraints, "unavailable_run_days", [])
-        }
+        from resilio.core.availability import effective_run_days_off
+
+        unavailable_days = {day.value for day in effective_run_days_off(profile.constraints)}
         day_to_idx = {
             "monday": 0,
             "tuesday": 1,

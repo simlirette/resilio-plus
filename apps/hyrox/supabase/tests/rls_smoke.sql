@@ -22,6 +22,8 @@ insert into public.session_logs (athlete_id, id, date, kind, status, notes, upda
 insert into public.session_overrides (athlete_id, planned_session_id, new_date, moved_at, updated_at) values
   ('11111111-0000-4000-8000-000000000002', 'w_b', '2026-12-02', '2026-12-01T08:00:00Z', '2026-12-01T08:00:00Z');
 insert into public.strava_tokens (athlete_id, refresh_token) values ('11111111-0000-4000-8000-000000000001', 'secret-a');
+insert into public.athlete_profile (athlete_id, age, injury) values ('11111111-0000-4000-8000-000000000002', 40, 'B knee');
+insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000002', '2026-12-01', 90);
 
 -- ---- as athlete A ----
 set local role authenticated;
@@ -112,6 +114,67 @@ do $$ begin
   end;
 end $$;
 
+-- profile + body weights (phase 2): own row only, values checked, one weight per day, no delete
+insert into public.athlete_profile (athlete_id, age, train_days, max_session_min, training_place, injury)
+  values ('11111111-0000-4000-8000-000000000001', 24, '{monday,wednesday}', 90, 'gym', '');
+update public.athlete_profile set age = 25, updated_at = now() where athlete_id = '11111111-0000-4000-8000-000000000001';
+update public.athlete_profile set injury = 'hacked' where athlete_id = '11111111-0000-4000-8000-000000000002';
+insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-20', 75);
+insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-20', 74.5)
+  on conflict (athlete_id, day) do update set kg = excluded.kg, updated_at = excluded.updated_at;
+do $$ begin
+  if (select count(*) from public.athlete_profile) <> 1 then raise exception 'FAIL athlete_profile: A sees B'; end if;
+  if (select age from public.athlete_profile) <> 25 then raise exception 'FAIL athlete_profile: own update'; end if;
+  if (select count(*) from public.body_weights) <> 1 then raise exception 'FAIL body_weights: A sees B or two rows a day'; end if;
+  if (select kg from public.body_weights) <> 74.5 then raise exception 'FAIL body_weights: second save did not replace'; end if;
+  begin
+    insert into public.athlete_profile (athlete_id) values ('11111111-0000-4000-8000-000000000002')
+      on conflict (athlete_id) do nothing;
+    raise exception 'FAIL: A wrote a profile for B';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000002', '2026-12-02', 80);
+    raise exception 'FAIL: A wrote a weight for B';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.body_weights where day = '2026-12-20';
+    raise exception 'FAIL: body weight delete allowed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.athlete_profile set age = 5;
+    raise exception 'FAIL: age 5 accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.athlete_profile set max_session_min = 200;
+    raise exception 'FAIL: 200 min accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.athlete_profile set training_place = 'home';
+    raise exception 'FAIL: place home accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.athlete_profile set train_days = '{funday}';
+    raise exception 'FAIL: day funday accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.athlete_profile set injury = repeat('x', 301);
+    raise exception 'FAIL: 301-character injury accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000001', '2026-12-21', 20);
+    raise exception 'FAIL: 20 kg accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+
 -- ---- anonymous: nothing ----
 reset role;
 set local role anon;
@@ -126,6 +189,8 @@ end $$;
 reset role;
 do $$ begin
   if (select notes from public.session_logs where id = 'log_b') <> 'orig' then raise exception 'FAIL: A changed B''s log'; end if;
+  if (select injury from public.athlete_profile where athlete_id = '11111111-0000-4000-8000-000000000002') <> 'B knee' then
+    raise exception 'FAIL: A changed B''s profile'; end if;
   raise notice 'RLS smoke: all checks passed';
 end $$;
 
