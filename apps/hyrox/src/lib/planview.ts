@@ -87,7 +87,7 @@ export function raceHeader(plan: Plan, today: string): RaceHeader {
   const n = blockWeek(plan, today), total = totalWeeks(plan);
   if (!hasRaceGoal(plan)) {
     return {
-      name: `${ph.phase.toUpperCase()} BLOCK`, date: `ENDS ${shortDate(ph.end_date).toUpperCase()}`, days: null,
+      name: `${ph.phase.toUpperCase()} BLOCK`, date: `WEEK ${n} OF ${total} · ENDS ${shortDate(ph.end_date).toUpperCase()}`, days: null,
       block: `WEEK ${n} OF ${total}`, until: `${Math.max(0, total - n)} week${total - n === 1 ? "" : "s"} left`, pct: Math.round((n / total) * 100),
       racePace: null, hasRace: false,
     };

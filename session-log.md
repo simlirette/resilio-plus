@@ -683,7 +683,7 @@ Open:
 - Check cron (05/07/09 UTC) wrote fresh wellness_sync_state; hosted RLS check optional.
 - Merge PR; then 2b design (Today card + Progress trends).
 
-## 2026-12-11 [saved] — App wellness 2b planned (Wellness tab)
+## 2026-12-11 [saved] — App wellness 2b planned (Wellness tab) [superseded by 2026-12-27]
 Goal: Build the design handoff's Wellness tab, HRV page and Today card in the HYROX app.
 Decisions:
 - No new design session: the handoff is complete; plan docs/superpowers-optimized/plans/2026-12-11-wellness-tab.md on feat/wellness-tab.
@@ -697,7 +697,7 @@ Rejected:
 Open:
 - Athlete approval of the plan, then subagent execution.
 
-## 2026-12-14 [saved] — App wellness 2b built (Wellness tab)
+## 2026-12-14 [saved] — App wellness 2b built (Wellness tab) [superseded by 2026-12-27]
 Goal: Wellness tab, HRV page and Today card in the HYROX app, on feat/wellness-tab (local, not pushed).
 Decisions:
 - Resting HR from Intervals tagged VIA INTERVALS: equals Polar's sleeping HR on every day Intervals has one.
@@ -809,3 +809,16 @@ Rejected:
 Open:
 - watch-plan Edge Function redeploy at merge (athlete OK).
 - Part C: lift sync must export sets of HYROX exercise items.
+
+## 2026-12-27 [saved] — Scores phase 1 (Today rings) built
+Goal: Replace the Wellness tab with Today's Recovery / Sleep / Fitness rings (scores handoff phase 1).
+Decisions:
+- Formulas live in supabase/functions/_shared/scores.ts (pure); app adapter src/lib/todayscores.ts, so phase 3 / coach can reuse them.
+- "Not counted" = no bank row or unmapped primary; cardio, mobility and warm-up rows add nothing silently, like coach volume.
+- Readiness while the normal builds: title "No score yet" (handoff table said "No data last night", wrong with data).
+- Run this week shows 0 km when no run done: a real zero, not missing.
+- No commits until the athlete says so (explicit instruction this phase).
+Rejected:
+- Class names .ss / .last: already used by Plan and index.css; use the scw- prefix.
+Open:
+- Athlete review, then commit (with the handoff folder) and push for iPhone test.

@@ -95,6 +95,13 @@ describe("planNotice (a week the Sunday run left empty)", () => {
     expect(planNotice(two(true), "2026-12-06", 18)).toBeNull();
     expect(planNotice(two(true), "2026-12-09", 8)).toBeNull();
   });
+  it("hides 'This week isn't planned yet' when today has a session; the others always show", () => {
+    expect(planNotice(two(false), "2026-12-07", 8, true)).toBeNull();
+    expect(planNotice(two(false), "2026-12-07", 8, false)).toMatchObject({ title: "This week isn't planned yet" });
+    expect(planNotice(two(false), "2026-12-06", 12, true)).toMatchObject({ title: "Next week isn't planned yet" });
+    expect(planNotice(two(true), "2026-12-13", 12, true)).toMatchObject({ title: "Your plan ends today" });
+    expect(planNotice(two(true), "2026-12-15", 8, true)).toMatchObject({ title: "Your plan has ended" });
+  });
   it("says when the plan is over, and nothing before it starts", () => {
     expect(planNotice(two(true), "2026-12-13", 12)).toMatchObject({ title: "Your plan ends today" });
     expect(planNotice(two(true), "2026-12-15", 8)).toMatchObject({ title: "Your plan has ended" });
