@@ -228,6 +228,8 @@ def pull_app_profile() -> Union[dict, AppError]:
             "effective_run_days_off": [d.value for d in effective_run_days_off(p.constraints)],
             "training_place": p.training_place,
             "current_injury": p.current_injury,
+            "body_weight_kg": p.body_weight_kg,
+            "body_weight_day": p.body_weight_day,
         },
     }
 

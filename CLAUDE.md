@@ -515,7 +515,8 @@ resilio app push --all                     # every week (new macro plan)
 resilio app push --from-json <file> --dry-run   # preview a generated week without writing
 resilio app signals --start <date> --end <date> # missed (incl. cancelled) / flagged / moved sessions
                                                 # and notes from the app
-resilio app profile pull                   # app Profile (birthday → age, days, longest session, place, injury) → profile.yaml
+resilio app profile pull                   # app Profile (birthday → age, days, longest session, place, injury,
+                                           # newest body weight) → profile.yaml
 resilio app fitness                        # today's fitness_inputs: running estimate (VDOT), race time, max HR → the app
                                            # (also after every real app push; never fails the push)
 ```

@@ -1,7 +1,7 @@
 """App Profile ↔ coach profile (docs/design/hyrox-ui/scores/phase-2-profile.md).
 
 The app is the source for the birthday (the age is worked out from it at every pull), longest session, training days,
-place and injury. ``pull_profile`` copies the app row
+place, injury and body weight (the newest ``body_weights`` row, with its day). ``pull_profile`` copies the app row
 into the coach profile (an empty app field never erases a coach value; an empty injury means none). With no row yet it
 creates one from the coach profile. ``push_profile_fields`` keeps ``resilio profile set --birth-date /
 --max-session-minutes`` and the app in step.
@@ -83,18 +83,36 @@ def merge_row(profile: AthleteProfile, row: dict[str, Any], today: str) -> tuple
     return p, changes
 
 
+def merge_weight(profile: AthleteProfile, weight: Optional[dict[str, Any]]) -> tuple[AthleteProfile, list[str]]:
+    """The newest app body weight (kg, with its day) into the profile; none in the app keeps the coach value."""
+    if not weight or weight.get("kg") is None:
+        return profile, []
+    kg, day = round(float(weight["kg"]), 2), str(weight["day"])
+    if (profile.body_weight_kg, profile.body_weight_day) == (kg, day):
+        return profile, []
+    return profile.model_copy(update={"body_weight_kg": kg, "body_weight_day": day}), ["body weight"]
+
+
+def newest_weight(db: Any, athlete_id: str) -> Optional[dict[str, Any]]:
+    rows = db.select("body_weights", {"select": "day,kg", "athlete_id": f"eq.{athlete_id}", "order": "day.desc", "limit": "1"})
+    return rows[0] if rows else None
+
+
 def pull_profile(db: Any, athlete_id: str, profile: AthleteProfile, lifting_days: Iterable[str], now: str) -> PullResult:
     """Read the app row; create it when missing, else merge it. Raises AppLinkError when the app can't be reached."""
     rows = db.select("athlete_profile", {"select": COLS, "athlete_id": f"eq.{athlete_id}"})
+    weight = newest_weight(db, athlete_id)
     if not rows:
         row = first_row(profile, lifting_days, athlete_id, now)
         db.upsert("athlete_profile", [row], "athlete_id")
-        return PullResult(profile=profile, created=True, notes=[
+        weighed, changes = merge_weight(profile, weight)
+        return PullResult(profile=weighed, created=True, changes=changes, notes=[
             "No profile in the app yet: created it from the coach profile (age, training days, longest session). "
             "The place is empty until the athlete sets it in the app."
         ])
     merged, changes = merge_row(profile, rows[0], now[:10])
-    return PullResult(profile=merged, created=False, changes=changes)
+    merged, more = merge_weight(merged, weight)
+    return PullResult(profile=merged, created=False, changes=changes + more)
 
 
 def push_profile_fields(db: Any, athlete_id: str, fields: dict[str, Any], now: str) -> None:

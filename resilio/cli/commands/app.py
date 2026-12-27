@@ -99,7 +99,7 @@ def app_signals_command(
     _emit(result, msg)
 
 
-profile_app = typer.Typer(help="The athlete's Profile in the app (age, training days, longest session, place, injury)")
+profile_app = typer.Typer(help="The athlete's Profile in the app (age, training days, longest session, place, injury, body weight)")
 app.add_typer(profile_app, name="profile")
 
 
@@ -110,6 +110,7 @@ def profile_pull_command() -> None:
     No row in the app yet: create it from profile.yaml (age, training days, longest session; place empty).
     An empty app field never erases a coach value; an empty injury means none. The days not selected go to
     constraints.app_rest_days (an outer limit: unavailable_run_days and gym_days are never overwritten).
+    The newest body weight goes to body_weight_kg / body_weight_day.
 
     Example:
         resilio app profile pull
