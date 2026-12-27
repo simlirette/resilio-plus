@@ -836,6 +836,19 @@ def push_week_to_app(
     return {"ok": res["ok"], "message": res["message"], "target": "preview"}
 
 
+def send_fitness(mode: str, app_push: Optional[dict]) -> Optional[dict]:
+    """The app's Fitness inputs (``resilio app fitness``) after a live run. A real push to the athlete already
+    sent them; a dry run writes nothing. A failure is a report line, never a stop."""
+    if mode != "live" or (app_push and app_push.get("target") == "athlete"):
+        return None
+    res = run_cli(["app", "fitness"])
+    return {"ok": res["ok"], "message": res["message"]}
+
+
+def fitness_line(fitness: dict) -> str:
+    return f"- Fitness to the app: {'ok' if fitness['ok'] else 'not updated'} - {fitness['message']}"
+
+
 def cmd_finalize(args: argparse.Namespace) -> int:
     from resilio.cli.commands.calendar import create_alert_event, sync_current_plan
 
@@ -900,6 +913,7 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     app_push = push_week_to_app(mode, status, week_no, rolled_back, run_dir, decision)
     if status == "applied" and app_push and not app_push["ok"]:
         reasons.append(f"App push failed after apply: {app_push['message']}")
+    fitness = send_fitness(mode, app_push)
 
     alert: Optional[dict] = None
     if use_calendar and status in ("blocked", "would_block"):
@@ -1000,6 +1014,8 @@ def cmd_finalize(args: argparse.Namespace) -> int:
     if app_push:
         where = {"athlete": "", "staging": " to the STAGING login", "preview": " (preview, nothing written)"}[app_push["target"]]
         lines.append(f"- App push (week {week_no}){where}: {'ok' if app_push['ok'] else 'FAILED'} - {app_push['message']}")
+    if fitness:
+        lines.append(fitness_line(fitness))
     if status in ("blocked", "would_block"):
         lines.append(
             "- The sessions already planned for that week stay."

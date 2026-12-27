@@ -822,3 +822,16 @@ Rejected:
 - Class names .ss / .last: already used by Plan and index.css; use the scw- prefix.
 Open:
 - Athlete review, then commit (with the handoff folder) and push for iPhone test.
+
+## 2026-12-27 [saved] — Scores phase 2 (Profile) merged
+Goal: Profile tab, app profile pull and availability helpers (scores handoff phase 2).
+Decisions:
+- Birthday instead of age (athlete): app stores birth_date; the pull recomputes age; `profile set --birth-date` syncs, `--age` alone does not.
+- Body weight typed in kg or lbs (choice kept in weight_unit), stored in kg with 2 decimals so lbs read back as typed.
+- app_rest_days is an outer limit; read days through resilio.core.availability, never overwrite unavailable_run_days or gym_days.
+- Unattended coach step denied `app profile` (precheck already pulled); a failed pull is only a note.
+- Local Supabase migrations are applied with psql (history table lags); live ones with `db push --remote --yes` after athlete OK.
+Rejected:
+- Class names .ss and .last (taken); new window classes use the scw- / pf- prefixes.
+Open:
+- Phase 3 (Fitness) when the athlete says; phase 4 connect buttons wait for Simon's keys.

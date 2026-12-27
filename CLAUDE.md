@@ -516,6 +516,8 @@ resilio app push --from-json <file> --dry-run   # preview a generated week witho
 resilio app signals --start <date> --end <date> # missed (incl. cancelled) / flagged / moved sessions
                                                 # and notes from the app
 resilio app profile pull                   # app Profile (birthday → age, days, longest session, place, injury) → profile.yaml
+resilio app fitness                        # today's fitness_inputs: running estimate (VDOT), race time, max HR → the app
+                                           # (also after every real app push; never fails the push)
 ```
 
 - Google Calendar is off (`google_calendar.enabled: false`, athlete's choice 2026-12-14): the app is the
@@ -527,7 +529,11 @@ resilio app profile pull                   # app Profile (birthday → age, days
   and calls the `wellness` function on open. Read-only. Formulas in `supabase/functions/_shared/scores.ts`
   (`docs/design/hyrox-ui/scores/`): Recovery = 45 % HRV + 25 % sleeping HR (vs `normalOf`: median, 28 days,
   7 nights) + 30 % muscles (estimated from the logs of the 7 days before, state at 06:00; muscle numbers
-  PROVISIONAL); a missing HRV or sleeping HR = no score. Sleep = Polar's sleep score. Fitness arrives in phase 3.
+  PROVISIONAL); a missing HRV or sleeping HR = no score. Sleep = Polar's sleep score. Fitness = 65 % endurance (median
+  of the last 3 `fitness_inputs` VDOTs as VO2max vs men of the same age, FRIEND table, ages 20–39; none when the newest row
+  is > 60 days old) + 35 % strength (best lift of 8 weeks per area, Leg / Press / Pull, vs Strength Level at the newest
+  body weight; only the 9 barbell / leg press / cable pulldown bank ids in `_shared/fitness.ts` count, never a dumbbell
+  variant); either part missing = no score. `fitness_inputs` is written only by `resilio app fitness`.
   The readiness sentence only informs: it never changes, moves or hides a session.
 - Profile: name, goal (read only: `goal.headline` from `resilio goal set --headline`, sent by `app push`), About you
   (age from a birthday set once, body weight typed in kg or lbs and stored in kg, training week = days + longest
@@ -624,7 +630,8 @@ as soon as possible after a missed start; only while the user is logged on). It 
   approve (`approvals approve-week --note "standing approval – automated run"`); then the
   weekly-plan-apply steps and `plan week --week N` verification.
 - **Finalize** (`weekly_gate.py finalize`): audit vs snapshot (any drift -> roll back),
-  `resilio app push --week N` (also after a roll back, so the app matches the plan), report
+  `resilio app push --week N` (also after a roll back, so the app matches the plan; it sends the Fitness inputs too, and a
+  live run that pushed nothing runs `resilio app fitness`, a report line, never a stop), report
   `data/plans/auto_runs/YYYY-MM-DD.md`, log in `auto_runs/logs/`.
 
 **Standing approval limits**: macro plan never changed (phase, dates, recovery flag, hints copied

@@ -53,6 +53,27 @@ describe("todayScores", () => {
     const t = todayScores({ days: days(40, { hrv: 63, avgSleepingHR: 62 }), states: fresh, readAt: "" }, { l }, BANK, DAY, NOW);
     expect(t.recovery.state === "ready" && t.recovery.muscles.legs).toBeLessThan(100);
   });
+  it("fitness: the score from the coach's rows, the birthday, the body weight and the logged lifts", () => {
+    const bank: BankRow[] = [
+      { id: "D04AC939", name: "Back Squat (Barbell)", aliases: ["Squat (Barbell)"], primary_muscle: "quadriceps", other_muscles: [], equipment: [], kind: "strength" },
+      { id: "79D0BB3A", name: "Bench Press (Barbell)", aliases: [], primary_muscle: "chest", other_muscles: [], equipment: [], kind: "strength" },
+      { id: "55E6546F", name: "Bent Over Row (Barbell)", aliases: [], primary_muscle: "upper_back", other_muscles: [], equipment: [], kind: "strength" },
+    ];
+    const s = (w: number) => [{ type: "normal", weight_kg: w, reps: 5, duration_seconds: null, distance_meters: null, done: true }];
+    const l = log({ id: "l", date: addDays(DAY, -2), payload: { exercises: [
+      { template_id: null, title: "Squat (Barbell)", sets: s(100) }, { template_id: "79D0BB3A", title: "Bench", sets: s(80) },
+      { template_id: "55E6546F", title: "Row", sets: s(75) },
+    ] } });
+    const fit = {
+      rows: [{ day: addDays(DAY, -3), vdot: 46, confidence: "medium", source: "coach_estimate", race_distance: "10k", race_time_s: 2665, max_hr: 196, max_hr_day: "2026-12-06" }],
+      weights: [{ day: "2026-12-01", kg: 80 }], birth: "2002-05-01", readAt: "",
+    };
+    const t = todayScores(null, { l }, bank, DAY, NOW, fit);
+    expect(t.fitness).not.toBeNull();
+    expect(t.fitness).toBe(t.fit.score);
+    expect(t.fit.areas.leg?.old).toBe(false);
+    expect(todayScores(null, { l }, bank, DAY, NOW).fit.missing).toContain("Your coach hasn't sent a running estimate yet.");
+  });
   it("Polar stale: the line", () => {
     const st: StateRow[] = [{ ...fresh[0], last_success_at: "2026-12-08T07:00:00Z" }];
     expect(todayScores({ days: [], states: st, readAt: "" }, {}, BANK, DAY, NOW).polar).toBe("Polar's last update was 2 days ago.");
@@ -60,6 +81,13 @@ describe("todayScores", () => {
 });
 
 describe("geometry", () => {
+  it("the Fitness trend joins the line to today's dot", () => {
+    const apart = recoveryChart([40, 42, 44], null, 100, 50);
+    const joined = recoveryChart([40, 42, 44], null, 100, 50, true);
+    expect(apart.path.split("L")).toHaveLength(2);
+    expect(joined.path.split("L")).toHaveLength(3);
+    expect(joined.path.endsWith(`${joined.today!.x} ${joined.today!.y}`)).toBe(true);
+  });
   it("ring dash: score / 100 of the circle; null = track only", () => {
     expect(ringDash(50, 40)).toBe(`${(Math.PI * 40).toFixed(1)} ${(2 * Math.PI * 40).toFixed(1)}`);
     expect(ringDash(null, 40)).toBeNull();

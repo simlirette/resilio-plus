@@ -50,6 +50,7 @@
       "Bash(poetry run resilio calendar:*)",
       "Bash(poetry run resilio app push:*)",
       "Bash(poetry run resilio app profile:*)",
+      "Bash(poetry run resilio app fitness:*)",
       "Bash(poetry run resilio memory add:*)",
       "Bash(poetry run resilio goal:*)",
       "Bash(poetry run resilio auth:*)",

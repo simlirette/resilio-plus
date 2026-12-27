@@ -5,7 +5,9 @@ import {
   polarLine, readiness, recovery, recoverySeries, sleepNights, usualRange,
   type Lookup, type Readiness, type Recovery, type ScoreLog,
 } from "../../supabase/functions/_shared/scores";
+import { fitnessView, type FitnessView, type Resolve } from "../../supabase/functions/_shared/fitness";
 import { nameIndex, normName, type BankRow } from "./bank";
+import type { FitnessData } from "./fitnessdata";
 import type { LogMap } from "./types";
 import type { WellnessData } from "./wellnessdata";
 import { byDay, flat, val } from "./wellnessview";
@@ -21,8 +23,10 @@ export interface SleepToday { score: number | null; secs: number | null; normal:
 export interface TodayScores {
   recovery: Recovery;
   sleep: SleepToday;
-  /** Phase 3. Always missing for now. */
+  /** Fitness ring (phase 3): fit.score. */
   fitness: number | null;
+  /** The Fitness window: parts, areas, what is missing, trend, "where you are now". */
+  fit: FitnessView;
   readiness: Readiness;
   /** Recovery over 14 days ending today, and the usual range (25th–75th percentile of the 28 days before). */
   series: (number | null)[];
@@ -33,9 +37,13 @@ export interface TodayScores {
   polar: string | null;
 }
 
-export function todayScores(w: WellnessData | null, logs: LogMap, bank: readonly BankRow[], today: string, now: Date): TodayScores {
+export function todayScores(
+  w: WellnessData | null, logs: LogMap, bank: readonly BankRow[], today: string, now: Date, f: FitnessData | null = null,
+): TodayScores {
   const days = flat(w?.days ?? []);
   const look = bankLookup(bank);
+  // the bank row's id; a log's own id still counts while the bank is not loaded yet
+  const resolve: Resolve = (id, title) => look(id, title)?.id ?? id ?? null;
   const list = Object.values(logs) as ScoreLog[];
   const rec = recovery(days, list, look, today);
   const idx = byDay(w?.days ?? []);
@@ -44,10 +52,12 @@ export function todayScores(w: WellnessData | null, logs: LogMap, bank: readonly
   const vals = idx.get(today)?.vals ?? {};
   const sleep: SleepToday = { score: val(idx, today, "sleepScore"), secs, normal: sleepNormal, vals };
   const deltaSecs = sleepNormal.state === "ready" && secs !== null ? secs - sleepNormal.median : null;
+  const fit = fitnessView({ rows: f?.rows ?? [], weights: f?.weights ?? [], birth: f?.birth ?? null, logs: list, resolve }, today);
   return {
     recovery: rec,
     sleep,
-    fitness: null,
+    fitness: fit.score,
+    fit,
     readiness: readiness(rec, { score: sleep.score, deltaSecs }),
     series: recoverySeries(days, list, look, today, 14),
     range: usualRange(days, list, look, today),
@@ -68,8 +78,11 @@ export function ringDash(score: number | null, r: number): string | null {
 export interface Pt { i: number; x: number; y: number }
 export interface RecoveryChart { path: string; gaps: Pt[]; today: Pt | null; band: { y: number; h: number } | null }
 
-/** The 14-day line: earlier days as a line that breaks at gaps, today as the dot, the usual range as a band. */
-export function recoveryChart(series: readonly (number | null)[], range: [number, number] | null, w: number, h: number): RecoveryChart {
+/** The 14-day line: earlier days as a line that breaks at gaps, today as the dot, the usual range as a band.
+ *  `join`: the line runs on to today's dot (the Fitness trend). */
+export function recoveryChart(
+  series: readonly (number | null)[], range: [number, number] | null, w: number, h: number, join = false,
+): RecoveryChart {
   const vals = [...series.filter((v): v is number => v !== null), ...(range ?? [])];
   const lo = vals.length ? Math.max(0, Math.floor(Math.min(...vals) - 5)) : 0;
   const hi = vals.length ? Math.min(100, Math.ceil(Math.max(...vals) + 5)) : 100;
@@ -81,7 +94,7 @@ export function recoveryChart(series: readonly (number | null)[], range: [number
   const gaps: Pt[] = [];
   series.forEach((v, i) => {
     if (v === null) { pen = false; gaps.push({ i, x: r2(x(i)), y: r2(h / 2) }); return; }
-    if (i === last) return;
+    if (i === last && !join) return;
     path += `${pen ? "L" : "M"}${r2(x(i))} ${r2(y(v))}`;
     pen = true;
   });

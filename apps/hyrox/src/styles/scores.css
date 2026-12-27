@@ -84,6 +84,23 @@
   .scw-stage i { width: 10px; height: 10px; border-radius: 2px; }
   .scw-stage small { font-size: 13px; color: var(--text-3); }
   .scw-stage b { font-weight: 600; white-space: nowrap; }
+  /* Fitness (handoff 04) */
+  .scw-fpart { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .scw-fpart:last-child { border-bottom: 0; }
+  .scw-fpart .a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; font-weight: 600; }
+  .scw-fpart .a small { font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .scw-fpart .a b { font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .scw-fpart .h { font-size: 13px; line-height: 1.4; color: var(--text-3); }
+  .scw-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .scw-bar i { display: block; height: 100%; border-radius: 4px; background: var(--text); }
+  .scw-areas small { font-size: 12px; color: var(--text-3); }
+  .scw-nows { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 14px; }
+  .scw-now { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .scw-now:last-child { border-bottom: 0; }
+  .scw-now .a { display: flex; flex-direction: column; gap: 2px; font-size: 16px; font-weight: 600; min-width: 0; }
+  .scw-now .a small { font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--text-3); }
+  .scw-now b { flex: none; font-family: var(--font-display); font-weight: 700; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scw-now b small { font-size: 15px; color: var(--text-3); }
   .st-deep { background: var(--text); }
   .st-rem { background: var(--stage-rem); }
   .st-light { background: var(--text-4); }

@@ -55,7 +55,25 @@ def app_push_command(
         ) or "no sessions in the pushed week(s)"
         msg = (f"{'[dry-run] ' if dry_run else ''}App plan {result.plan_id}: {result.sessions_upserted} sessions "
                f"({per}), {result.sessions_removed} removed")
+        if not dry_run:  # the Fitness inputs follow every real push; a failure is told, never a failed push
+            fit = api.app_fitness()
+            msg += f". {fit['message']}" if not api.is_app_error(fit) else f". Fitness not updated: {fit.message}"
     _emit(result, msg)
+
+
+@app.command(name="fitness")
+def app_fitness_command() -> None:
+    """Send today's Fitness inputs to the app: the running estimate (VDOT, shown as VO2max), the race time at
+    the goal's distance (10 km for HYROX or no goal) and the max heart rate (second-highest session max of
+    12 months, 120-220 bpm). Also runs after every `resilio app push`.
+
+    No running estimate: nothing is written and the reason is given.
+
+    Example:
+        resilio app fitness
+    """
+    r = api.app_fitness()
+    _emit(r, "" if api.is_app_error(r) else r["message"])
 
 
 @app.command(name="signals")
