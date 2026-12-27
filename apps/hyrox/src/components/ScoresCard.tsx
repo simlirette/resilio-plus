@@ -41,7 +41,7 @@ export default function ScoresCard({ t, today }: { t: TodayScores; today: string
       </div>
       {open === "recovery" && <RecoveryWindow t={t} today={today} onClose={close} />}
       {open === "sleep" && <SleepWindow t={t} onClose={close} />}
-      {open === "fitness" && <FitnessWindow onClose={close} />}
+      {open === "fitness" && <FitnessWindow t={t} onClose={close} />}
     </section>
   );
 }

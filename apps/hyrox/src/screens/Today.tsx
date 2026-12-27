@@ -7,6 +7,7 @@ import {
   cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, selfPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
 } from "../lib/planview";
 import type { BankRow } from "../lib/bank";
+import type { FitnessData } from "../lib/fitnessdata";
 import { todayScores } from "../lib/todayscores";
 import type { WellnessData } from "../lib/wellnessdata";
 import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
@@ -63,12 +64,12 @@ function Card({ s, today, onEdit }: { s: SessionRef; today: string; onEdit?: () 
   );
 }
 
-export default function Today({ today, onNew, onDetail, wellness, bank, ...act }: {
+export default function Today({ today, onNew, onDetail, wellness, fitness, bank, ...act }: {
   today: string; onNew: () => void; onDetail: (s: SessionRef) => void;
-  wellness: WellnessData | null; bank: BankRow[];
+  wellness: WellnessData | null; fitness: FitnessData | null; bank: BankRow[];
 } & ActionHandlers) {
   const { plan, logs } = useApp();
-  const scores = useMemo(() => todayScores(wellness, logs, bank, today, new Date()), [wellness, logs, bank, today]);
+  const scores = useMemo(() => todayScores(wellness, logs, bank, today, new Date(), fitness), [wellness, logs, bank, today, fitness]);
   if (!plan) return <div className="scr"><div className="head-row"><h1 className="race-name">{dayLabel(today).toUpperCase()}</h1><SyncMini /></div><NoPlan /></div>;
   const h = raceHeader(plan, today);
   const list = sortDay(sessionsOn(plan, logs, today));

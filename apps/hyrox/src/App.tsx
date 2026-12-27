@@ -30,6 +30,7 @@ import Today from "./screens/Today";
 import { AppProvider, useApp } from "./state/AppState";
 import { TimersProvider, useTimers } from "./state/Timers";
 import { useBank } from "./state/useBank";
+import { useFitness } from "./state/useFitness";
 import { useWellness } from "./state/useWellness";
 
 type View = "today" | "plan" | "history" | "progress" | "profile";
@@ -85,6 +86,7 @@ function Shell() {
   const { stopSw, sw } = useTimers();
   const today = useToday();
   const wellness = useWellness(today);
+  const fitness = useFitness(today);
   const bank = useBank();
   const byName = useMemo(() => nameIndex(bank), [bank]);
   const [view, setView] = useState<View>("today");
@@ -175,6 +177,7 @@ function Shell() {
     setLiftPage(null);
     setStationPage(null);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
+    if (v === "today") void fitness.refresh(); // a birthday or weight just set in Profile shows at once
     setView(v);
   };
   const act = {
@@ -211,7 +214,7 @@ function Shell() {
         <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
       ) : view === "today" ? (
         <Today today={today} {...act} onMissed={onMissed} onNew={() => setNewDay(today)}
-          onDetail={(s) => setDetail({ s, from: "Today" })} wellness={wellness.data} bank={bank} />
+          onDetail={(s) => setDetail({ s, from: "Today" })} wellness={wellness.data} fitness={fitness.data} bank={bank} />
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} onNew={setNewDay} />
       ) : view === "profile" ? (

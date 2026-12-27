@@ -253,6 +253,66 @@ def push_app_profile_fields(birth_date: Optional[str], max_session_minutes: Opti
     return {"ok": True, "message": "The app profile was updated too."}
 
 
+# ------------------------------------------------------------------ fitness
+
+
+def _vdot_estimate():
+    """The coach's current running estimate (VDOTEstimate or VDOTError)."""
+    from resilio.api.vdot import estimate_current_vdot
+
+    return estimate_current_vdot()
+
+
+def _hr_sessions() -> list[tuple[date, Optional[float]]]:
+    """(day, session max heart rate) of every synced activity, any sport."""
+    from resilio.core.paths import get_activities_dir
+    from resilio.core.repository import ReadOptions, RepositoryIO
+    from resilio.schemas.activity import NormalizedActivity
+
+    repo, out = RepositoryIO(), []
+    for f in Path(get_activities_dir()).rglob("*.yaml"):
+        a = repo.read_yaml(str(f), NormalizedActivity, ReadOptions())
+        if isinstance(a, NormalizedActivity):
+            out.append((a.date, a.max_hr))
+    return out
+
+
+def app_fitness(today: Optional[date] = None) -> Union[dict, AppError]:
+    """Today's fitness_inputs row (``resilio app fitness``): running estimate, race time, max heart rate.
+
+    No running estimate → nothing written, the reason returned. Returns ``{row, message}``."""
+    from datetime import datetime, timezone
+
+    from resilio.api.vdot import VDOTError
+    from resilio.core.applink.fitness import fitness_row, push_fitness, race_distance, second_max_hr
+
+    today = today or date.today()
+    est = _vdot_estimate()
+    if isinstance(est, VDOTError):
+        return AppError("insufficient_data", f"No running estimate, nothing sent: {est.message}",
+                        "Sync runs (resilio sync) and try again.")
+    profile = _load_profile()
+    goal = profile.goal.type if profile is not None and profile.goal is not None else None
+    distance = race_distance(goal)
+    hr = second_max_hr(_hr_sessions(), today)
+    try:
+        db, athlete_id = _connect()
+        row = fitness_row(athlete_id, today, est.estimated_vdot, est.confidence, distance, hr,
+                          datetime.now(timezone.utc).isoformat())
+        push_fitness(db, row)
+    except AppLinkError as exc:
+        return _err(exc)
+    km = {"5k": "5 km", "10k": "10 km", "half_marathon": "half marathon", "marathon": "marathon"}[distance]
+    t = row["race_time_s"]
+    clock = f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+    hr_text = f"max heart rate {hr[0]} ({hr[1].isoformat()})" if hr else "no max heart rate (fewer than 3 sessions with heart rate)"
+    return {
+        "row": row,
+        "message": f"Fitness sent to the app: VO2max estimate {est.estimated_vdot} ({row['confidence']}), "
+                   f"{km} {clock}, {hr_text}",
+    }
+
+
 # ------------------------------------------------------------------ logs
 
 

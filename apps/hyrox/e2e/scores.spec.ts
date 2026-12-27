@@ -28,6 +28,8 @@ async function open(page: Page, days: unknown[], states: unknown[]) {
   await page.addInitScript(() => localStorage.removeItem("hyrox.wellness.v1"));
   await page.route("**/rest/v1/wellness_days*", (r) => r.fulfill({ json: days, headers: { "access-control-allow-origin": "*" } }));
   await page.route("**/rest/v1/wellness_sync_state*", (r) => r.fulfill({ json: states, headers: { "access-control-allow-origin": "*" } }));
+  // no coach fitness rows (phase 3): the Fitness ring stays empty whatever the local database holds
+  await page.route("**/rest/v1/fitness_inputs*", (r) => r.fulfill({ json: [], headers: { "access-control-allow-origin": "*" } }));
   await signIn(page);
 }
 
@@ -83,7 +85,7 @@ test("Today: three rings, readiness, Recovery and Sleep windows open and close; 
   // Fitness: still opens; a tap on the scrim closes.
   await card.getByRole("button", { name: /^Fitness / }).click();
   const fw = page.getByRole("dialog", { name: "Fitness" });
-  await expect(fw.getByText("—")).toBeVisible();
+  await expect(fw.locator(".scw-big .n")).toHaveText("— / 100");
   await page.mouse.click(195, 20);
   await expect(fw).toHaveCount(0);
 });

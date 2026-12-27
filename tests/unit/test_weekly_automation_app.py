@@ -229,6 +229,26 @@ def test_live_blocked_without_change_pushes_nothing(env, tmp_path):
     assert env["calls"] == []
 
 
+def test_live_run_without_a_push_still_sends_the_fitness_inputs(env):
+    res = gate.send_fitness("live", None)
+    assert res == {"ok": True, "message": "ok"}
+    assert env["calls"][-1] == (["app", "fitness"], None)
+
+
+def test_fitness_rides_on_the_push_and_never_runs_in_a_dry_run(env):
+    assert gate.send_fitness("live", {"ok": True, "message": "pushed", "target": "athlete"}) is None
+    assert gate.send_fitness("dry", None) is None
+    assert gate.send_fitness("dry", {"ok": True, "message": "preview", "target": "preview"}) is None
+    assert env["calls"] == []
+
+
+def test_a_failed_fitness_send_is_only_a_line_in_the_report(env, monkeypatch):
+    monkeypatch.setattr(gate, "run_cli", lambda args, **kw: {"rc": 1, "ok": False, "message": "No running estimate", "data": None})
+    assert gate.send_fitness("live", None) == {"ok": False, "message": "No running estimate"}
+    assert gate.fitness_line({"ok": False, "message": "No running estimate"}) == "- Fitness to the app: not updated - No running estimate"
+    assert gate.fitness_line({"ok": True, "message": "Fitness sent"}) == "- Fitness to the app: ok - Fitness sent"
+
+
 def test_dry_run_previews_the_generated_week(env, tmp_path, monkeypatch):
     monkeypatch.delenv("RESILIO_APP_STAGING_EMAIL", raising=False)
     f = tmp_path / "weekly_plan_w2.json"

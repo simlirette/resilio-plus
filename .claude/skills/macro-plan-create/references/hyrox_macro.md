@@ -71,3 +71,8 @@ one `resilio lift push` after the athlete approves it, never weekly.
 
 Add a "HYROX" section to the review doc: the blocks table, the goal-check result in plain language,
 and the lifting goal per phase. Present it inline like the rest of the review.
+
+## App Profile place (`training_place`)
+
+`training_place: gym` (Normal gym in the app) = runs and lifting only: no HYROX stations and never a substitute. With a
+HYROX goal and `gym`, stop and ask the athlete (main agent) instead of planning stations.

@@ -1,4 +1,4 @@
-// The three score windows (scores handoff screens 02 and 03; Fitness arrives in phase 3).
+// The three score windows (scores handoff screens 02, 03 and 04).
 import {
   areaLabel, fmtHm, hrvWord, hrWord, musclesLabel, recoveryHeadline, recoverySentence, sleepCaption, sleepHeadline, sleepSentence,
 } from "../../supabase/functions/_shared/scores";
@@ -6,7 +6,7 @@ import { addDays, shortDate } from "../lib/dates";
 import { recoveryChart, sleepBars, stageBar, type TodayScores } from "../lib/todayscores";
 import WindowSheet from "./WindowSheet";
 
-const W = 350, H = 116;
+const W = 350, H = 116, TREND_H = 80;
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dow = (day: string) => { const [y, m, d] = day.split("-").map(Number); return DOW[new Date(y, m - 1, d).getDay()]; };
 const r0 = (n: number) => Math.round(n);
@@ -119,14 +119,71 @@ export function SleepWindow({ t, onClose }: { t: TodayScores; onClose: () => voi
   );
 }
 
-export function FitnessWindow({ onClose }: { onClose: () => void }) {
+const changeText = (n: number) => (n === 0 ? "No change in 4 weeks" : `${n > 0 ? "+" : "−"}${Math.abs(n)} in 4 weeks`);
+
+function Bar({ name, weight, value, hint, children }: { name: string; weight: number; value: number | null; hint: string; children?: React.ReactNode }) {
+  return (
+    <div className="scw-fpart">
+      <div className="a"><span>{name} <small>counts for {weight}%</small></span><b>{value === null ? "—" : r0(value)}</b></div>
+      <div className="scw-bar" aria-hidden="true">{value !== null && <i style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />}</div>
+      <span className="h">{hint}</span>
+      {children}
+    </div>
+  );
+}
+
+function Now({ label, hint, value, unit }: { label: string; hint: string; value: string; unit?: string }) {
+  return (
+    <div className="scw-now">
+      <span className="a">{label}<small>{hint}</small></span>
+      <b>{value}{unit && value !== "—" && <small> {unit}</small>}</b>
+    </div>
+  );
+}
+
+export function FitnessWindow({ t, onClose }: { t: TodayScores; onClose: () => void }) {
+  const f = t.fit;
+  const c = recoveryChart(f.trend.map((p) => p.score), null, W, TREND_H, true);
+  const weeks = f.trend.length - 1;
+  const { race, vo2, maxHr } = f.now;
   return (
     <WindowSheet title="Fitness" onClose={onClose}>
       <div className="scw-top">
-        <Big score={null} headline={null} />
-        <span className="scw-text">Your fitness score isn't ready yet. It comes in a later update.</span>
+        <Big score={f.score} headline={f.change === null ? null : changeText(f.change)} />
+        {f.score !== null && f.sentence && <span className="scw-text">{f.sentence}</span>}
+        {f.missing.map((m) => <span key={m} className="scw-text">{m}</span>)}
+      </div>
+      {f.trendNote ? (
+        f.trend.length > 0 && <span className="scw-note">{f.trendNote}</span>
+      ) : (
+        <div className="scw-chart">
+          <svg width="100%" viewBox={`0 0 ${W} ${TREND_H}`} role="img" aria-label={`Fitness each week over the last ${weeks} weeks`}>
+            {c.path && <path d={c.path} fill="none" stroke="var(--text-3)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+            {c.gaps.map((g) => <circle key={g.i} cx={g.x} cy={g.y} r="4" fill="none" stroke="var(--text-3)" strokeWidth="1.5" strokeDasharray="2 2" />)}
+            {c.today && <circle cx={c.today.x} cy={c.today.y} r="6" fill="var(--text)" />}
+          </svg>
+          <div className="scw-axis"><span>{weeks} weeks ago</span><span>Today</span></div>
+        </div>
+      )}
+      <div className="scw-parts">
+        <h2 className="scw-h2">WHAT MAKES THIS SCORE</h2>
+        <Bar name="Endurance" weight={65} value={f.endurance} hint="Your VO2max compared with men your age" />
+        <Bar name="Strength" weight={35} value={f.strength} hint="Your best recent lifts for your body weight">
+          <div className="scw-areas">
+            {([["Leg", f.areas.leg], ["Press", f.areas.press], ["Pull", f.areas.pull]] as const).map(([k, a]) => (
+              <div key={k}><span>{k}</span><b>{a ? r0(a.score) : "—"}</b>{a?.old && <small>old</small>}</div>
+            ))}
+          </div>
+        </Bar>
+      </div>
+      <div className="scw-nows">
+        <h2 className="scw-h2">WHERE YOU ARE NOW</h2>
+        <Now label={race?.label ?? "10 km time"} hint="Estimate if you raced today" value={race?.time ?? "—"} />
+        <Now label="VO2max" value={vo2 ? String(vo2.value) : "—"}
+          hint={vo2 ? `${vo2.estimated ? "Estimated from your runs" : "How much oxygen you can use"} · ${shortDate(vo2.day)}` : "How much oxygen you can use"} />
+        <Now label="Max heart rate" value={maxHr ? String(maxHr.bpm) : "—"} unit="bpm"
+          hint={maxHr ? `Highest in a hard session · ${shortDate(maxHr.day)}` : "Highest in a hard session"} />
       </div>
     </WindowSheet>
   );
 }
-

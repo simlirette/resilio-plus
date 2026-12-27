@@ -92,3 +92,8 @@ covers gym + HYROX together. Sled sessions are not leg days for the lifting plac
 - Ergs at damper ~6 in race-specific work (H14).
 - If the athlete says equipment is unavailable for one session (travel, closed gym), adapt that
   session in chat as a one-off and write what changed in its `notes`. No plan rule changes.
+
+## App Profile place (`training_place`)
+
+`training_place: gym` (Normal gym in the app) = runs and lifting only: no HYROX stations and never a substitute. With a
+HYROX goal and `gym`, stop and ask the athlete (main agent) instead of planning stations.

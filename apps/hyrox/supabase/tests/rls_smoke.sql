@@ -24,6 +24,29 @@ insert into public.session_overrides (athlete_id, planned_session_id, new_date, 
 insert into public.strava_tokens (athlete_id, refresh_token) values ('11111111-0000-4000-8000-000000000001', 'secret-a');
 insert into public.athlete_profile (athlete_id, birth_date, injury) values ('11111111-0000-4000-8000-000000000002', '1986-01-01', 'B knee');
 insert into public.body_weights (athlete_id, day, kg) values ('11111111-0000-4000-8000-000000000002', '2026-12-01', 90);
+insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance, race_time_s, max_hr, max_hr_day) values
+  ('11111111-0000-4000-8000-000000000001', '2026-12-20', 46, 'medium', 'coach_estimate', '10k', 2665, 196, '2026-12-06'),
+  ('11111111-0000-4000-8000-000000000002', '2026-12-20', 52, 'high', 'coach_estimate', '5k', 1200, null, null);
+do $$ begin
+  begin
+    insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance)
+      values ('11111111-0000-4000-8000-000000000001', '2026-12-21', 46, 'medium', 'watch', '10k');
+    raise exception 'FAIL: fitness source watch accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance, max_hr)
+      values ('11111111-0000-4000-8000-000000000001', '2026-12-21', 46, 'medium', 'coach_estimate', '10k', 250);
+    raise exception 'FAIL: max_hr 250 accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance)
+      values ('11111111-0000-4000-8000-000000000001', '2026-12-21', 46, 'medium', 'coach_estimate', 'hyrox');
+    raise exception 'FAIL: race distance hyrox accepted';
+  exception when check_violation then null;
+  end;
+end $$;
 
 -- ---- as athlete A ----
 set local role authenticated;
@@ -114,6 +137,23 @@ do $$ begin
   end;
 end $$;
 
+-- fitness inputs (phase 3): read own rows only, never write
+do $$ begin
+  if (select count(*) from public.fitness_inputs) <> 1 then raise exception 'FAIL fitness_inputs: A sees B'; end if;
+  if (select vdot from public.fitness_inputs) <> 46 then raise exception 'FAIL fitness_inputs: own row'; end if;
+  begin
+    insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance)
+      values ('11111111-0000-4000-8000-000000000001', '2026-12-22', 60, 'high', 'coach_estimate', '10k');
+    raise exception 'FAIL: athlete can write fitness_inputs';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.fitness_inputs set vdot = 80;
+    raise exception 'FAIL: athlete can update fitness_inputs';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 -- profile + body weights (phase 2): own row only, values checked, one weight per day, no delete
 insert into public.athlete_profile (athlete_id, birth_date, train_days, max_session_min, training_place, injury)
   values ('11111111-0000-4000-8000-000000000001', '2002-05-10', '{monday,wednesday}', 90, 'gym', '');
@@ -196,6 +236,8 @@ do $$ begin
   if (select notes from public.session_logs where id = 'log_b') <> 'orig' then raise exception 'FAIL: A changed B''s log'; end if;
   if (select injury from public.athlete_profile where athlete_id = '11111111-0000-4000-8000-000000000002') <> 'B knee' then
     raise exception 'FAIL: A changed B''s profile'; end if;
+  if (select vdot from public.fitness_inputs where athlete_id = '11111111-0000-4000-8000-000000000001') <> 46 then
+    raise exception 'FAIL: fitness_inputs changed'; end if;
   raise notice 'RLS smoke: all checks passed';
 end $$;
 

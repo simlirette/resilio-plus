@@ -99,6 +99,28 @@ resilio app profile pull
 - Data: `created`, `changes`, `notes`, `warnings` (too few days for the minimum run days), `profile`.
 - Runs at the start of weekly-plan-generate, macro-plan-create and the Sunday precheck; a failed pull is a note.
 
+## resilio app fitness
+
+Send today's Fitness inputs to the app (`fitness_inputs`, one row a day, service role; the app only reads). The app
+turns them into the Fitness score (65 % endurance + 35 % strength, `apps/hyrox/supabase/functions/_shared/fitness.ts`).
+
+```bash
+resilio app fitness
+```
+
+- `vdot`, `confidence`: the current running estimate (`estimate_current_vdot()`), shown in the app as VO2max
+  ("Estimated from your runs"). No estimate: nothing is written, the reason is returned (`insufficient_data`).
+- `race_distance`: the goal's distance (5k, 10k, half_marathon, marathon); 10k for a HYROX goal, general fitness or no
+  goal. `race_time_s`: the VDOT table at that distance (linear between its rows).
+- `max_hr`, `max_hr_day`: the second-highest session maximum of the last 12 months between 120 and 220 bpm (all
+  sports), so one wrist-sensor spike is ignored; fewer than 3 sessions with heart rate → null.
+- `source`: `coach_estimate` (Garmin arrives in phase 4).
+- Also runs after every real `resilio app push` (its message is appended; a failure there never fails the push) and
+  at the end of a live Sunday run that pushed nothing (a report line, never a stop).
+- Strength is computed by the app from its own logs: only Back Squat, Deadlift, Romanian Deadlift (barbell), Leg Press
+  (Machine), Bench Press, Overhead / Standing Military Press (barbell), Bent Over Row (barbell) and Lat Pulldown
+  (Cable) count; dumbbell, Smith, seated and plate-machine variants have no table yet and never count.
+
 **Weather location enrichment:** After the first successful `resilio weather week` lookup using a profile-based location (no `--location` flag), the resolved geocoding data (`resolved_name`, `latitude`, `longitude`, `timezone`) is automatically cached in `profile.weather_preferences`. Subsequent lookups skip geocoding and use cached coordinates for faster, more stable results. To update the location (e.g., after relocating or for travel weeks), run `resilio profile set --weather-location "New City, Country"`.
 
 ---
