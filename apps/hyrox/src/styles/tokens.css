@@ -15,7 +15,7 @@
   /* Station times only (athlete's request 2026-12-02): faster / slower than before. */
   --gain: #34D17A;
   --loss: #FF4D4F;
-  /* Wellness only (slice 2b): REM in the sleep bar, HRV bars except the selected night. */
+  /* Sleep window only (scores handoff 03): REM in the stage bar, the nights before last night. */
   --stage-rem: #B4B4BA;
   --chart-bar: #55555B;
   --on-accent: #0A0A0B;

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect Garmin window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050506}
+a{color:#C9C9CD}a:hover{color:#F5F5F2}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding-top: 54px; background: #050506; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow: hidden">
+<div style="height: 790px; box-sizing: border-box; border-radius: 24px 24px 0 0; background: #151517; border-top: 1px solid #2A2A2E; padding: 12px 20px 34px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: grid; grid-template-columns: 44px 1fr 44px; align-items: center">
+<a href="Profile.dc.html" aria-label="Close" style="width: 44px; height: 44px; border-radius: 22px; background: #1E1E21; color: #F5F5F2; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg></a>
+<h1 style="margin: 0; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .12em">GARMIN</h1>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.05">Not connected</span>
+<span style="font-size: 15px; line-height: 1.45; color: #C9C9CD">Garmin gives your VO2max to the Fitness score. Your runs still come from Strava.</span>
+</div>
+
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 18px">
+<li style="display: grid; grid-template-columns: 28px 1fr; column-gap: 12px"><span aria-hidden="true" style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; color: #8D8D93">1</span><span style="font-size: 15px; line-height: 1.45">On a computer, open Garmin Connect, then Settings, then Personal API.</span></li>
+<li style="display: grid; grid-template-columns: 28px 1fr; column-gap: 12px"><span aria-hidden="true" style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; color: #8D8D93">2</span><span style="font-size: 15px; line-height: 1.45">Create a key that lasts one year. Garmin shows it only once, so copy it right away.</span></li>
+<li style="display: grid; grid-template-columns: 28px 1fr; column-gap: 12px"><span aria-hidden="true" style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; line-height: 1; color: #8D8D93">3</span><span style="font-size: 15px; line-height: 1.45">Paste it here.</span></li>
+</ol>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="garmin-key" style="font-size: 14px; font-weight: 600">Garmin key</label>
+<input id="garmin-key" type="text" readonly placeholder="Paste your key" style="height: 54px; box-sizing: border-box; width: 100%; padding: 0 16px; border-radius: 12px; border: 1px solid #55555B; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; font-size: 16px">
+<span style="font-size: 13px; line-height: 1.45; color: #8D8D93">Kept in your private database, never on this phone. The app can't show it again.</span>
+</div>
+
+<button style="margin-top: auto; height: 56px; border: 0; border-radius: 14px; background: #FFD60A; color: #0A0A0B; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: .08em">TEST AND CONNECT</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

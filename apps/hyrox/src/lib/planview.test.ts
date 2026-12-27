@@ -26,10 +26,10 @@ describe("text", () => {
     });
   });
 
-  it("no race goal: the block replaces the countdown and the race pace", () => {
+  it("no race goal: one line under the name, the block replaces the countdown and the race pace", () => {
     const noRace = { ...PLAN, goal: { ...PLAN.goal, type: "general_fitness" } };
     const h = raceHeader(noRace, "2026-12-08");
-    expect(h).toMatchObject({ name: "BASE BLOCK", date: "ENDS 13 DEC", days: null, block: "WEEK 2 OF 2", until: "0 weeks left", racePace: null, hasRace: false });
+    expect(h).toMatchObject({ name: "BASE BLOCK", date: "WEEK 2 OF 2 · ENDS 13 DEC", days: null, racePace: null, hasRace: false });
     const noDate = { ...PLAN, goal: { ...PLAN.goal, target_date: "" } };
     expect(raceHeader(noDate, "2026-12-08").hasRace).toBe(false);
     expect(raceHeader(PLAN, "2026-12-08").hasRace).toBe(true);

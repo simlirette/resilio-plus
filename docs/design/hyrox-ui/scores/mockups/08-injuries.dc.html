@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Injuries or pain window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050506}
+a{color:#C9C9CD}a:hover{color:#F5F5F2}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #050506; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end">
+<div style="border-radius: 24px 24px 0 0; background: #151517; border-top: 1px solid #2A2A2E; padding: 12px 20px 34px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: grid; grid-template-columns: 44px 1fr 44px; align-items: center">
+<a href="Profile.dc.html" aria-label="Close" style="width: 44px; height: 44px; border-radius: 22px; background: #1E1E21; color: #F5F5F2; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg></a>
+<h1 style="margin: 0; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .12em">INJURIES OR PAIN</h1>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="injury" style="font-size: 15px; font-weight: 600">What hurts, and since when?</label>
+<textarea id="injury" rows="3" placeholder="Left knee, sore since Monday" style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 12px; border: 1px solid #55555B; background: #0A0A0B; color: #F5F5F2; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.45; resize: none"></textarea>
+<span style="font-size: 13px; line-height: 1.45; color: #8D8D93">Leave it empty if nothing hurts.</span>
+</div>
+
+<span style="text-align: center; font-size: 14px; line-height: 1.4; color: #C9C9CD">Your next week won't be planned automatically.<br>You plan it with your coach instead.</span>
+<a href="Profile.dc.html" style="height: 56px; border-radius: 14px; background: #FFD60A; color: #0A0A0B; text-decoration: none; display: grid; place-items: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: .08em">SAVE</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

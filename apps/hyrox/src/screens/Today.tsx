@@ -1,14 +1,17 @@
-// 02 Today: race, days to race, block progress, today's session card(s) + START, Tomorrow, week stats.
+// Today (scores handoff 01): block or race header, plan notice, scores card, today's session card(s) + START, Tomorrow, run this week.
+import { useMemo } from "react";
 import { addDays, dayLabel } from "../lib/dates";
 import { movedLine } from "../lib/overrides";
-import { planNotice, sessionsOn, weekIndexOf, weekProgress } from "../lib/plan";
+import { planNotice, sessionsOn, weekIndexOf } from "../lib/plan";
 import {
   cardMeta, dayTitle, hyroxPreview, raceHeader, runKm, runPreview, selfPreview, sortDay, todayPreview, tomorrowText, type PreviewRow,
 } from "../lib/planview";
+import type { BankRow } from "../lib/bank";
+import { todayScores } from "../lib/todayscores";
 import type { WellnessData } from "../lib/wellnessdata";
 import type { HyroxSession, RunWorkout, SessionRef, StrengthSession } from "../lib/types";
 import { Icon } from "../components/Icon";
-import LastNightCard from "../components/LastNightCard";
+import ScoresCard from "../components/ScoresCard";
 import SyncBadge from "../components/SyncBadge";
 import SessionAction, { type ActionHandlers } from "../components/SessionAction";
 import { Title } from "../components/workout/parts";
@@ -60,11 +63,12 @@ function Card({ s, today, onEdit }: { s: SessionRef; today: string; onEdit?: () 
   );
 }
 
-export default function Today({ today, onNew, onDetail, onSettings, wellness, onWellness, ...act }: {
+export default function Today({ today, onNew, onDetail, onSettings, wellness, bank, ...act }: {
   today: string; onNew: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
-  wellness: WellnessData | null; onWellness: () => void;
+  wellness: WellnessData | null; bank: BankRow[];
 } & ActionHandlers) {
   const { plan, logs } = useApp();
+  const scores = useMemo(() => todayScores(wellness, logs, bank, today, new Date()), [wellness, logs, bank, today]);
   if (!plan) return <div className="scr"><div className="head-row"><h1 className="race-name">{dayLabel(today).toUpperCase()}</h1><SyncMini /></div><NoPlan /></div>;
   const h = raceHeader(plan, today);
   const list = sortDay(sessionsOn(plan, logs, today));
@@ -72,8 +76,7 @@ export default function Today({ today, onNew, onDetail, onSettings, wellness, on
   const wi = weekIndexOf(plan, today);
   const week = wi >= 0 ? plan.weeks[wi] : null;
   const km = week ? runKm(week, logs) : null;
-  const prog = week ? weekProgress(week, logs) : null;
-  const notice = planNotice(plan, today, new Date().getHours());
+  const notice = planNotice(plan, today, new Date().getHours(), list.length > 0);
 
   return (
     <div className="scr">
@@ -90,16 +93,16 @@ export default function Today({ today, onNew, onDetail, onSettings, wellness, on
         </div>
       )}
       <div className="blockp">
-        <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>
+        {h.hasRace && <div className="row1"><span className="b">{h.block}</span><span className="u">{h.until}</span></div>}
         <div className="bar"><div className="fill" style={{ width: `${h.pct}%` }} /></div>
       </div>
       {notice && (
-        <section className="w-card w-alert" role="status" aria-label={notice.title}>
+        <section className="notice" role="status" aria-label={notice.title}>
           <h2><Icon name="info" size={20} />{notice.title}</h2>
-          <p className="w-mute" style={{ fontSize: 14 }}>{notice.text}</p>
+          <p>{notice.text}</p>
         </section>
       )}
-      <LastNightCard w={wellness} today={today} onOpen={onWellness} />
+      <ScoresCard t={scores} today={today} />
 
       {list.length ? list.map((s) => (
         <div key={s.id} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -116,11 +119,12 @@ export default function Today({ today, onNew, onDetail, onSettings, wellness, on
       )}
       <button className="dashed lg" onClick={onNew}>+ New session</button>
 
-      {week && km && prog && (
-        <div className={`stats3${h.hasRace ? "" : " two"}`}>
-          <div><span className={`v ${km.actual == null ? "none" : ""}`}>{km.actual ?? "—"}{km.planned != null && <small> / {km.planned} km</small>}</span><span className="k">Run this week</span></div>
-          <div><span className="v">{prog.done}<small> / {prog.planned}</small></span><span className="k">Sessions done</span></div>
-          {h.hasRace && <div><span className={`v ${h.racePace ? "" : "none"}`}>{h.racePace ?? "—"}<small> /km</small></span><span className="k">Race run pace</span></div>}
+      {week && km && (
+        <div className="wk-rows">
+          <div className="wk-row"><span className="k">Run this week</span>
+            <span className="v">{km.actual ?? 0}<small>{km.planned != null ? ` / ${km.planned} km` : " km"}</small></span></div>
+          {h.hasRace && <div className="wk-row"><span className="k">Race run pace</span>
+            <span className={`v ${h.racePace ? "" : "none"}`}>{h.racePace ?? "—"}<small> /km</small></span></div>}
         </div>
       )}
     </div>
