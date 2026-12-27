@@ -52,10 +52,16 @@ def _bank_named(s: dict, bank_names: Optional[dict[str, str]]) -> dict:
 def plan_rows(
     plan: dict, athlete_id: str, now: str, weeks: Optional[set[int]] = None,
     race_run_pace: Optional[str] = None, bank_names: Optional[dict[str, str]] = None,
+    headline: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Rows for plan_meta, plan_weeks (all weeks) and plan_sessions (``weeks`` or all)."""
+    """Rows for plan_meta, plan_weeks (all weeks) and plan_sessions (``weeks`` or all).
+
+    ``headline``: the profile goal's headline (``goal set --headline``), shown on the app's Profile.
+    """
     goal = dict(plan.get("goal") or {})
     goal["race_run_pace"] = race_run_pace
+    if headline:
+        goal["headline"] = headline
     meta = {
         "athlete_id": athlete_id, "plan_id": plan["id"], "goal": goal,
         "phases": plan.get("phases") or [], "updated_at": now,
@@ -89,7 +95,7 @@ def plan_rows(
 def push_plan(
     db: SupabaseRest, plan: dict, athlete_id: str, weeks: Optional[set[int]] = None,
     race_run_pace: Optional[str] = None, dry_run: bool = False, now: Optional[str] = None,
-    bank_names: Optional[dict[str, str]] = None,
+    bank_names: Optional[dict[str, str]] = None, headline: Optional[str] = None,
 ) -> AppPushReport:
     """Upsert plan_meta + every plan_weeks row + the sessions of ``weeks`` (None = all weeks).
 
@@ -97,7 +103,7 @@ def push_plan(
     week shows exactly the new sessions. Rows of an older plan_id are removed (new macro plan).
     """
     stamp = now or datetime.now(timezone.utc).isoformat()
-    rows = plan_rows(plan, athlete_id, stamp, weeks, race_run_pace, bank_names=bank_names)
+    rows = plan_rows(plan, athlete_id, stamp, weeks, race_run_pace, bank_names=bank_names, headline=headline)
     pushed = sorted(weeks) if weeks is not None else [int(w["week_number"]) for w in plan.get("weeks") or []]
     report = AppPushReport(plan_id=plan["id"], weeks=pushed, race_run_pace=race_run_pace, dry_run=dry_run,
                            sessions_upserted=len(rows["sessions"]))

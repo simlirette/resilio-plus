@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 export type IconName =
   | "dumbbell" | "shoe" | "chevron-down" | "chevron-up" | "chevron-right" | "chevron-left"
   | "info" | "play" | "start" | "stop" | "check" | "house" | "calendar" | "lines" | "bars" | "watch" | "swap" | "pulse"
-  | "pencil" | "repeat" | "trash" | "ladder" | "grip" | "more";
+  | "pencil" | "repeat" | "trash" | "ladder" | "grip" | "more" | "person";
 
 const STROKE: Partial<Record<IconName, { d: string[]; w: number; join?: boolean; circle?: boolean }>> = {
   dumbbell: { d: ["M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"], w: 2 },
@@ -48,6 +48,13 @@ export function Icon({ name, size = 20, color = "currentColor", strokeWidth, sty
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth ?? 2}
         strokeLinecap="round" strokeLinejoin="round" style={style} {...a11y}>
         <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" />
+      </svg>
+    );
+  if (name === "person")
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth ?? 2}
+        strokeLinecap="round" style={style} {...a11y}>
+        <circle cx="12" cy="8" r="4" /><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" />
       </svg>
     );
   const dots = DOTS[name];

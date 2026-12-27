@@ -63,8 +63,8 @@ function Card({ s, today, onEdit }: { s: SessionRef; today: string; onEdit?: () 
   );
 }
 
-export default function Today({ today, onNew, onDetail, onSettings, wellness, bank, ...act }: {
-  today: string; onNew: () => void; onDetail: (s: SessionRef) => void; onSettings: () => void;
+export default function Today({ today, onNew, onDetail, wellness, bank, ...act }: {
+  today: string; onNew: () => void; onDetail: (s: SessionRef) => void;
   wellness: WellnessData | null; bank: BankRow[];
 } & ActionHandlers) {
   const { plan, logs } = useApp();
@@ -82,10 +82,7 @@ export default function Today({ today, onNew, onDetail, onSettings, wellness, ba
     <div className="scr">
       <div className="head-row">
         <div className="head-col"><h1 className="race-name">{h.name}</h1><span className="race-date">{h.date}</span></div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <SyncBadge />
-          <button aria-label="Settings" onClick={onSettings} style={{ width: 44, height: 44, background: "none", border: 0, color: "var(--text-3)" }}><Icon name="watch" size={22} /></button>
-        </div>
+        <SyncBadge />
       </div>
       {h.hasRace && (
         <div className="countdown">

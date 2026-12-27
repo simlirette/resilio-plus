@@ -72,6 +72,8 @@ Anything outside the allowed commands is denied; do not try to work around a den
    `.claude/skills/weekly-plan-generate/SKILL.md` and the references it points to, and follow
    it yourself (do not spawn subagents or invoke skills). Differences for this run:
    - target week is `context.json` `target_week.week_number`, not "next unpopulated";
+   - skip step 0 (`resilio app profile pull`): the precheck already pulled the app Profile (`context.json` ->
+     `sync.app_profile`); read it with `poetry run resilio profile get` and apply the skill's App Profile rules;
    - write the JSON to `RUN_DIR/weekly_plan_wN.json` (not /tmp);
    - lifting: copy the current program's sessions (`data/lifting/program.json`), then
      `poetry run resilio lift suggest-loads --file RUN_DIR/weekly_plan_wN.json`;

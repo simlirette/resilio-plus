@@ -50,6 +50,9 @@ resilio goal set --type general_fitness
 
 # Non-race performance goal with horizon
 resilio goal set --type 10k --horizon-weeks 12
+
+# The line shown on the app's Profile (sent by resilio app push; kept while the goal type stays the same)
+resilio goal set --type hyrox --date 2027-04-17 --headline "First HYROX, Men Doubles"
 ```
 
 **Supported race types:**

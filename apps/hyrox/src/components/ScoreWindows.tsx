@@ -4,7 +4,7 @@ import {
 } from "../../supabase/functions/_shared/scores";
 import { addDays, shortDate } from "../lib/dates";
 import { recoveryChart, sleepBars, stageBar, type TodayScores } from "../lib/todayscores";
-import ScoreSheet from "./ScoreSheet";
+import WindowSheet from "./WindowSheet";
 
 const W = 350, H = 116;
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -36,7 +36,7 @@ export function RecoveryWindow({ t, today, onClose }: { t: TodayScores; today: s
   const gapDays = t.series.map((v, i) => (v === null ? i : -1)).filter((i) => i >= 0).length;
   const text = r.state === "ready" ? recoverySentence(r.score) : r.state === "building" ? r.text : "No reading from last night yet.";
   return (
-    <ScoreSheet title="Recovery" onClose={onClose}>
+    <WindowSheet title="Recovery" onClose={onClose}>
       {t.polar && <p className="scw-polar" role="status">{t.polar}</p>}
       <div className="scw-top">
         <Big score={r.score} headline={r.state === "ready" ? recoveryHeadline(r.score) : null} />
@@ -73,7 +73,7 @@ export function RecoveryWindow({ t, today, onClose }: { t: TodayScores; today: s
           </div>
         </div>
       )}
-    </ScoreSheet>
+    </WindowSheet>
   );
 }
 
@@ -85,7 +85,7 @@ export function SleepWindow({ t, onClose }: { t: TodayScores; onClose: () => voi
   const total = stages.reduce((a, x) => a + x.secs, 0);
   const missing = t.nights.filter((n) => n.secs === null).length;
   return (
-    <ScoreSheet title="Sleep" onClose={onClose}>
+    <WindowSheet title="Sleep" onClose={onClose}>
       {t.polar && <p className="scw-polar" role="status">{t.polar}</p>}
       <div className="scw-top">
         <Big score={s.score} headline={s.score === null ? null : sleepHeadline(s.score)} />
@@ -115,18 +115,18 @@ export function SleepWindow({ t, onClose }: { t: TodayScores; onClose: () => voi
         </div>
       )}
       <span className="scw-foot">Polar calculates this score from how long and how well you slept.</span>
-    </ScoreSheet>
+    </WindowSheet>
   );
 }
 
 export function FitnessWindow({ onClose }: { onClose: () => void }) {
   return (
-    <ScoreSheet title="Fitness" onClose={onClose}>
+    <WindowSheet title="Fitness" onClose={onClose}>
       <div className="scw-top">
         <Big score={null} headline={null} />
         <span className="scw-text">Your fitness score isn't ready yet. It comes in a later update.</span>
       </div>
-    </ScoreSheet>
+    </WindowSheet>
   );
 }
 

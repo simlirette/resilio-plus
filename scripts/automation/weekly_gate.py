@@ -177,6 +177,29 @@ _NEGATED_BEFORE = re.compile(NEGATORS + r"(?:\s+(?:any|real|more|much|major|[a-z
 _FREE_AFTER = re.compile(r"[\s-]+(?:free|libre)\b", re.IGNORECASE)
 
 
+WEEK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def profile_blockers(profile: dict[str, Any]) -> list[str]:
+    """Stops from the athlete's app Profile (pulled into profile.yaml): an injury, whatever the words; a HYROX goal
+    with a normal gym; too few days for the minimum run days (same rule as resilio.core.availability)."""
+    out: list[str] = []
+    injury = str(profile.get("current_injury") or "").strip()
+    if injury:
+        out.append(f"You reported an injury ({injury}). Plan this week with your coach in chat.")
+    goal = profile.get("goal") or {}
+    if str(goal.get("type") or "") == "hyrox" and profile.get("training_place") == "gym":
+        out.append("Your plan needs HYROX equipment, but your profile says Normal gym.")
+    c = profile.get("constraints") or {}
+    off = {str(d).lower() for d in (c.get("unavailable_run_days") or [])} | {str(d).lower() for d in (c.get("app_rest_days") or [])}
+    left, need = 7 - len(off), int(c.get("min_run_days_per_week") or 0)
+    if left < need:
+        names = ", ".join(d.capitalize() for d in WEEK_DAYS if d in off)
+        out.append(f"Only {left} run day{'' if left == 1 else 's'} left in the week, but the plan needs at least {need}. "
+                   f"Days off: {names}.")
+    return out
+
+
 def health_hits(text: str) -> list[str]:
     """Health words in a note that are *reported*: "no pain", "without pain", "pain-free" do not count."""
     text = text or ""
@@ -388,6 +411,17 @@ def cmd_precheck(args: argparse.Namespace) -> int:
         for warning in wdata["warnings"]:
             if isinstance(warning, str):
                 notes.append(f"Wellness: {warning}")
+
+    # App Profile (age, days, longest session, place, injury) → profile.yaml. A failed pull is a note: the last copy is used.
+    pull = run_cli(["app", "profile", "pull"], timeout=300)
+    sync["app_profile"] = {"ok": pull["ok"], "message": pull["message"]}
+    if not pull["ok"]:
+        notes.append(f"App profile pull failed (not a blocker, the last copy is used): {pull['message']}")
+    prof = run_cli(["profile", "get"])
+    if prof["ok"] and isinstance(prof.get("data"), dict):
+        blockers.extend(profile_blockers(prof["data"]))
+    else:
+        blockers.append(f"Could not read the athlete profile: {prof['message']}")
 
     if google_enabled():
         google = google_auth_check()

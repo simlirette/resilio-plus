@@ -328,7 +328,10 @@ def validate_constraints(
         Weekday.SATURDAY,
         Weekday.SUNDAY,
     ]
-    available_days = [day for day in all_weekdays if day not in constraints.unavailable_run_days]
+    from resilio.core.availability import effective_run_days_off
+
+    days_off = effective_run_days_off(constraints)  # unavailable_run_days ∪ the app's rest days
+    available_days = [day for day in all_weekdays if day not in days_off]
     available_count = len(available_days)
 
     # Check: insufficient available days

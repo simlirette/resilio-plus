@@ -489,9 +489,13 @@ def set_goal(
     target_date: Optional[date],
     target_time: Optional[str] = None,
     division: Optional[str] = None,
+    headline: Optional[str] = None,
 ) -> Union[Goal, ProfileError]:
     """
     Set a new race goal.
+
+    ``headline``: the line shown on the app's Profile (e.g. "First HYROX, Men Doubles"); kept from the
+    current goal when not given and the goal type is unchanged.
 
     This updates the athlete's goal in their profile. Plan generation happens
     separately when Claude Code is ready (after gathering constraints, schedule,
@@ -583,11 +587,14 @@ def set_goal(
         except HyroxDataError as exc:
             return ProfileError(error_type="validation", message=str(exc))
 
+    if headline is None and profile.goal is not None and profile.goal.type == goal_type:
+        headline = profile.goal.headline
     goal = Goal(
         type=goal_type,
         target_date=target_date_str,
         target_time=target_time,
         division=division,
+        headline=(headline or "").strip() or None,
     )
     profile.goal = goal
 

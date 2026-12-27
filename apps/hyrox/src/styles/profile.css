@@ -1,0 +1,110 @@
+/* Profile tab and its windows (docs/design/hyrox-ui/scores, screens 05-09). Tokens only. */
+
+@layer components {
+  .pf-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
+  .pf-sub { font-size: 15px; color: var(--text-2); }
+  .pf-h2 { margin: 10px 0 0; font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: 0.12em; }
+
+  .pf-goal { border-radius: 16px; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .pf-goal .a { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .pf-goal .k { font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: 0.12em; }
+  .pf-goal .s { font-size: 13px; color: var(--text-3); }
+  .pf-goal .t { font-size: 17px; font-weight: 600; margin-top: 2px; }
+  .pf-goal .d { font-size: 14px; color: var(--text-3); }
+
+  .pf-card { border-radius: 16px; background: var(--surface); border: 1px solid var(--line); padding: 0 16px; display: flex; flex-direction: column; }
+  .pf-row, .pf-conn {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 0; border: 0; border-radius: 0;
+    border-bottom: 1px solid var(--line); background: none; color: var(--text); text-align: left; font: inherit;
+  }
+  .pf-row:last-child, .pf-conn:last-child { border-bottom: 0; }
+  .pf-row .k { flex: none; font-size: 16px; }
+  .pf-row .v { flex: 1; min-width: 0; display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; }
+  .pf-row .v small { flex: none; font-size: 13px; color: var(--text-3); }
+  .pf-row .v b { min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-row .v b.add { color: var(--text-3); font-weight: 500; }
+  .pf-row svg { flex: none; }
+  .pf-conn { justify-content: space-between; }
+  .pf-conn .l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pf-conn .l b { font-size: 16px; font-weight: 600; }
+  .pf-conn .l small { font-size: 13px; color: var(--text-3); }
+  .pf-conn .r { flex: none; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text-3); white-space: nowrap; }
+  .pf-conn .r.ok { color: var(--text-2); }
+
+  /* ---- windows ---- */
+  .scw.short { top: auto; max-height: calc(100% - 54px - env(safe-area-inset-top)); }
+  .pf-form { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .pf-form.left { align-items: stretch; gap: 10px; }
+  .pf-num { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+  .pf-num input {
+    width: 150px; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0; background: none; color: var(--text);
+    text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1.1; padding: 0 0 4px; outline: none;
+  }
+  .pf-num input:focus { border-bottom-color: var(--text-2); }
+  .pf-num .u { font-family: var(--font-display); font-weight: 700; font-size: 26px; color: var(--text-3); }
+  .pf-line { font-size: 15px; line-height: 1.4; color: var(--text-2); text-align: center; }
+  .pf-hint { font-size: 13px; color: var(--text-3); }
+  .pf-err { font-size: 14px; color: var(--text); text-align: center; }
+  .pf-save { flex: none; width: 100%; height: 56px; }
+  .pf-ta {
+    width: 100%; min-height: 100px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg);
+    color: var(--text); padding: 14px 16px; font: inherit; font-size: 16px; resize: none;
+  }
+  .pf-ta::placeholder { color: var(--text-4); }
+  .pf-ta:focus, .pf-ta:focus-visible { outline: none; border-color: var(--text-2); }
+
+  .pf-q { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .pf-q .t, .pf-place .t { font-size: 16px; font-weight: 600; }
+  .pf-q .n { font-size: 14px; color: var(--text-3); }
+  .pf-week { display: flex; flex-direction: column; gap: 14px; }
+  .pf-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .pf-day {
+    height: 48px; padding: 0; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text-2);
+    font-family: var(--font-display); font-weight: 700; font-size: 18px;
+  }
+  .pf-day[aria-pressed="true"] { background: var(--text); color: var(--on-accent); border-color: var(--text); }
+  .pf-min { align-items: center; margin-bottom: 14px; }
+  .pf-min .l { display: flex; flex-direction: column; gap: 2px; }
+  .pf-min .s, .pf-place .s { font-size: 13px; color: var(--text-3); }
+  .pf-step { flex: none; display: flex; align-items: center; gap: 10px; }
+  .pf-step button {
+    width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 0; background: var(--surface-2); color: var(--text); font-size: 22px; line-height: 1;
+  }
+  .pf-step button:disabled { opacity: 0.35; }
+  .pf-step span { min-width: 66px; text-align: center; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .pf-place { display: flex; flex-direction: column; gap: 4px; }
+  .pf-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .pf-places button {
+    min-height: 52px; padding: 0 8px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text-2);
+    font-size: 15px; font-weight: 600;
+  }
+  .pf-places button[aria-pressed="true"] { background: var(--text); color: var(--on-accent); border-color: var(--text); }
+  .pf-foot { margin-top: auto; display: flex; flex-direction: column; gap: 14px; padding-top: 20px; }
+
+  .pf-status { display: flex; flex-direction: column; gap: 6px; }
+  .pf-status .h { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1.05; }
+  .pf-status .l { font-size: 15px; color: var(--text-2); }
+  .pf-gives { display: flex; flex-direction: column; }
+  .pf-gives .r { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .pf-gives .r:last-child { border-bottom: 0; }
+  .pf-gives .r b { font-weight: 600; }
+  .pf-watch { display: flex; flex-direction: column; gap: 14px; }
+  .pf-watch .btn-1, .pf-watch .btn-2 { flex: none; width: 100%; }
+  .pf-lead { font-size: 14px; line-height: 1.45; color: var(--text-2); }
+}
+
+@layer components {
+  /* Birthday (date picker) and the kg / lbs switch (athlete's request 2026-12-27). */
+  .pf-date {
+    min-width: 220px; height: 56px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg);
+    color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; color-scheme: dark;
+  }
+  .pf-date:focus, .pf-date:focus-visible { outline: none; border-color: var(--text-2); }
+  .pf-age { font-family: var(--font-display); font-weight: 700; font-size: 26px; }
+  .pf-units { display: grid; grid-template-columns: repeat(2, 72px); gap: 6px; }
+  .pf-units button {
+    height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text-2);
+    font-size: 15px; font-weight: 600;
+  }
+  .pf-units button[aria-pressed="true"] { background: var(--text); color: var(--on-accent); border-color: var(--text); }
+}

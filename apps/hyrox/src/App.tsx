@@ -20,9 +20,9 @@ import { LoggedRun, LoggedSession } from "./screens/LoggedSession";
 import LogList from "./screens/LogList";
 import LogScreen from "./screens/LogScreen";
 import Plan, { type PlanUi } from "./screens/Plan";
+import Profile from "./screens/Profile";
 import Progress from "./screens/Progress";
 import SessionDetail from "./screens/SessionDetail";
-import Settings from "./screens/Settings";
 import StationHistory from "./screens/StationHistory";
 import type { BoardRow } from "./lib/stations";
 import SignIn from "./screens/SignIn";
@@ -32,7 +32,7 @@ import { TimersProvider, useTimers } from "./state/Timers";
 import { useBank } from "./state/useBank";
 import { useWellness } from "./state/useWellness";
 
-type View = "today" | "plan" | "history" | "progress";
+type View = "today" | "plan" | "history" | "progress" | "profile";
 type Open = { id: string; draft: SessionLog | null } | null;
 
 const TABS: { v: View; label: string; icon: IconName }[] = [
@@ -40,6 +40,7 @@ const TABS: { v: View; label: string; icon: IconName }[] = [
   { v: "plan", label: "Plan", icon: "calendar" },
   { v: "history", label: "Log", icon: "lines" },
   { v: "progress", label: "Progress", icon: "bars" },
+  { v: "profile", label: "Profile", icon: "person" },
 ];
 
 /** Lifting and HYROX sessions open in the full-screen workout (01, 07); runs and missed ones don't. */
@@ -106,7 +107,6 @@ function Shell() {
   const [newDay, setNewDay] = useState<string | null>(null);
   /** A saved session open in the editor (the planning screen). */
   const [tplOpen, setTplOpen] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const existing = (id: string) => (logs[id] && !logs[id].deleted ? logs[id] : null);
   const openLog = open ? existing(open.id) ?? open.draft : null;
@@ -174,7 +174,6 @@ function Shell() {
     setLogPage(null);
     setLiftPage(null);
     setStationPage(null);
-    setSettingsOpen(false);
     if (v === "plan" && plan) setPlanUi({ week: Math.max(0, weekIndexOf(plan, today)), month: weekMonth(today), day: today });
     setView(v);
   };
@@ -211,10 +210,12 @@ function Shell() {
       {openLog ? (
         <main><LogScreen key={openLog.id} log={openLog} saved={!!existing(openLog.id)} commit={commit} onBack={leave} /></main>
       ) : view === "today" ? (
-        <Today today={today} {...act} onMissed={onMissed} onNew={() => setNewDay(today)} onSettings={() => setSettingsOpen(true)}
+        <Today today={today} {...act} onMissed={onMissed} onNew={() => setNewDay(today)}
           onDetail={(s) => setDetail({ s, from: "Today" })} wellness={wellness.data} bank={bank} />
       ) : view === "plan" ? (
         <Plan today={today} ui={planUi} setUi={setPlanUi} onDetail={(s) => setDetail({ s, from: "Plan" })} onNew={setNewDay} />
+      ) : view === "profile" ? (
+        <Profile today={today} />
       ) : view === "progress" ? (
         <Progress today={today} onLift={setLiftPage} onStation={setStationPage} />
       ) : (
@@ -227,7 +228,6 @@ function Shell() {
         ? <LoggedRun l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />
         : <LoggedSession l={logPageLog} from={logPage!.from} onBack={() => setLogPage(null)} onEdit={editLogPage} />)}
       {stationPage && !openLog && <StationHistory row={stationPage} onBack={() => setStationPage(null)} />}
-      {settingsOpen && !openLog && <Settings onBack={() => setSettingsOpen(false)} />}
       {liftPage && !openLog && <ExerciseHistory templateId={liftPage} today={today} onBack={() => setLiftPage(null)} />}
 
       {live && <LiveBar log={live} onOpen={() => { setOpen({ id: live.id, draft: null }); window.scrollTo(0, 0); }} />}
