@@ -26,16 +26,20 @@ def _profile(**kw) -> AthleteProfile:
 
 
 class ProfileDb:
-    """Fake athlete_profile table (one row per athlete)."""
+    """Fake athlete_profile table (one row per athlete) and body_weights (newest first, as asked)."""
 
-    def __init__(self, row=None, fail=False):
+    def __init__(self, row=None, fail=False, weights=None):
         self.row = row
         self.fail = fail
+        self.weights = weights or []
         self.upserts: list[dict] = []
 
     def select(self, table, params):
         if self.fail:
             raise AppLinkError("network", "unreachable")
+        if table == "body_weights":
+            assert params.get("order") == "day.desc" and params.get("limit") == "1"
+            return sorted(self.weights, key=lambda w: w["day"], reverse=True)[:1]
         assert table == "athlete_profile"
         return [dict(self.row)] if self.row else []
 
@@ -151,6 +155,35 @@ def test_empty_app_fields_never_erase_coach_values_but_an_empty_injury_clears_it
     assert p.constraints.app_rest_days == [Weekday.SUNDAY]
     assert p.training_place == "gym"
     assert p.current_injury is None  # empty in the app = none
+
+
+def test_pull_copies_the_newest_body_weight_with_its_day():
+    from resilio.core.applink.profile import pull_profile
+
+    db = ProfileDb(_row(), weights=[{"day": "2026-12-01", "kg": "80.00"}, {"day": "2026-12-27", "kg": "74.84"}])
+    res = pull_profile(db, "A", _profile(), lifting_days=set(), now=NOW)
+    assert res.profile.body_weight_kg == 74.84
+    assert res.profile.body_weight_day == "2026-12-27"
+    assert "body weight" in res.changes
+    again = pull_profile(db, "A", res.profile, lifting_days=set(), now=NOW)
+    assert "body weight" not in again.changes
+
+
+def test_no_body_weight_in_the_app_keeps_the_coach_value_and_stays_out_of_the_yaml():
+    from resilio.core.applink.profile import pull_profile
+
+    p = pull_profile(ProfileDb(_row()), "A", _profile(body_weight_kg=79.5, body_weight_day="2026-11-01"),
+                     lifting_days=set(), now=NOW).profile
+    assert (p.body_weight_kg, p.body_weight_day) == (79.5, "2026-11-01")
+    dumped = _profile().model_dump(mode="json")
+    assert "body_weight_kg" not in dumped and "body_weight_day" not in dumped
+
+
+def test_a_new_app_row_still_brings_the_body_weight():
+    from resilio.core.applink.profile import pull_profile
+
+    res = pull_profile(ProfileDb(weights=[{"day": "2026-12-27", "kg": 75}]), "A", _profile(), lifting_days=set(), now=NOW)
+    assert res.created is True and res.profile.body_weight_kg == 75.0
 
 
 def test_pull_unreachable_raises_and_api_keeps_the_last_copy(monkeypatch, tmp_path):

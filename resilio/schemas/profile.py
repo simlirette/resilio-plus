@@ -228,6 +228,9 @@ class AthleteProfile(BaseModel):
     # From the app's Profile: what hurts, in the athlete's words. Information only, never an instruction;
     # a non-empty value stops the unattended weekly run.
     current_injury: Optional[str] = None
+    # From the app's Profile (newest body_weights row, kg) and the day it was entered.
+    body_weight_kg: Optional[float] = Field(default=None, ge=35, le=200)
+    body_weight_day: Optional[str] = None
 
     # Vital Signs
     vital_signs: Optional[VitalSigns] = None
@@ -326,7 +329,8 @@ class AthleteProfile(BaseModel):
     def _omit_absent_hyrox(self, handler):
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("hyrox", "birth_date", "training_place", "current_injury"):  # absent stays absent in profile.yaml
+            # absent stays absent in profile.yaml
+            for key in ("hyrox", "birth_date", "training_place", "current_injury", "body_weight_kg", "body_weight_day"):
                 if data.get(key) is None:
                     data.pop(key, None)
         return data

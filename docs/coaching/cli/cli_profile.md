@@ -81,8 +81,8 @@ the next `resilio app profile pull`.
 
 ## resilio app profile pull
 
-Copy the athlete's app Profile (birthday, training days, longest session, place, injury) into `profile.yaml`; `age` is
-recomputed from the birthday at every pull.
+Copy the athlete's app Profile (birthday, training days, longest session, place, injury, body weight) into
+`profile.yaml`; `age` is recomputed from the birthday at every pull.
 
 ```bash
 resilio app profile pull
@@ -93,6 +93,8 @@ resilio app profile pull
 - Row exists: `birth_date` → `birth_date` and `age` (on the day of the pull), `max_session_min` → `constraints.max_time_per_session_minutes`, the days **not** selected →
   `constraints.app_rest_days`, `training_place` → `training_place` (`gym` | `hyrox`), `injury` → `current_injury`.
   An empty app field never erases a coach value; an empty injury means none.
+- Body weight: the newest `body_weights` row → `body_weight_kg` (kg, as typed in kg or lbs in the app) and
+  `body_weight_day`; no weight in the app keeps the coach value.
 - `app_rest_days` is an outer limit: `unavailable_run_days`, `gym_days` and `optional_days` are never overwritten. Read
   the effective days with `resilio.core.availability`: run days off = `unavailable_run_days` ∪ `app_rest_days`; gym
   days = `gym_days` − `app_rest_days` (same for `optional_days`).
