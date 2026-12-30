@@ -13,6 +13,10 @@ import unicodedata
 from typing import NamedTuple
 
 
+# The only thing said about pain or illness: no training advice, no diagnosis.
+NOT_HANDLED = "The coach doesn't handle injuries or illness. See a professional if needed."
+
+
 class HealthWords(NamedTuple):
     injury: list[str]
     illness: list[str]

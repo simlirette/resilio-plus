@@ -344,11 +344,45 @@ def test_a_warning_is_shown_on_a_day_without_a_run(athlete):
     assert "No workout scheduled" in out["message"] and "20/100" in out["message"]
 
 
-def test_the_reason_for_a_low_readiness_is_given(athlete):
+NOT_HANDLED = "The coach doesn't handle injuries or illness. See a professional if needed."
+
+
+@pytest.mark.parametrize("note", ["Mal au genou droit", "Fever since last night", "J'ai un rhume"])
+@pytest.mark.parametrize("workouts", [True, False])
+def test_pain_or_illness_gets_one_line_instead_of_advice(athlete, note, workouts):
+    bad_day(athlete, workouts=workouts)
     a = put(athlete, TODAY)
-    bad_day(athlete)
-    a.private_note = "Mal au genou droit"
+    a.private_note = note
     athlete.write_yaml(f"data/activities/{TODAY:%Y-%m}/{TODAY}_run_0700.yaml", a)
-    compute_daily_metrics(TODAY, athlete)
+    m = compute_daily_metrics(TODAY, athlete)
+    assert m.readiness.recommendation == NOT_HANDLED
     code, out = today_cmd()
-    assert code == 0 and "mal au genou" in out["data"]["suggestion_summary"].lower()
+    if workouts:
+        assert code == 0 and out["data"]["suggestion_summary"] == NOT_HANDLED
+        assert out["data"]["rationale"]["safety_notes"] == []
+    else:
+        assert out["message"] == f"No workout scheduled for {TODAY}. {NOT_HANDLED}"
+
+
+def test_a_load_spike_is_still_told_next_to_the_line(athlete):
+    from resilio.core.workflows import _load_triggers, _load_warning
+
+    bad_day(athlete, acwr=1.8, readiness=20)
+    m = metrics(athlete, TODAY)
+    m.readiness.injury_flag_override = True
+    text = _load_warning(_load_triggers(m), m, TODAY)
+    assert "1.8 times" in text and text.endswith(NOT_HANDLED) and "Readiness" not in text
+
+
+def test_the_reviews_give_the_same_line():
+    from resilio.core.analysis.weekly import detect_activity_gaps
+    from resilio.core.plan import assess_monthly_completion
+
+    gaps = detect_activity_gaps([{"date": "2026-06-01", "notes": "Knee pain"}, {"date": "2026-06-20", "notes": ""}])
+    assert gaps.recommendations == [NOT_HANDLED]
+    out = assess_monthly_completion(
+        month_number=1, week_numbers=[1], planned_workouts=[{"workout_type": "easy"}] * 3,
+        completed_activities=[{"type": "Run", "description": "Run", "private_note": "Knee pain", "week": 1}] * 3,
+        starting_ctl=20.0, ending_ctl=22.0, target_ctl=21.0, current_vdot=40.0)
+    assert out["overall_response"] == NOT_HANDLED
+    assert NOT_HANDLED in out["recommendations_for_next_month"] and not any("Reduce" in r for r in out["recommendations_for_next_month"])

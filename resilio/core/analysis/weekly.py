@@ -12,7 +12,7 @@ from typing import List, Dict, Optional
 from datetime import date, timedelta
 from collections import defaultdict
 
-from resilio.core.health_words import find_health_words
+from resilio.core.health_words import NOT_HANDLED, find_health_words
 from resilio.schemas.analysis import (
     IntensityDistributionAnalysis,
     ActivityGapAnalysis,
@@ -252,8 +252,8 @@ def detect_activity_gaps(
         if gap.ctl_drop_pct and gap.ctl_drop_pct > 30:
             recommendations.append(f"CTL dropped {gap.ctl_drop_pct:.0f}% during {gap.duration_days}-day gap - use break return protocol")
 
-        if gap.potential_cause == "injury":
-            recommendations.append(f"Injury gap detected ({gap.start_date}) - review training load and recovery protocols")
+        if gap.potential_cause in ("injury", "illness") and NOT_HANDLED not in recommendations:
+            recommendations.append(NOT_HANDLED)
 
     return ActivityGapAnalysis(
         gaps=gaps,

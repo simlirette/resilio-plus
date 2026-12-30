@@ -592,7 +592,8 @@ def _generate_rationale(
     safety_notes = []
     if metrics.acwr and metrics.acwr.acwr and metrics.acwr.acwr > 1.3:
         safety_notes.append("ACWR approaching caution zone - listen to your body")
-    if metrics.readiness.score < 50:
+    unwell = metrics.readiness.injury_flag_override or metrics.readiness.illness_flag_override
+    if metrics.readiness.score < 50 and not unwell:  # see NOT_HANDLED in health_words
         safety_notes.append("Readiness is lower than usual - adjust if needed")
 
     return WorkoutRationale(

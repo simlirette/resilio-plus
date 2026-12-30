@@ -1180,19 +1180,26 @@ def _load_triggers(metrics: Optional[DailyMetrics]) -> list[dict]:
 
 
 def _load_warning(triggers: list[dict], metrics: Optional[DailyMetrics], day: date) -> Optional[str]:
-    if not triggers:
+    from resilio.core.health_words import NOT_HANDLED
+
+    unwell = bool(metrics) and (metrics.readiness.injury_flag_override or metrics.readiness.illness_flag_override)
+    if unwell:  # readiness is low because of the note: one line, no advice about it
+        triggers = [t for t in triggers if t["type"] != "readiness_very_low"]
+    if not (triggers or unwell):
         return None
     parts = []
     for t in triggers:
         if t["type"] == "acwr_high_risk":
             parts.append(f"Load spike: your last 7 days are {t['value']:.1f} times your usual load.")
         else:
-            why = f" ({metrics.readiness.override_reason})" if metrics.readiness.override_reason else ""
-            parts.append(f"Readiness is very low: {t['value']}/100{why}.")
-    parts.append("A rest day is recommended." if len(triggers) > 1 else "Consider an easier session or rest.")
-    parts.append("This is a warning, not a block: your choice.")
+            parts.append(f"Readiness is very low: {t['value']}/100.")
+    if triggers:
+        parts.append("A rest day is recommended." if len(triggers) > 1 else "Consider an easier session or rest.")
+        parts.append("This is a warning, not a block: your choice.")
     if metrics.date != day:
         parts.append(f"Numbers from {metrics.date}, the last stored day.")
+    if unwell:
+        parts.append(NOT_HANDLED)
     return " ".join(parts)
 
 

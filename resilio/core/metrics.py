@@ -27,6 +27,7 @@ from resilio.core.paths import (
     get_metrics_dir,
     weekly_metrics_summary_path,
 )
+from resilio.core.health_words import NOT_HANDLED
 from resilio.core.repository import RepositoryIO
 from resilio.schemas.activity import (
     NormalizedActivity,
@@ -686,11 +687,11 @@ def compute_readiness(
         if any(kw in ' '.join(illness_flags).lower() for kw in ["severe", "fever", "flu", "fièvre", "fievre", "grippe"]):
             score = min(score, 15)
             illness_flag_override = True
-            override_reason = "Severe illness detected - rest recommended"
+            override_reason = "Severe illness detected"
         else:
             score = min(score, 35)
             illness_flag_override = True
-            override_reason = "Illness detected - easy effort only"
+            override_reason = "Illness detected"
 
     # Clamp to 0-100
     score = int(max(0, min(100, score)))
@@ -703,7 +704,10 @@ def compute_readiness(
     data_coverage = "objective_only"
 
     # Generate recommendation
-    recommendation = _generate_readiness_recommendation(level, score)
+    if injury_flag_override or illness_flag_override:
+        recommendation = NOT_HANDLED
+    else:
+        recommendation = _generate_readiness_recommendation(level, score)
 
     # Build components
     components = ReadinessComponents(
