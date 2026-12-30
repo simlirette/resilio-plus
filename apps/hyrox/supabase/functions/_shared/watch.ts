@@ -76,6 +76,8 @@ interface Seg {
 }
 interface Prep { title?: string; duration_seconds?: number | null; distance_m?: number | null; reps?: number | null }
 export interface HyroxPayload {
+  /** ROXZONE (walking) as its own step between exercises: chosen per session in the plan. */
+  roxzone?: boolean | null;
   rounds?: number | null; rest_between_rounds_seconds?: number | null; warmup?: Prep[] | null; cooldown?: Prep[] | null; segments?: Seg[] | null;
 }
 
@@ -90,12 +92,14 @@ export const roundsOf = (h: HyroxPayload): number => Math.max(1, Math.min(20, Ma
 
 /** The coach's HYROX session as the watch's steps: each round's segments with their rests. Never warm-up, cool-down
  *  or strength. `rnd` = round number (not on rests). `emom` / `amrap` blocks when the plan has them.
+ *  With `roxzone`, a `rox` step between two exercises (none first, last or after a rest: the rest is the walk).
  *  `tt` only from numbers the plan gives (run pace x distance, erg split x distance); never invented. */
 export function buildSteps(h: HyroxPayload, last: Record<string, number> = {}): Step[] {
   const out: Step[] = [];
   const rounds = roundsOf(h);
   for (let r = 1; r <= rounds; r++) {
     for (const g of h.segments ?? []) {
+      if (h.roxzone && out.length && out[out.length - 1].k !== "rest") out.push({ k: "rox", n: "Roxzone", rnd: r });
       if (g.segment_type === "emom" || g.segment_type === "amrap") {
         const b: Step = {
           k: g.segment_type, n: clip(String(g.station ?? "").trim() || g.segment_type.toUpperCase(), 14),
@@ -136,13 +140,30 @@ export interface OverrideRow { planned_session_id: string; new_date: string }
 
 export interface PlanDeps extends TokenDeps {
   nowMs(): number;
-  timezone(athleteId: string): Promise<string>;
+  /** The athlete's zone at an instant. */
+  timezone(athleteId: string, atMs: number): Promise<string>;
   sessionsInRange(athleteId: string, from: string, to: string): Promise<PlannedRow[]>;
   sessionsByIds(athleteId: string, ids: string[]): Promise<PlannedRow[]>;
   overrides(athleteId: string): Promise<OverrideRow[]>;
   /** variantKey -> my last actual seconds (station results, Phase I3). */
   lastActuals(athleteId: string): Promise<Record<string, number>>;
   log(msg: string): void;
+}
+
+export interface ZoneChange { from: string; zone: string }
+
+/** The athlete's IANA zone at an instant: the newest change (`athletes.time_zones`) that has begun, else `base`
+ *  (`athletes.timezone`). A session keeps the zone of the day it was done; a bad entry is ignored. */
+export function zoneAt(changes: ZoneChange[] | null | undefined, base: string, ms: number): string {
+  let zone = base, since = -Infinity;
+  for (const c of Array.isArray(changes) ? changes : []) {
+    const t = Date.parse(c?.from);
+    if (!(t <= ms && t >= since)) continue;
+    try { new Intl.DateTimeFormat("en-CA", { timeZone: c.zone }); } catch { continue; }
+    zone = c.zone;
+    since = t;
+  }
+  return zone;
 }
 
 /** YYYY-MM-DD of an instant in an IANA zone. */
@@ -164,19 +185,20 @@ const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
 interface WatchSession { id: string; d: string; t: string; k: string; rounds?: number; steps?: Step[] }
 interface PlanDoc { v: 1; gen: string; sessions: WatchSession[] }
 
-/** Trim to the size budget in the agreed order: ls, then tt, then shorter names; last resort, whole later days. */
+/** Trim to the size budget. Over the aim: `ls` and the Roxzone names (the watch shows neither), then `tt`. Over the
+ *  cap: whole later days; names are cut only when the first session alone is still too big. */
 export function fitPlan(doc: PlanDoc, log: (m: string) => void, aim = AIM_BYTES, cap = MAX_PLAN_BYTES): PlanDoc {
   const each = (fn: (s: Step) => void) => doc.sessions.forEach((s) => s.steps?.forEach(fn));
   const size = () => bytes(doc);
   if (size() <= aim) return doc;
-  each((s) => { delete s.ls; });
+  each((s) => { delete s.ls; if (s.k === "rox") s.n = ""; });
   log(`watch-plan trim: dropped ls (${size()} B)`);
   if (size() > aim) { each((s) => { delete s.tt; }); log(`watch-plan trim: dropped tt (${size()} B)`); }
-  if (size() > aim) { each((s) => { s.n = clip(s.n, 8); }); log(`watch-plan trim: shortened names (${size()} B)`); }
   while (size() > cap && doc.sessions.length > 1) {
     const dropped = doc.sessions.pop()!;
     log(`watch-plan trim: dropped session ${dropped.id} (${size()} B)`);
   }
+  if (size() > cap) { each((s) => { s.n = clip(s.n, 8); }); log(`watch-plan trim: shortened names (${size()} B)`); }
   return doc;
 }
 
@@ -184,7 +206,7 @@ export async function handlePlan(token: string | null, deps: PlanDeps): Promise<
   const athlete = await authenticate(token, deps);
   if (!athlete) return fail(401, "token", "Unknown or revoked watch code.");
   const now = deps.nowMs();
-  const tz = await deps.timezone(athlete);
+  const tz = await deps.timezone(athlete, now);
   const from = localDate(now, tz), to = addDaysIso(from, 2);
 
   const moves = new Map((await deps.overrides(athlete)).map((o) => [o.planned_session_id, o.new_date]));
@@ -221,7 +243,7 @@ export interface LogRow {
 
 export interface LogDeps extends TokenDeps {
   nowMs(): number;
-  timezone(athleteId: string): Promise<string>;
+  timezone(athleteId: string, atMs: number): Promise<string>;
   /** The planned session (title) when it exists in the plan. */
   planned(athleteId: string, sid: string): Promise<{ title: string } | null>;
   existsByRid(athleteId: string, rid: string): Promise<boolean>;
@@ -289,7 +311,7 @@ export async function handleLog(token: string | null, bodyText: string, deps: Lo
   // (the athlete logged it by hand, or ran it twice) the watch log is kept as its own row.
   const own = planned && body.sid ? `log_${body.sid}` : null;
   const id = own && !(await deps.existsById(athlete, own)) ? own : `watch_${body.rid}`;
-  const tz = await deps.timezone(athlete);
+  const tz = await deps.timezone(athlete, body.start * 1000); // the day it was done, not the day it arrives
   const now = new Date(deps.nowMs()).toISOString();
   // Ended early (done = 0): still a done log, but the coach is told. N = the last entry's i + 1 (1 when there are no steps).
   const endedEarly = body.done === 0;
@@ -327,12 +349,19 @@ interface WatchLogStep { i: number; k: string; n?: string; s: number; dist?: num
 const orNull = (v: unknown): number | null => num(v) ?? null;
 const planned = (v: unknown, actual: unknown) => orNull(v) ?? orNull(actual);
 
-/** The timed station / run results of one done HYROX log. `plannedSession` (the coach's session) gives a watch
+/** A mark on a log (`payload.mark`): "test" = a try-out of the app or the watch, never a fitness test (those are training and count): never counts (load, station times, last, trend, BEST);
+ *  "no_times" = the load counts, the station times do not. */
+export type LogMark = "test" | "no_times";
+
+/** The timed station / run results of one done HYROX log. None for a marked log, nor for a watch session without
+ *  ROXZONE steps: its times include walking. `plannedSession` (the coach's session) gives a watch
  *  step its planned distance / reps / load; without it the measured distance is used. */
 export function resultsFromLog(log: ResultLog, plannedSession?: HyroxPayload | null): StationResult[] {
   if (log.kind !== "hyrox" || log.status !== "done" || log.deleted) return [];
   const base = { date: log.date, at: log.started_at ?? log.date, logId: log.id, source: log.source };
-  const p = (log.payload ?? {}) as { items?: PhoneItem[]; steps?: WatchLogStep[] };
+  const p = (log.payload ?? {}) as { items?: PhoneItem[]; steps?: WatchLogStep[]; mark?: string | null };
+  if (p.mark === "test" || p.mark === "no_times") return [];
+  if (p.steps && !plannedSession?.roxzone && !p.steps.some((s) => s.k === "rox")) return [];
   const out: StationResult[] = [];
   for (const it of p.items ?? []) {
     const secs = num(it.duration_seconds);

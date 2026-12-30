@@ -411,6 +411,11 @@ export function addItem(log: SessionLog, label: string, now: string): SessionLog
 
 // ---- whole log ----
 
+/** Mark a log ("test" / "no_times"), or remove the mark (null). */
+export function setMark(log: SessionLog, mark: "test" | "no_times" | null, now: string): SessionLog {
+  return edit(log, now, (l) => { if (mark) l.payload.mark = mark; else delete l.payload.mark; });
+}
+
 export type LogPatch = Partial<Pick<SessionLog, "rpe" | "notes" | "flag_for_coach" | "title">> & {
   distance_km?: number | null; duration_seconds?: number | null;
 };

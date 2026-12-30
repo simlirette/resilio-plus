@@ -15,8 +15,9 @@ const item = (station: string | null, secs: number | null, over: Partial<HyroxIt
 });
 const phone = (id: string, date: string, items: HyroxItem[], over: Partial<SessionLog> = {}) =>
   log({ id, date, kind: "hyrox", status: "done", started_at: `${date}T10:00:00Z`, payload: { items }, ...over });
+/** ROXZONE on (the 0 s walk adds no result): a watch log without it never counts. */
 const watchLog = (id: string, date: string, steps: object[], sid: string | null = "h1") =>
-  log({ id, date, kind: "hyrox", status: "done", source: "watch", planned_session_id: sid, started_at: `${date}T10:00:00Z`, payload: { steps } as never });
+  log({ id, date, kind: "hyrox", status: "done", source: "watch", planned_session_id: sid, started_at: `${date}T10:00:00Z`, payload: { steps: [...steps, { i: 99, k: "rox", n: "", s: 0 }] } as never });
 
 const HY = {
   id: "h1", date: "2026-12-02", title: "HYROX", rounds: 1,

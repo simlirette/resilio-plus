@@ -1,9 +1,10 @@
 // 08 a logged lifting (or HYROX) session, and 12 a logged run. Full page over the tabs; EDIT reopens it.
 import { fmtS } from "../lib/dates";
-import { patchLog } from "../lib/logs";
+import { patchLog, setMark } from "../lib/logs";
 import { logDuration, logHeader, loggedExercises, runSplits, runStats, volumeText } from "../lib/logview";
 import { findPlanned } from "../lib/plan";
 import type { RunWorkout, SessionLog } from "../lib/types";
+import { rpeBand } from "../lib/rpe";
 import { itemSummary } from "../lib/workout";
 import { Icon, KindIcon } from "../components/Icon";
 import { Title } from "../components/workout/parts";
@@ -31,6 +32,32 @@ function Head({ l }: { l: SessionLog }) {
   );
 }
 
+/** What the watch cannot be asked to change later: the effort, and "App test, don't count" (trying the app or the watch, never a fitness test). Saved at once, like the run's note. */
+function WatchFixes({ l }: { l: SessionLog }) {
+  const { save } = useApp();
+  const test = l.payload.mark === "test";
+  const counts = !l.payload.mark && (l.payload.steps ?? []).some((x) => x.k === "rox");
+  return (
+    <>
+      <div className="field">
+        <div className="rpe-head"><span className="lbl15">HOW HARD? (RPE)</span><span className="hint">{rpeBand(l.rpe)?.word ?? "1 easy · 10 max"}</span></div>
+        <div className="rpe2">
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button key={n} data-band={rpeBand(n)!.band} aria-pressed={l.rpe === n} aria-label={`RPE ${n}, ${rpeBand(n)!.word}`}
+              onClick={() => save(patchLog(l, { rpe: n }, new Date().toISOString()))}>{n}</button>
+          ))}
+        </div>
+      </div>
+      <button className="switch-row" aria-pressed={test} onClick={() => save(setMark(l, test ? null : "test", new Date().toISOString()))}>
+        <span className="trk"><span className="knob" /></span>
+        <span style={{ flex: 1 }}>{"App test, don't count"}</span>
+      </button>
+      <span className="empty-note">{test ? "Not counted: no load, no station times."
+        : counts ? "Load and station times count." : "The load counts. The station times don't: they include walking."}</span>
+    </>
+  );
+}
+
 export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from: string; onBack: () => void; onEdit: () => void }) {
   const d = logDuration(l);
   const hyrox = l.kind === "hyrox";
@@ -53,11 +80,12 @@ export function LoggedSession({ l, from, onBack, onEdit }: { l: SessionLog; from
         <Head l={l} />
         <Stats items={stats} />
         {l.notes.trim() && <div className="notes-box"><span className="k">YOUR NOTES</span><span className="v">{l.notes}</span></div>}
+        {wsteps && <WatchFixes l={l} />}
         <div className="did-head"><h2 className="bar-t">WHAT YOU DID</h2><span className="r">{wsteps ? "FROM YOUR WATCH" : "PLANNED"}</span></div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           {wsteps ? wsteps.map((x) => (
             <div key={x.i} className="did">
-              <div className="r1"><span className="n">{x.n || x.k}</span><span className="p">{x.dist ? `${x.dist} m` : ""}</span></div>
+              <div className="r1"><span className="n">{x.k === "rox" ? "Roxzone" : x.n || x.k}</span><span className="p">{x.dist ? `${x.dist} m` : ""}</span></div>
               <div className="ss"><span>{fmtS(x.s)}</span>{x.rounds != null ? <span>{x.rounds} round{x.rounds === 1 ? "" : "s"}</span> : null}{x.hr ? <span>{Math.round(x.hr)} bpm{x.hrx ? ` · max ${Math.round(x.hrx)}` : ""}</span> : null}</div>
             </div>
           )) : hyrox ? items.map((x, i) => (

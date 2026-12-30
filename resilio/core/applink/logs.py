@@ -87,6 +87,8 @@ def log_to_workout(log: dict) -> Optional[HevyWorkout]:
     if log.get("deleted") or log.get("status") != "done" or kind not in ("strength", "hyrox"):
         return None
     payload = log.get("payload") or {}
+    if payload.get("mark") == "test":
+        return None
     exercises: list[HevyExercise] = _hyrox_exercises(payload) if kind == "hyrox" else []
     if kind == "hyrox" and not exercises:
         return None
@@ -118,10 +120,17 @@ def log_to_workout(log: dict) -> Optional[HevyWorkout]:
 
 
 def fetch_app_session_logs(db: SupabaseRest, athlete_id: str) -> list[dict]:
-    """App strength, HYROX and typed run logs (every status: the sync removes files of logs no longer done)."""
+    """App strength, HYROX and typed run logs, and the watch's HYROX logs (every status: the sync removes files of logs no longer done)."""
     return db.select("session_logs", {
-        "select": "*", "athlete_id": f"eq.{athlete_id}", "source": "eq.app", "kind": "in.(strength,hyrox,run)", "order": "id",
+        "select": "*", "athlete_id": f"eq.{athlete_id}", "source": "in.(app,watch)", "kind": "in.(strength,hyrox,run)", "order": "id",
     })
+
+
+def fetch_zones(db: SupabaseRest, athlete_id: str) -> Optional[dict]:
+    """The athlete's time zones: ``timezone`` until the first of ``time_zones`` begins."""
+    rows = db.select("athletes", {"select": "*", "id": f"eq.{athlete_id}"})
+    row = rows[0] if rows else {}
+    return {"base": row["timezone"], "changes": row.get("time_zones") or []} if row.get("timezone") else None
 
 
 def sync_app_logs(logs: list[dict], store: LiftingStore) -> AppLogSyncSummary:

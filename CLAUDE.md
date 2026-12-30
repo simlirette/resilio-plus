@@ -475,6 +475,10 @@ App workouts are stored as `data/lifting/workouts/YYYY-MM/log_<planned id>.yaml`
 for an extra session) with `source: app`, `section` per exercise and `duration_seconds`. Only sets
 the athlete finished are written; a discarded or reopened log removes its file on the next sync.
 Sessions Strava does not have also add training load (`data/activities/*_app.yaml`, rebuilt at each sync; each minute counts once, Strava wins).
+A HYROX watch session is matched to its Strava copy by time: Strava's duration and heart rate, the watch's type and effort
+(`app_session` on the activity keeps Strava's own values). `payload.mark` on a log: `test` = a try-out of the app or the watch, counts for nothing;
+`no_times` = load only. Never put `test` on a fitness test: that is training, its load and station times count.
+The day of a session follows `athletes.timezone` + `time_zones` at that moment, not this computer's zone.
 A done HYROX session adds only its block exercises (not runs, stations or prep), one done set each, with
 `kind: hyrox`: they count in `lift volume` and history (the bank kind decides: warm-up, mobility and cardio
 rows add no muscle), never in `lift adherence`. Warm-up and cool-down blocks never count (marked so, or

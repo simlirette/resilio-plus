@@ -97,6 +97,7 @@ export interface ScoreLog {
     blocks?: { id: string; name: string; section?: string }[];
     distance_km?: number | null;
     feel?: string;
+    mark?: string | null;
   };
 }
 export interface ScoreBankRow { id: string; name: string; primary_muscle: string | null; other_muscles: string[]; kind: string }
@@ -162,7 +163,7 @@ export function muscleState(logs: readonly ScoreLog[], lookup: Lookup, day: stri
   };
 
   for (const l of logs) {
-    if (l.deleted || l.status !== "done") continue;
+    if (l.deleted || l.status !== "done" || l.payload.mark === "test") continue;
     const t = l.ended_at ? Date.parse(l.ended_at) : localAt(l.date, 12);
     if (!(t >= from && t < ref)) continue;
     const fade = 0.5 ** ((ref - t) / 3600e3 / FADE_HOURS);
