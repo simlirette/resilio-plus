@@ -524,6 +524,13 @@ resilio app fitness                        # today's fitness_inputs: running est
 - Google Calendar is off (`google_calendar.enabled: false`, athlete's choice 2026-12-14): the app is the
   calendar. Never ask the athlete to sign in to Google or report a calendar failure.
 - Wellness: `wellness` Edge Function → `wellness_raw` / `wellness_days` / `wellness_sync_state` (read-only for the app); `resilio wellness sync` mirrors them.
+  On the morning schedule it also fetches Garmin's VO2max (last 14 days) for every athlete with a Garmin key → `fitness_inputs.vo2max`;
+  a key Garmin now refuses is marked `expired` (Profile shows Problem), a missed morning is only noted.
+- Where keys and tokens live (never printed, logged or committed): Strava tokens → `strava_tokens` (service role);
+  Polar token → `polar_tokens` (service role); Garmin Personal API key → `provider_keys` (service role, pasted once
+  in the app; a copy may sit in `config/secrets.local.yaml` → `garmin.personal_api_key` for `resilio garmin probe`);
+  Intervals.icu key and the cron secret → the `wellness` function's secrets; the coach's service-role key →
+  `config/secrets.local.yaml` → `hyrox_app`. `resilio garmin probe` (read only) lists Garmin's VO2max of the last 90 days.
 - Tabs: Today, Plan, Log, Progress, Profile (no Wellness tab, no settings button since 2026-12).
 - Today shows three rings, Recovery, Sleep,
   Fitness, and one readiness sentence; each ring opens a window. It reads `wellness_days` / `wellness_sync_state`
@@ -534,13 +541,17 @@ resilio app fitness                        # today's fitness_inputs: running est
   of the last 3 `fitness_inputs` VDOTs as VO2max vs men of the same age, FRIEND table, ages 20–39; none when the newest row
   is > 60 days old) + 35 % strength (best lift of 8 weeks per area, Leg / Press / Pull, vs Strength Level at the newest
   body weight; only the 9 barbell / leg press / cable pulldown bank ids in `_shared/fitness.ts` count, never a dumbbell
-  variant); either part missing = no score. `fitness_inputs` is written only by `resilio app fitness`.
+  variant); either part missing = no score. `fitness_inputs` holds the coach's columns (`resilio app fitness`) and
+  Garmin's `vo2max` (morning schedule). One source, one switch: from Garmin's first VO2max on, endurance uses Garmin's
+  values (median of the last 3) and keeps the last one however old, never the coach's estimate again; the trend and
+  "+N in 4 weeks" restart on that day; the race time still comes from the coach's estimate.
   The readiness sentence only informs: it never changes, moves or hides a session.
 - Profile: name, goal (read only: `goal.headline` from `resilio goal set --headline`, sent by `app push`), About you
   (age from a birthday set once, body weight typed in kg or lbs and stored in kg, training week = days + longest
   session + place `gym` | `hyrox`, injuries or pain) edited by the
   athlete in `athlete_profile` / `body_weights`, and Apps and devices (status from the `connections` function; the
-  watch-code screen lives there). The app is the source for those fields: `resilio app profile pull` copies them
+  watch-code screen lives there; Garmin connects there with a Personal API key: `garmin_connect` tests it and stores it
+  only when it works, `garmin_disconnect` deletes it, saved VO2max values stay). The app is the source for those fields: `resilio app profile pull` copies them
   (start of weekly-plan-generate, macro-plan-create, Sunday precheck; a failed pull is a note). The days not selected
   go to `constraints.app_rest_days`, an outer limit: read the effective days with `resilio.core.availability`
   (`effective_run_days_off` = `unavailable_run_days` ∪ `app_rest_days`; `effective_gym_days` = `gym_days` /

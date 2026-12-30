@@ -245,3 +245,42 @@ describe("Fitness window", () => {
     expect(raceLabel("marathon")).toBe("Marathon time");
   });
 });
+
+// ---------------------------------------------------------------- Garmin (phase 4): one source, one switch
+const gr = (day: string, vo2max: number): FitnessRow => ({
+  day, vdot: null, confidence: null, source: null, race_distance: null, race_time_s: null, max_hr: null, max_hr_day: null, vo2max,
+});
+
+describe("Garmin: one source, one switch", () => {
+  it("once Garmin sent a value, endurance uses Garmin's VO2max (median of its last 3), not the coach's estimate", () => {
+    const rows = [row(addDays(TODAY, -20), 35), gr(addDays(TODAY, -15), 45), gr(addDays(TODAY, -8), 46), row(addDays(TODAY, -3), 35), gr(addDays(TODAY, -2), 47)];
+    const e = endurance(rows, "2002-05-01", TODAY);
+    expect(e).toEqual({ score: endurancePct(46, 24), vo2: 46, why: null });
+  });
+  it("Garmin's last value is kept, however old: Fitness never falls back to the coach's estimate by itself", () => {
+    const rows = [gr(addDays(TODAY, -200), 46), row(addDays(TODAY, -3), 35)];
+    expect(endurance(rows, "2002-05-01", TODAY)).toEqual({ score: endurancePct(46, 24), vo2: 46, why: null });
+  });
+  it("before the switch day the coach's estimate still scores that day", () => {
+    const rows = [row(addDays(TODAY, -30), 35), gr(addDays(TODAY, -5), 46)];
+    expect(endurance(rows, "2002-05-01", addDays(TODAY, -10)).vo2).toBe(35);
+  });
+  it("the trend and the 4-week change start again on the switch day", () => {
+    const rows = [row(addDays(TODAY, -60), 35), row(addDays(TODAY, -30), 35), gr(addDays(TODAY, -15), 46)];
+    const v = fitnessView(input({ rows, logs: [allLifts(addDays(TODAY, -20))] }), TODAY);
+    expect(v.trend.map((p) => p.day)).toEqual([addDays(TODAY, -14), addDays(TODAY, -7), TODAY]);
+    expect(v.change).toBeNull(); // 28 days ago is before the switch
+  });
+  it("where you are now: Garmin's VO2max with its date; the race time still from the coach", () => {
+    const rows = [row(addDays(TODAY, -3), 35, { race_time_s: 3300 }), gr(addDays(TODAY, -5), 46)];
+    const v = fitnessView(input({ rows }), TODAY);
+    expect(v.now.vo2).toEqual({ value: 46, day: addDays(TODAY, -5), estimated: false });
+    expect(v.now.race).toEqual({ label: "10 km time", time: "55:00", day: addDays(TODAY, -3) });
+  });
+  it("Garmin alone, without any coach row: a score, and no 'coach hasn't sent' message", () => {
+    const v = fitnessView(input({ rows: [gr(addDays(TODAY, -2), 46)] }), TODAY);
+    expect(v.endurance).toBeCloseTo(endurancePct(46, 24)!);
+    expect(v.missing).toEqual([]);
+    expect(v.now.race).toBeNull();
+  });
+});

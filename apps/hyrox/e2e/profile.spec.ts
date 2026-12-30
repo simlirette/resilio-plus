@@ -1,5 +1,5 @@
 // Profile tab (docs/design/hyrox-ui/scores, phase 2): five tabs, the rows, each edit window (save, cancel, failed save),
-// connections (mocked function), the watch window, nothing overflowing at 375 and 390 px.
+// connections (mocked function), Garmin connect / disconnect, the watch window, nothing overflowing at 375 and 390 px.
 // Profile and weight rows are written to the local stack and removed after (local secret key only).
 import { expect, test, type Page } from "@playwright/test";
 import { rest, shot, signIn } from "./stack";
@@ -16,13 +16,20 @@ test.beforeAll(async () => {
 });
 test.afterAll(clean);
 
-const CONNS = (polar: object, strava: object) => ({ polar, strava });
+const NONE = { state: "none", last_success_at: null };
+const CONNS = (polar: object, strava: object, garmin: object = NONE) => ({ polar, strava, garmin });
+type Answer = { status: number; json: unknown };
 async function open(page: Page, conns: unknown = CONNS(
-  { state: "connected", last_success_at: new Date(2026, 11, 27, 7, 2).toISOString() }, { state: "connected", last_success_at: null })) {
+  { state: "connected", last_success_at: new Date(2026, 11, 27, 7, 2).toISOString() }, { state: "connected", last_success_at: null }),
+  action?: (body: Record<string, unknown>) => Answer) {
   await page.clock.setSystemTime(new Date("2026-12-27T09:00:00"));
   await page.addInitScript(() => localStorage.removeItem("hyrox.profile.v2"));
   await page.route("**/functions/v1/wellness", (r) => r.abort());
-  await page.route("**/functions/v1/connections", (r) => r.fulfill({ json: conns, headers: { "access-control-allow-origin": "*" } }));
+  await page.route("**/functions/v1/connections", (r) => {
+    const body = (r.request().postDataJSON() ?? {}) as Record<string, unknown>;
+    const a = body.action !== "status" && action ? action(body) : { status: 200, json: conns };
+    return r.fulfill({ status: a.status, json: a.json, headers: { "access-control-allow-origin": "*" } });
+  });
   await signIn(page);
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   await expect(page.getByText("Your coach reads this to plan your week.")).toBeVisible();
@@ -47,7 +54,7 @@ test("five tabs; Today has no settings button; empty profile reads Add", async (
   for (const l of ["Age", "Body weight", "Training week", "Injuries or pain"]) await expect(row(page, l)).toContainText("Add");
   await expect(row(page, "Polar")).toContainText("Today, 07:02");
   await expect(row(page, "Strava")).toContainText("Connected");
-  await expect(page.getByRole("button", { name: "Garmin" })).toHaveCount(0);
+  await expect(row(page, "Garmin")).toContainText("Not connected"); // phase 4
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(0);
 });
@@ -152,6 +159,60 @@ test("Polar problem, Strava not connected, the watch window", async ({ page }) =
   await w.getByRole("button", { name: "CREATE WATCH CODE" }).click();
   await expect(w.getByTestId("watch-code")).toBeVisible();
   await w.getByRole("button", { name: "Close" }).click();
+});
+
+test("Garmin: a refused key, then a good one; the box is emptied; disconnect asks once", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await open(page, undefined, (b) => {
+    sent.push(b);
+    if (b.action === "garmin_connect" && b.key === "bad.key")
+      return { status: 400, json: { error: "bad_key", message: "This key doesn't work. Create a new one and try again." } };
+    if (b.action === "garmin_connect") return { status: 200, json: { garmin: { state: "connected", last_success_at: "2026-12-27T08:59:00Z" } } };
+    return { status: 200, json: { garmin: NONE } };
+  });
+  await expect(row(page, "Garmin")).toContainText("Not connected");
+  await row(page, "Garmin").click();
+  const g = page.getByRole("dialog", { name: "Garmin" });
+  await expect(g.getByText("Not connected")).toBeVisible();
+  await expect(g.getByText("On a computer, open Garmin Connect, then Settings, then Personal API.")).toBeVisible();
+  await shot(page, "profile-10-garmin");
+  const box = g.getByLabel("Garmin key");
+  await g.getByRole("button", { name: "TEST AND CONNECT" }).click();
+  await expect(g.getByRole("alert")).toHaveText("Paste your key first.");
+  expect(sent).toEqual([]);
+
+  await box.fill("bad.key");
+  await g.getByRole("button", { name: "TEST AND CONNECT" }).click();
+  await expect(g.getByRole("alert")).toHaveText("This key doesn't work. Create a new one and try again.");
+  await expect(box).toHaveValue(""); // never kept, whatever the answer
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("bad.key");
+
+  await box.fill("  good.key  ");
+  await g.getByRole("button", { name: "TEST AND CONNECT" }).click();
+  await expect(g.getByText("Garmin sends your VO2max every morning. Your runs still come from Strava.")).toBeVisible();
+  expect(sent.at(-1)).toEqual({ action: "garmin_connect", key: "good.key" });
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("good.key");
+
+  await g.getByRole("button", { name: "DISCONNECT" }).click();
+  await expect(g.getByText("Disconnect Garmin? Your saved VO2max values stay.")).toBeVisible();
+  await g.getByRole("button", { name: "KEEP GARMIN" }).click();
+  expect(sent.filter((b) => b.action === "garmin_disconnect")).toHaveLength(0);
+  await g.getByRole("button", { name: "DISCONNECT" }).click();
+  await g.getByRole("button", { name: "DISCONNECT", exact: true }).click();
+  await expect(g.getByText("Not connected")).toBeVisible();
+  expect(sent.at(-1)).toEqual({ action: "garmin_disconnect" });
+  await page.keyboard.press("Escape");
+  await expect(row(page, "Garmin")).toContainText("Not connected");
+});
+
+test("Garmin key expired: Problem, the handoff's words, a new key can be pasted", async ({ page }) => {
+  await open(page, CONNS({ state: "connected", last_success_at: null }, { state: "connected", last_success_at: null },
+    { state: "problem", last_success_at: "2026-12-20T06:00:00Z" }));
+  await expect(row(page, "Garmin")).toContainText("Problem");
+  await row(page, "Garmin").click();
+  const g = page.getByRole("dialog", { name: "Garmin" });
+  await expect(g.getByText("Your Garmin key has expired. Create a new one.")).toBeVisible();
+  await expect(g.getByLabel("Garmin key")).toBeVisible();
 });
 
 for (const width of [375, 390]) {

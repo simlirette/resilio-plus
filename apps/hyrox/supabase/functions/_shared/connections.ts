@@ -1,10 +1,10 @@
-// `connections` Edge Function core (docs/design/hyrox-ui/scores/phase-2-profile.md): the status of the athlete's
-// links to Polar and Strava, for the Profile tab. Pure: no Deno or Supabase imports, tested under Vitest with fakes.
+// `connections` Edge Function core (docs/design/hyrox-ui/scores/phase-2-profile.md, phase-4-connections.md): the status
+// of the athlete's links to Polar, Strava and Garmin for the Profile tab, and the routing of the Garmin actions. Pure: no Deno or Supabase imports, tested under Vitest with fakes.
 // The answer never holds a token, a user id or a raw error.
 
 export type ConnState = "connected" | "problem" | "none";
 export interface Conn { state: ConnState; last_success_at: string | null }
-export interface ConnectionsBody { polar: Conn; strava: Conn }
+export interface ConnectionsBody { polar: Conn; strava: Conn; garmin: Conn }
 
 /** The fields of a wellness_sync_state row read here (no import: Deno and Vite resolve paths differently). */
 export interface PolarStateRow { last_success_at: string | null; last_error: string | null }
@@ -14,6 +14,8 @@ export interface ConnectionDeps {
   hasStravaToken: () => Promise<boolean>;
   /** wellness_sync_state row of Polar, null when it never ran. */
   polarState: () => Promise<PolarStateRow | null>;
+  /** provider_keys row of Garmin without its secret; null = not connected. */
+  garminKey: () => Promise<{ last_ok_at: string | null; last_error_kind: string | null } | null>;
   now: () => Date;
 }
 
@@ -22,7 +24,7 @@ export const POLAR_STALE_MS = 36 * 3600e3;
 
 export async function connectionStatus(req: { action?: unknown } | null, deps: ConnectionDeps): Promise<{ status: number; body: unknown }> {
   if (!req || req.action !== "status") return { status: 400, body: { error: "bad_request", message: "Only action \"status\"." } };
-  const [polarToken, stravaToken, st] = await Promise.all([deps.hasPolarToken(), deps.hasStravaToken(), deps.polarState()]);
+  const [polarToken, stravaToken, st, gk] = await Promise.all([deps.hasPolarToken(), deps.hasStravaToken(), deps.polarState(), deps.garminKey()]);
   const last = st?.last_success_at ?? null;
   const age = last ? deps.now().getTime() - Date.parse(last) : Infinity;
   const polar: Conn = {
@@ -30,6 +32,23 @@ export async function connectionStatus(req: { action?: unknown } | null, deps: C
     last_success_at: last,
   };
   const strava: Conn = { state: stravaToken ? "connected" : "none", last_success_at: null };
-  const body: ConnectionsBody = { polar, strava };
+  // a missed morning (Garmin not answering) is not a problem; a key Garmin now refuses is
+  const garmin: Conn = !gk ? { state: "none", last_success_at: null }
+    : { state: gk.last_error_kind === "expired" ? "problem" : "connected", last_success_at: gk.last_ok_at };
+  const body: ConnectionsBody = { polar, strava, garmin };
   return { status: 200, body };
+}
+
+type Out = { status: number; body: unknown };
+/** The function's actions: status, garmin_connect ({ key }), garmin_disconnect. */
+export async function handleConnections(
+  req: { action?: unknown; key?: unknown } | null, deps: ConnectionDeps,
+  garmin: { connect: (req: { key?: unknown }) => Promise<Out>; disconnect: () => Promise<Out> },
+): Promise<Out> {
+  switch (req?.action) {
+    case "status": return connectionStatus(req, deps);
+    case "garmin_connect": return garmin.connect(req as { key?: unknown });
+    case "garmin_disconnect": return garmin.disconnect();
+    default: return { status: 400, body: { error: "bad_request", message: "Unknown action." } };
+  }
 }

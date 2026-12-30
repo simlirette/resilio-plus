@@ -51,16 +51,18 @@ export function endurancePct(vo2: number, age: number): number | null {
   return interp(vo2, band.vo2.map((v, i) => [v, FRIEND_PCTS[i]] as const));
 }
 
-/** A fitness_inputs row (written by the coach's `resilio app fitness`). */
+/** A fitness_inputs row: the coach's columns (`resilio app fitness`) and/or Garmin's VO2max (phase 4, morning sync). */
 export interface FitnessRow {
   day: string;
-  vdot: number;
-  confidence: string;
-  source: string; // coach_estimate | garmin
-  race_distance: string; // 5k | 10k | half_marathon | marathon
+  vdot: number | null;
+  confidence: string | null;
+  source: string | null; // coach_estimate
+  race_distance: string | null; // 5k | 10k | half_marathon | marathon
   race_time_s: number | null;
   max_hr: number | null;
   max_hr_day: string | null;
+  /** Garmin's VO2max of the day (null or absent = none). */
+  vo2max?: number | null;
 }
 
 export type EnduranceWhy = "no_rows" | "no_age" | "age" | "old" | null;
@@ -72,12 +74,21 @@ const median = (v: number[]) => {
 const upTo = (rows: readonly FitnessRow[], day: string) =>
   rows.filter((r) => r.day <= day).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 
-/** The endurance part on `day`: the median of the last 3 rows, vs men of the athlete's age on that day. */
+const hasGarmin = (r: FitnessRow) => r.vo2max !== null && r.vo2max !== undefined;
+const hasCoach = (r: FitnessRow) => r.vdot !== null && r.vdot !== undefined;
+/** The day Fitness switched to Garmin (its first VO2max), or null. One source, one switch: from then on Garmin's
+ *  values are used and kept, never the coach's estimate again. */
+export const garminSince = (rows: readonly FitnessRow[]) =>
+  rows.filter(hasGarmin).reduce<string | null>((a, r) => (a === null || r.day < a ? r.day : a), null);
+
+/** The endurance part on `day`: the median of the last 3 values, vs men of the athlete's age on that day. The values
+ *  are Garmin's once it has sent one by that day (kept however old), else the coach's estimates (none past 60 days). */
 export function endurance(rows: readonly FitnessRow[], birth: string | null, day: string): { score: number | null; vo2: number | null; why: EnduranceWhy } {
-  const past = upTo(rows, day);
+  const garmin = upTo(rows, day).filter(hasGarmin);
+  const past = garmin.length ? garmin : upTo(rows, day).filter(hasCoach);
   if (!past.length) return { score: null, vo2: null, why: "no_rows" };
-  if (past[past.length - 1].day < addDays(day, -ENDURANCE_MAX_AGE_DAYS)) return { score: null, vo2: null, why: "old" };
-  const vo2 = median(past.slice(-ENDURANCE_ROWS).map((r) => Number(r.vdot)));
+  if (!garmin.length && past[past.length - 1].day < addDays(day, -ENDURANCE_MAX_AGE_DAYS)) return { score: null, vo2: null, why: "old" };
+  const vo2 = median(past.slice(-ENDURANCE_ROWS).map((r) => Number(garmin.length ? r.vo2max : r.vdot)));
   if (!birth) return { score: null, vo2, why: "no_age" };
   const score = endurancePct(vo2, ageOn(birth, day));
   return score === null ? { score: null, vo2, why: "age" } : { score, vo2, why: null };
@@ -298,8 +309,11 @@ export function fitnessView(input: FitnessInput, today: string): FitnessView {
       : e < s ? "Your endurance has the most room to grow." : "Your strength has the most room to grow.";
   }
 
-  const before = t.score === null ? null : scoreOn(input, all, addDays(today, -CHANGE_DAYS)).score;
-  const first = upTo(input.rows, today)[0]?.day ?? null;
+  // the trend and the change start again on the day of the switch to Garmin
+  const since = garminSince(upTo(input.rows, today));
+  const back = addDays(today, -CHANGE_DAYS);
+  const before = t.score === null || (since !== null && back < since) ? null : scoreOn(input, all, back).score;
+  const first = since ?? upTo(input.rows, today).filter(hasCoach)[0]?.day ?? null;
   const trend: FitnessView["trend"] = [];
   if (first) {
     for (let k = TREND_WEEKS - 1; k >= 0; k--) {
@@ -311,7 +325,8 @@ export function fitnessView(input: FitnessInput, today: string): FitnessView {
 
   const past = upTo(input.rows, today);
   const newest = <K extends keyof FitnessRow>(k: K) => [...past].reverse().find((r) => r[k] !== null && r[k] !== undefined);
-  const raceRow = newest("race_time_s"), vo2Row = past[past.length - 1], hrRow = newest("max_hr");
+  const raceRow = newest("race_time_s"), hrRow = newest("max_hr");
+  const vo2Row = since !== null ? newest("vo2max") : newest("vdot");
 
   return {
     score: t.score,
@@ -324,8 +339,10 @@ export function fitnessView(input: FitnessInput, today: string): FitnessView {
     trend,
     trendNote: points < TREND_MIN_POINTS ? "Your trend shows after 3 weeks." : null,
     now: {
-      race: raceRow ? { label: raceLabel(raceRow.race_distance), time: fmtRaceTime(Number(raceRow.race_time_s)), day: raceRow.day } : null,
-      vo2: vo2Row ? { value: Math.round(Number(vo2Row.vdot)), day: vo2Row.day, estimated: vo2Row.source !== "garmin" } : null,
+      race: raceRow ? { label: raceLabel(raceRow.race_distance ?? "10k"), time: fmtRaceTime(Number(raceRow.race_time_s)), day: raceRow.day } : null,
+      vo2: vo2Row ? since !== null
+        ? { value: Math.round(Number(vo2Row.vo2max)), day: vo2Row.day, estimated: false }
+        : { value: Math.round(Number(vo2Row.vdot)), day: vo2Row.day, estimated: true } : null,
       maxHr: hrRow ? { bpm: Number(hrRow.max_hr), day: hrRow.max_hr_day ?? hrRow.day } : null,
     },
   };
