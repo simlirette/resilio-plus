@@ -49,6 +49,15 @@ def _bank_named(s: dict, bank_names: Optional[dict[str, str]]) -> dict:
     ]}
 
 
+SIMULATIONS = ("full_sim", "half_sim")
+
+
+def _with_roxzone(h: dict) -> dict:
+    """Copy of a HYROX session with ``roxzone`` decided: the plan's choice, else on for a race simulation."""
+    choice = h.get("roxzone")
+    return {**h, "roxzone": h.get("kind") in SIMULATIONS if choice is None else bool(choice)}
+
+
 def plan_rows(
     plan: dict, athlete_id: str, now: str, weeks: Optional[set[int]] = None,
     race_run_pace: Optional[str] = None, bank_names: Optional[dict[str, str]] = None,
@@ -88,7 +97,7 @@ def plan_rows(
                              "time_of_day": s.get("time_of_day"), "payload": s})
         for i, h in enumerate(w.get("hyrox_sessions") or []):
             sessions.append({**base, "id": h.get("id") or f"h_{h['date']}_{i}", "date": h["date"], "kind": "hyrox",
-                             "title": h.get("title") or "HYROX", "time_of_day": h.get("time_of_day"), "payload": h})
+                             "title": h.get("title") or "HYROX", "time_of_day": h.get("time_of_day"), "payload": _with_roxzone(h)})
     return {"meta": meta, "weeks": week_rows, "sessions": sessions}
 
 

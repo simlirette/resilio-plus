@@ -243,6 +243,7 @@ def test_lift_sync_updates_the_load_and_the_fitness(repo, monkeypatch):
     before = metrics(repo, TODAY).ctl_atl.ctl
     monkeypatch.setattr(app_api, "_connect", lambda: (None, "a"))
     monkeypatch.setattr(app_api, "fetch_app_session_logs", lambda db, a: [log(TODAY - timedelta(days=2))])
+    monkeypatch.setattr(app_api, "fetch_zones", lambda db, a: None)
     res = app_api.sync_app_lifting()
     assert res.load_only_in_app == 1
     assert metrics(repo, TODAY).ctl_atl.ctl > before

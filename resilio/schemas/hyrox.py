@@ -241,6 +241,9 @@ class HyroxSession(BaseModel):
     cooldown: list[HyroxPrepItem] = Field(default_factory=list, description="After the rounds (app COOL-DOWN)")
     rest_between_rounds_seconds: Optional[int] = Field(default=None, ge=0)
     key_session: bool = False
+    roxzone: Optional[bool] = Field(default=None, description=(
+        "Watch: time the walk between exercises as its own ROXZONE step. On for race simulations and tests, off for "
+        "normal sessions (then the watch's station times never count). None = on for full_sim / half_sim"))
     notes: Optional[str] = None
     id: str = Field(default_factory=lambda: f"h_{uuid.uuid4().hex[:8]}")
     status: str = Field(default="scheduled", description="scheduled | completed | skipped")

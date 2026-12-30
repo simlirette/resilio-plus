@@ -199,6 +199,17 @@ class DataQuality(str, Enum):
     TREADMILL = "treadmill"  # Pace unreliable, HR prioritized
 
 
+class AppSessionLink(BaseModel):
+    """The watch session this Strava activity is a copy of, and Strava's own values that session replaced."""
+
+    id: str
+    sport_type: SportType
+    perceived_exertion: Optional[int] = None
+    calculated: Optional["LoadCalculation"] = None
+
+    model_config = ConfigDict(use_enum_values=True)
+
+
 class NormalizedActivity(BaseModel):
     """
     Fully normalized activity ready for downstream processing.
@@ -267,6 +278,9 @@ class NormalizedActivity(BaseModel):
 
     # Calculated load (added by M8 Load Engine)
     calculated: Optional["LoadCalculation"] = None
+
+    # Set when a HYROX watch session gives this activity its type and effort (resilio.core.app_sessions)
+    app_session: Optional[AppSessionLink] = None
 
     @model_validator(mode="before")
     @classmethod

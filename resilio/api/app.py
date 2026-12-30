@@ -18,6 +18,7 @@ from resilio.core.applink.logs import (
     fetch_app_session_logs,
     fetch_moves,
     fetch_week_logs,
+    fetch_zones,
     moved_sessions,
     sync_app_logs,
     week_signals,
@@ -329,13 +330,14 @@ def sync_app_lifting() -> Union[AppLogSyncSummary, AppError]:
     try:
         db, athlete_id = _connect()
         logs = fetch_app_session_logs(db, athlete_id)
+        zones = fetch_zones(db, athlete_id)
     except AppLinkError as exc:
         return _err(exc)
     summary = sync_app_logs([x for x in logs if x.get("kind") != "run"], _store())
     repo = RepositoryIO()
     try:
         with WorkflowLock(operation="lift sync", repo=repo):
-            noted = save_app_sessions(repo, logs)
+            noted = save_app_sessions(repo, logs, zones)
             load = rebuild_app_activities(repo)
             changed = [d for d in (noted, load.earliest_changed) if d is not None and d <= date.today()]
             if changed:

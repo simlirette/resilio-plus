@@ -224,6 +224,7 @@ def lift_sync(repo, monkeypatch):
     from resilio.api import app as app_api
 
     monkeypatch.setattr(app_api, "_connect", lambda: (None, "a"))
+    monkeypatch.setattr(app_api, "fetch_zones", lambda *_: None)
 
     def run(*logs):
         monkeypatch.setattr(app_api, "fetch_app_session_logs", lambda *_: list(logs))
