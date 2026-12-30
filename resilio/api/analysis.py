@@ -59,7 +59,7 @@ def api_validate_intensity_distribution(
 
     Args:
         activities: List of activity dicts with keys:
-            - calculated.session_type (str): easy, moderate, hard
+            - calculated.session_type (str): easy, moderate, quality, race (or recovery, hard)
             - duration_minutes (int)
             - date (str or date)
         date_range_days: Rolling window in days (default 28 for 4 weeks)
@@ -93,15 +93,17 @@ def api_validate_intensity_distribution(
             )
 
         # Map session_type to intensity_zone
-        def _session_type_to_zone(session_type: str) -> str:
-            """Map session_type (easy/moderate/hard) to intensity_zone (z1-z5)."""
+        def _session_type_to_zone(session_type: str) -> Optional[str]:
+            """Map session_type to intensity_zone (z1-z5); None when it is not known."""
             mapping = {
                 "easy": "z2",
                 "recovery": "z1",
                 "moderate": "z3",
                 "hard": "z4",
+                "quality": "z4",
+                "race": "z5",
             }
-            return mapping.get(session_type.lower(), "z2")
+            return mapping.get(session_type.lower())
 
         # Transform activities: extract session_type from calculated field
         normalized_activities = []
@@ -121,9 +123,16 @@ def api_validate_intensity_distribution(
                     message=f"Activity {i} missing 'calculated.session_type'",
                 )
 
+            zone = _session_type_to_zone(session_type)
+            if zone is None:
+                return AnalysisError(
+                    error_type="invalid_input",
+                    message=f"Activity {i} has an unknown session_type: {session_type}",
+                )
+
             # Create normalized activity with intensity_zone for core function
             normalized_activity = activity.copy()
-            normalized_activity["intensity_zone"] = _session_type_to_zone(session_type)
+            normalized_activity["intensity_zone"] = zone
             normalized_activities.append(normalized_activity)
 
         # Call core function

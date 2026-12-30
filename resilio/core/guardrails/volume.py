@@ -994,6 +994,49 @@ def validate_workout_minimums(
     return None
 
 
+def _return_from_break_target(
+    macro_prev_km: float,
+    macro_next_km: float,
+    run_days: int,
+    actual_prev2_km: Optional[float],
+    macro_prev2_km: Optional[float],
+) -> WeeklyTargetSuggestion:
+    """Target after a planned week with 0 km: the same rules as for a very low week.
+
+    With running two weeks ago: its 2:1 average with the 0 km week, +10 % at most. Without:
+    Pfitzinger's 1.6 km per run day. Never above the plan.
+    """
+    pfitz = 1.6 * run_days
+    base = round((actual_prev2_km or 0) / 3, 2)
+    limit = min(base * 1.10, base + pfitz) if base else pfitz
+    suggested = round(min(limit, macro_next_km), 1)
+    hard_ceiling = round(min(max(base * 1.10, base + pfitz), macro_next_km), 2)
+    how = (
+        f"2-week weighted avg: (2×0 + {actual_prev2_km}) / 3 = {base}km, then at most +10%"
+        if base else f"No recent running given: 1.6km × {run_days} run days"
+    )
+    deviation = round(suggested - macro_next_km, 1)
+    n2_macro = macro_prev2_km or macro_prev_km
+    return WeeklyTargetSuggestion(
+        actual_prev_km=0, actual_prev2_km=actual_prev2_km, effective_actual_km=base, prev2_included=bool(base),
+        macro_prev_km=macro_prev_km, macro_next_km=macro_next_km,
+        planned_delta_km=round(macro_next_km - macro_prev_km, 2), actual_based_target_km=suggested,
+        safety_ceiling_km=round(limit, 2), macro_ceiling_km=round(macro_next_km * 1.25, 2),
+        suggested_target_km=suggested, macro_target_km=macro_next_km,
+        macro_deviation_km=deviation, macro_deviation_pct=round(deviation / macro_next_km * 100, 1),
+        adjustment_type=AdjustmentType.RETURN_FROM_BREAK,
+        reasoning=(
+            f"0 km last week against {macro_prev_km}km planned: a return from a break, not a normal week. "
+            f"{how} → {suggested}km instead of the macro {macro_next_km}km. Ask why the week was missed "
+            f"(illness, injury, travel) before planning."
+        ),
+        actual_10pct_ceiling_km=round(base * 1.10, 2), actual_pfitz_ceiling_km=round(base + pfitz, 2),
+        hard_ceiling_km=hard_ceiling, adherence_n1_pct=-100.0,
+        adherence_n2_pct=round((actual_prev2_km / n2_macro - 1) * 100, 1) if actual_prev2_km else None,
+        overshoot_pattern=False,
+    )
+
+
 def suggest_weekly_target(
     actual_prev_km: float,
     macro_prev_km: float,
@@ -1017,8 +1060,14 @@ def suggest_weekly_target(
             progressive builds with large week-to-week steps).
     """
 
+    # Special case 0: 0 km in a planned week is a break, not a first week
+    if actual_prev_km == 0 and macro_prev_km > 0:
+        return _return_from_break_target(
+            macro_prev_km, macro_next_km, run_days, actual_prev2_km, macro_prev2_km
+        )
+
     # Special case 1: Week 1 — no prior data
-    if actual_prev_km == 0 or macro_prev_km == 0:
+    if macro_prev_km == 0:
         planned_delta_km = round(macro_next_km - macro_prev_km, 2)
         _large_ceiling = round(macro_next_km * 1.25, 2)
         return WeeklyTargetSuggestion(

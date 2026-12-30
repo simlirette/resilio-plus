@@ -1,0 +1,292 @@
+"""Sessions logged in the BASE app (or, before it, in Hevy) that Strava does not have → training load.
+
+Fitness, fatigue and ACWR read ``data/activities``. A gym, HYROX or typed run session that only exists
+in the app is written there as ``YYYY-MM-DD_<sport>_<HHMM>_app.yaml`` (``source: app`` or ``hevy``).
+
+Every minute counts once: minutes Strava already covers are taken off, and a session Strava (almost)
+covers is not written. Strava wins because it has the heart rate. The files are derived: they are
+rebuilt at each sync from ``data/lifting/app_sessions.json`` (written by ``resilio lift sync``) and the
+stored Hevy workouts, so a Strava upload that arrives late replaces the app's session.
+
+Times: Strava's ``start_time`` is the athlete's local clock (marked UTC); the app and Hevy store real UTC.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+from itertools import combinations
+from pathlib import Path
+from typing import Optional
+
+from pydantic import BaseModel
+
+from resilio.core.load import compute_load
+from resilio.core.notes import analyze_activity
+from resilio.core.paths import get_activities_dir
+from resilio.core.repository import RepositoryIO
+from resilio.schemas.activity import NormalizedActivity, SportType
+
+APP_FILE_SUFFIX = "_app.yaml"
+SESSIONS_FILE = "data/lifting/app_sessions.json"
+
+RUNS = {"run", "trail_run", "treadmill_run", "track_run"}
+MIN_REST_MINUTES = 5  # fewer uncovered minutes than this are a watch started late, not training
+MIN_REST_SHARE = 0.25  # same, as a share of the session
+SAME_RUN_TOLERANCE = 0.2  # typed run vs Strava run: distance or time within 20 %
+
+
+class AppSession(BaseModel):
+    id: str
+    kind: str  # "strength" | "hyrox" | "run"
+    title: str = ""
+    day: date
+    started_at: Optional[datetime] = None  # real UTC; None when the time is not known
+    duration_seconds: int
+    distance_km: Optional[float] = None
+    rpe: Optional[int] = None
+    sport: str
+    source: str = "app"  # "app" | "hevy"
+
+
+class RebuildResult(BaseModel):
+    added: int = 0
+    updated: int = 0
+    removed: int = 0
+    stored: int = 0  # sessions only in the app that now count
+    in_strava: int = 0  # sessions Strava already covers
+    earliest_changed: Optional[date] = None  # metrics must be recomputed from here
+
+
+def is_app_activity_file(path: str | Path) -> bool:
+    return Path(path).name.endswith(APP_FILE_SUFFIX)
+
+
+def _utc(value) -> Optional[datetime]:
+    if not value:
+        return None
+    dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# ------------------------------------------------------------------ the sessions
+
+
+def _hyrox_sport(payload: dict) -> str:
+    done = {i.get("segment_type") for i in payload.get("items") or [] if i.get("done")}
+    return (SportType.HYROX_SIM if {"run", "station"} <= done else SportType.HYROX_STATION).value
+
+
+def session_from_log(log: dict) -> Optional[AppSession]:
+    """A done app log as a session; None when it is not one or has no duration (never guessed)."""
+    kind = log.get("kind")
+    if log.get("deleted") or log.get("status") != "done" or log.get("source") != "app":
+        return None
+    if kind not in ("strength", "hyrox", "run"):
+        return None
+    payload = log.get("payload") or {}
+    start, end = _utc(log.get("started_at")), _utc(log.get("ended_at"))
+    seconds = payload.get("duration_seconds")
+    if not seconds and kind != "run" and start and end:
+        seconds = (end - start).total_seconds()
+    if not seconds or seconds < 60:
+        return None
+    sport = {"strength": SportType.STRENGTH.value, "run": SportType.RUN.value}.get(kind) or _hyrox_sport(payload)
+    return AppSession(
+        id=log["id"], kind=kind, title=log.get("title") or "", day=date.fromisoformat(str(log["date"])[:10]),
+        # a typed run is stamped when it was typed, not when it was run
+        started_at=None if kind == "run" else start,
+        duration_seconds=round(seconds), distance_km=payload.get("distance_km") if kind == "run" else None,
+        rpe=log.get("rpe"), sport=sport,
+    )
+
+
+def save_app_sessions(repo: RepositoryIO, logs: list[dict]) -> None:
+    """Keep the app's done sessions on disk, so a Strava sync can compare without the network."""
+    sessions = [s for s in map(session_from_log, logs) if s is not None]
+    error = repo.write_json(SESSIONS_FILE, {"sessions": [s.model_dump(mode="json") for s in sessions]})
+    if error is not None:
+        raise OSError(f"could not write {SESSIONS_FILE}: {error.message}")
+
+
+def _load_sessions(repo: RepositoryIO, strava: list[NormalizedActivity]) -> list[AppSession]:
+    from resilio.core.lifting.store import LiftingStore, is_app_workout_id
+
+    raw = repo.read_json(SESSIONS_FILE) if repo.file_exists(SESSIONS_FILE) else None
+    out = [AppSession.model_validate(s) for s in raw["sessions"]] if isinstance(raw, dict) else []
+    copies: list[tuple[datetime, timedelta]] = []
+    hevy = []
+    for w in LiftingStore(repo.resolve_path("data/lifting")).load_workouts():
+        from_app = is_app_workout_id(w.id)
+        if from_app and isinstance(raw, dict):
+            continue
+        seconds = w.duration_seconds or ((w.end_time - w.start_time).total_seconds() if w.end_time else 0)
+        if seconds < 60:
+            continue
+        start = _utc(w.start_time)
+        s = AppSession(
+            id=w.id, kind=w.kind or "strength", title=w.title, day=start.astimezone().date(), started_at=start,
+            duration_seconds=round(seconds), rpe=round(w.rpe) if w.rpe else None,
+            sport=SportType.HYROX_STATION.value if w.kind == "hyrox" else SportType.STRENGTH.value,
+            source="app" if from_app else "hevy",
+        )
+        out.append(s)
+        if not from_app:
+            hevy.append(s)
+            offset = _strava_copy_offset(s, strava)
+            if offset is not None:
+                copies.append((start, offset))
+    # Old Hevy sessions may come from another time zone than this computer's: use the clock of the
+    # nearest session that Hevy also sent to Strava.
+    for s in hevy:
+        if copies:
+            offset = min(copies, key=lambda c: abs(c[0] - s.started_at))[1]
+            s.started_at = s.started_at.astimezone(timezone(offset))
+            s.day = s.started_at.date()
+    return out
+
+
+def _strava_copy_offset(s: AppSession, strava: list[NormalizedActivity]) -> Optional[timedelta]:
+    """Local time minus UTC, when Strava holds Hevy's own copy (same title, same second, whole hours apart)."""
+    for a in strava:
+        if not a.start_time or a.name.strip() != s.title.strip():
+            continue
+        diff = (_clock(a.start_time) - _clock(s.started_at.astimezone(timezone.utc))).total_seconds()
+        hours = round(diff / 3600)
+        if -12 <= hours <= 14 and abs(diff - hours * 3600) <= 5:
+            return timedelta(hours=hours)
+    return None
+
+
+# ------------------------------------------------------------------ once, not twice
+
+
+def _clock(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=None)
+
+
+def _local_start(s: AppSession) -> Optional[datetime]:
+    if s.started_at is None:
+        return None
+    return _clock(s.started_at if s.source == "hevy" and s.started_at.utcoffset() else s.started_at.astimezone())
+
+
+def _close(a: Optional[float], b: Optional[float]) -> bool:
+    return bool(a and b) and abs(a - b) <= SAME_RUN_TOLERANCE * max(a, b)
+
+
+def _same_day_match(s: AppSession, others: list[NormalizedActivity]) -> bool:
+    """Without a trusted start time: same day, same sport, about the same distance or time.
+
+    One activity or several together: a watch may save the warm-up and the run apart.
+    """
+    same = [a for a in others if a.date == s.day and (a.sport_type in RUNS) == (s.sport in RUNS)][:6]
+    for n in range(1, len(same) + 1):
+        for parts in combinations(same, n):
+            if _close(sum(a.duration_seconds for a in parts), s.duration_seconds):
+                return True
+            if _close(sum(a.distance_km or 0 for a in parts), s.distance_km):
+                return True
+    return False
+
+
+def _uncovered_minutes(start: datetime, minutes: float, others: list[NormalizedActivity]) -> float:
+    end = start + timedelta(minutes=minutes)
+    spans = sorted(
+        (max(start, _clock(a.start_time)), min(end, _clock(a.start_time) + timedelta(seconds=a.duration_seconds)))
+        for a in others if a.start_time
+    )
+    covered, cursor = 0.0, start
+    for lo, hi in spans:
+        lo = max(lo, cursor)
+        if hi > lo:
+            covered += (hi - lo).total_seconds() / 60
+            cursor = hi
+    return minutes - covered
+
+
+def _to_activity(s: AppSession, others: list[NormalizedActivity], repo: RepositoryIO, profile) -> Optional[NormalizedActivity]:
+    """The part of the session nobody else recorded, with its load; None when it is already there."""
+    from resilio.core.workflows import select_best_rpe_estimate
+
+    start, minutes = _local_start(s), s.duration_seconds / 60
+    if start is None:
+        if _same_day_match(s, others):
+            return None
+        rest = minutes
+    else:
+        if _same_day_match(s, [a for a in others if not a.start_time]):
+            return None
+        rest = _uncovered_minutes(start, minutes, others)
+        if rest < minutes and rest < max(MIN_REST_MINUTES, MIN_REST_SHARE * minutes):
+            return None
+    stamp = (start or datetime.combine(s.day, datetime.min.time())).replace(tzinfo=timezone.utc)
+    seconds = round(rest * 60)
+    activity = NormalizedActivity(
+        id=f"{s.source}_{s.id}", source=s.source, sport_type=s.sport, name=s.title or s.kind.capitalize(), date=s.day,
+        start_time=stamp if start else None, duration_minutes=max(1, round(rest)), duration_seconds=seconds,
+        distance_km=s.distance_km, distance_meters=s.distance_km * 1000 if s.distance_km else None,
+        perceived_exertion=s.rpe, created_at=stamp, updated_at=stamp,
+    )
+    rpe = s.rpe or select_best_rpe_estimate(analyze_activity(activity, profile).rpe_estimates)
+    activity.calculated = compute_load(activity, min(10, max(1, rpe)), repo)
+    return activity
+
+
+def _file_of(a: NormalizedActivity) -> str:
+    hhmm = a.start_time.strftime("%H%M") if a.start_time else "0000"
+    # the id keeps two sessions of the same minute apart
+    tail = a.id[-8:].replace("_", "-")
+    return f"{get_activities_dir()}/{a.date:%Y-%m}/{a.date}_{str(a.sport_type).replace('_', '')}_{hhmm}_{tail}{APP_FILE_SUFFIX}"
+
+
+def rebuild_app_activities(repo: RepositoryIO) -> RebuildResult:
+    """Make the app's activity files match the stored sessions and today's Strava activities."""
+    from resilio.core.profile import ProfileService
+
+    result = RebuildResult()
+    recorded: list[NormalizedActivity] = []
+    existing: dict[Path, Optional[NormalizedActivity]] = {}
+    for path in repo.list_files(f"{get_activities_dir()}/**/*.yaml"):
+        a = repo.read_yaml(path, NormalizedActivity)
+        a = a if isinstance(a, NormalizedActivity) else None
+        if is_app_activity_file(path):
+            existing[Path(path)] = a
+        elif a is not None:
+            recorded.append(a)
+
+    sessions = _load_sessions(repo, recorded)
+    if not sessions and not existing:
+        return result
+    profile = ProfileService(repo).load_profile()
+    by_day: dict[date, list[NormalizedActivity]] = {}
+    for a in recorded:
+        by_day.setdefault(a.date, []).append(a)
+
+    wanted: dict[Path, NormalizedActivity] = {}
+    for s in sorted(sessions, key=lambda x: (x.day, x.started_at is None, x.id)):
+        near = [a for i in (-1, 0, 1) for a in by_day.get(s.day + timedelta(days=i), [])]
+        a = _to_activity(s, near, repo, profile)
+        if a is None:
+            result.in_strava += 1
+            continue
+        by_day.setdefault(a.date, []).append(a)  # the same session in Hevy and in the app also counts once
+        wanted[repo.resolve_path(_file_of(a))] = a
+
+    changed: list[date] = []
+    for path, a in wanted.items():
+        old = existing.get(path)
+        if old is not None and old.model_dump(mode="json") == a.model_dump(mode="json"):
+            continue
+        error = repo.write_yaml(str(path.relative_to(repo.repo_root)), a)
+        if error is not None:
+            raise OSError(f"could not write {path.name}: {error.message}")
+        result.updated += path in existing
+        result.added += path not in existing
+        changed.append(a.date)
+    for path in existing.keys() - wanted.keys():
+        path.unlink()
+        result.removed += 1
+        changed.append(date.fromisoformat(path.name[:10]))
+    result.stored = len(wanted)
+    result.earliest_changed = min(changed) if changed else None
+    return result

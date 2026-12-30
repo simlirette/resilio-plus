@@ -15,7 +15,7 @@ from resilio.core.applink.client import AppLinkError, SupabaseRest, connect
 from resilio.core.applink.logs import (
     AppLogSyncSummary,
     AppWeekSignals,
-    fetch_app_lift_logs,
+    fetch_app_session_logs,
     fetch_moves,
     fetch_week_logs,
     moved_sessions,
@@ -319,13 +319,31 @@ def app_fitness(today: Optional[date] = None) -> Union[dict, AppError]:
 
 
 def sync_app_lifting() -> Union[AppLogSyncSummary, AppError]:
-    """App strength and HYROX logs (done) → data/lifting/workouts, Hevy format (HYROX: its exercises only)."""
+    """App strength and HYROX logs (done) → data/lifting/workouts, Hevy format (HYROX: its exercises only).
+
+    Sessions Strava does not have (typed runs too) also become activities, and the metrics are updated."""
+    from resilio.core.app_sessions import rebuild_app_activities, save_app_sessions
+    from resilio.core.repository import RepositoryIO
+    from resilio.core.workflows import WorkflowLock, WorkflowLockError, recompute_all_metrics
+
     try:
         db, athlete_id = _connect()
-        logs = fetch_app_lift_logs(db, athlete_id)
+        logs = fetch_app_session_logs(db, athlete_id)
     except AppLinkError as exc:
         return _err(exc)
-    return sync_app_logs(logs, _store())
+    summary = sync_app_logs([x for x in logs if x.get("kind") != "run"], _store())
+    repo = RepositoryIO()
+    try:
+        with WorkflowLock(operation="lift sync", repo=repo):
+            save_app_sessions(repo, logs)
+            load = rebuild_app_activities(repo)
+            if load.earliest_changed is not None:
+                recompute_all_metrics(repo, start_date=load.earliest_changed, end_date=date.today())
+    except WorkflowLockError as exc:
+        return AppError("lock", f"Workouts are saved, but the training load is not updated: {exc}",
+                        "Another sync is running. Try again in a minute.")
+    summary.load_only_in_app, summary.load_in_strava = load.stored, load.in_strava
+    return summary
 
 
 def get_week_signals(start: date, end: date) -> Union[AppWeekSignals, AppError]:

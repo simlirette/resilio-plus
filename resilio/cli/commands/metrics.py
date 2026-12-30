@@ -10,6 +10,7 @@ from typing import Optional
 import typer
 
 from resilio.core.repository import RepositoryIO
+from resilio.core.app_sessions import rebuild_app_activities
 from resilio.core.workflows import recompute_all_metrics
 from resilio.cli.output import output_json, OutputEnvelope
 
@@ -81,6 +82,9 @@ def recompute_metrics(
 
     # Recompute metrics
     try:
+        rebuilt = rebuild_app_activities(repo).earliest_changed
+        if start is not None and rebuilt is not None:
+            start = min(start, rebuilt)
         result = recompute_all_metrics(repo, start_date=start, end_date=end)
 
         # Success

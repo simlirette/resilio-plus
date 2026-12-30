@@ -17,12 +17,14 @@ from unrelated activities like climbing or upper-body work.
 """
 
 import logging
+import re
 from datetime import date, datetime, timedelta
 from typing import Optional
 
 from resilio.core.paths import (
     activities_month_dir,
     daily_metrics_path,
+    get_metrics_dir,
     weekly_metrics_summary_path,
 )
 from resilio.core.repository import RepositoryIO
@@ -190,6 +192,8 @@ def compute_daily_metrics(
     # Step 2: Get previous day's metrics for CTL/ATL baseline
     prev_date = target_date - timedelta(days=1)
     prev_metrics = _read_previous_metrics(prev_date, repo)
+    if prev_metrics is None and _fill_missing_days(target_date, repo):
+        prev_metrics = _read_previous_metrics(prev_date, repo)
 
     if prev_metrics:
         # Continue EWMA chain from previous day
@@ -950,6 +954,52 @@ def validate_metrics(metrics: DailyMetrics) -> list[str]:
 # ============================================================
 # INTERNAL HELPER FUNCTIONS
 # ============================================================
+
+
+def _stored_metric_dates(repo: RepositoryIO) -> list[date]:
+    """Days with a daily metrics file, oldest first."""
+    days = []
+    for path in repo.list_files(f"{get_metrics_dir()}/daily/*.yaml"):
+        try:
+            days.append(date.fromisoformat(path.stem))
+        except ValueError:
+            continue
+    return sorted(days)
+
+
+def _fill_missing_days(target_date: date, repo: RepositoryIO) -> bool:
+    """Compute the days between the last stored day and ``target_date``.
+
+    Without them the fitness chain would restart from an estimate, as if the athlete were new.
+    Returns False when nothing is stored before ``target_date`` (a real first day).
+    """
+    earlier = [d for d in _stored_metric_dates(repo) if d < target_date]
+    if not earlier:
+        return False
+    day = earlier[-1] + timedelta(days=1)
+    while day < target_date:
+        compute_daily_metrics(day, repo)
+        day += timedelta(days=1)
+    return True
+
+
+def first_day_to_recompute(repo: RepositoryIO, end_date: date) -> Optional[date]:
+    """The first day up to ``end_date`` that is missing, or where the fitness chain was restarted.
+
+    None when every day since the first stored one is there and linked to the day before.
+    """
+    stored = _stored_metric_dates(repo)
+    if not stored:
+        return None
+    known, day = set(stored), stored[0] + timedelta(days=1)
+    while day <= end_date:
+        if day not in known:
+            return day
+        text = repo.read_file(daily_metrics_path(day))
+        if isinstance(text, str) and re.search(r"^ctl_initialization_method: (estimated|zero_start)", text, re.M):
+            return day
+        day += timedelta(days=1)
+    return None
 
 
 def _read_previous_metrics(target_date: date, repo: RepositoryIO) -> Optional[DailyMetrics]:

@@ -11,7 +11,7 @@ from typing import Optional, Union
 
 from resilio.core.config import ConfigError, load_config
 from resilio.core.repository import RepositoryIO
-from resilio.core.strava import StravaRateLimitError
+from resilio.core.strava import StravaAuthError, StravaRateLimitError
 from resilio.core.workflows import (
     WorkflowError,
     run_manual_activity_workflow,
@@ -28,6 +28,25 @@ class SyncError:
     error_type: str  # "auth", "rate_limit", "network", "partial", "lock", "unknown"
     message: str
     retry_after: Optional[int] = None  # Seconds to wait for rate limits
+    report: Optional[dict] = None  # SyncReport of what was saved before it stopped
+
+
+_FAILURE_TEXT = {
+    "auth": "Strava login failed: nothing more could be fetched.",
+    "network": "Strava could not be reached: the sync is not complete.",
+    "rate_limit": "Strava rate limit hit. Data saved successfully. "
+                  "Wait 15 minutes and run 'resilio sync' again to continue.",
+    "partial": "Some activities could not be synced.",
+    "metrics": "Activities are saved, but the training metrics could not be updated.",
+}
+
+
+def _incomplete(report: SyncReport) -> SyncError:
+    """A sync that did not finish is an error, with what it did save in ``report``."""
+    message = f"{_FAILURE_TEXT.get(report.failure, 'Sync failed.')} ({report.activities_imported} new activities saved)"
+    if report.errors and not report.rate_limited:
+        message += f" First error: {report.errors[0]}"
+    return SyncError(error_type=report.failure, message=message, report=report.model_dump(mode="json"))
 
 
 def sync_strava(
@@ -47,7 +66,10 @@ def sync_strava(
     config = config_result
 
     try:
-        return run_sync_workflow(repo, config, since=since)
+        report = run_sync_workflow(repo, config, since=since)
+        return _incomplete(report) if report.failure else report
+    except StravaAuthError as exc:
+        return SyncError(error_type="auth", message=f"Strava login failed: {exc}")
     except StravaRateLimitError as exc:
         return SyncError(
             error_type="rate_limit",

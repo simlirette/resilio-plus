@@ -49,6 +49,7 @@ class AdjustmentType(str, Enum):
     ALIGNED = "ALIGNED"                        # Adherence within 90-115%; macro delta preserved
     OVERSHOOT_ADJUSTED = "OVERSHOOT_ADJUSTED"  # Ran >115% of macro; anchor to effective actual
     UNDERSHOOT_CAPPED = "UNDERSHOOT_CAPPED"    # Ran <90% of macro; anchor + safety ceiling
+    RETURN_FROM_BREAK = "RETURN_FROM_BREAK"    # 0 km last week although the plan had running
     RECOVERY_TRANSITION = "RECOVERY_TRANSITION"  # Recovery→build; use macro to avoid amplifying delta
 
 

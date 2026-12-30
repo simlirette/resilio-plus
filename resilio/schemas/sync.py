@@ -32,6 +32,8 @@ class SyncReport(BaseModel):
     phase: SyncPhase = SyncPhase.DONE
     rate_limited: bool = False
     errors: list[str] = Field(default_factory=list)
+    # Why the sync is not complete: "auth" | "network" | "rate_limit" | "partial" | "metrics"; None = complete.
+    failure: Optional[str] = None
 
     model_config = ConfigDict(populate_by_name=True)
 

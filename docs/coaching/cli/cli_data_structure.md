@@ -95,7 +95,7 @@ The initial `resilio sync` fetches up to 365 days of history. **Rate limits are 
 
 Progress messages show:
 - **"Fetching recent activities..."** → API requests in progress
-- **"Strava rate limit hit. Wait 15 minutes..."** → Normal pause (not an error)
+- **"Strava rate limit hit. Wait 15 minutes..."** → Normal pause (`ok: false`, exit code 4: data is saved, the history is not complete)
 - **"Imported X activities"** → Successfully saved, ready to resume
 
 **To monitor in real-time** (separate terminal):

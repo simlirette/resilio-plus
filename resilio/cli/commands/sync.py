@@ -11,6 +11,7 @@ import typer
 from resilio.api import sync_strava
 from resilio.cli.errors import api_result_to_envelope, get_exit_code_from_envelope
 from resilio.cli.output import output_json
+from resilio.core.app_sessions import is_app_activity_file
 from resilio.core.repository import RepositoryIO
 from resilio.core.sync_state import read_resume_state
 from resilio.core.strava import DEFAULT_SYNC_LOOKBACK_DAYS
@@ -43,7 +44,7 @@ def _determine_sync_window(repo: RepositoryIO) -> int:
     try:
         for file_path in repo.list_files(activities_pattern):
             filename = file_path.name
-            if filename.startswith("."):
+            if filename.startswith(".") or is_app_activity_file(filename):
                 continue
 
             try:
@@ -153,11 +154,6 @@ def _build_success_message(result: SyncReport) -> str:
         )
     if result.lap_fetch_failures > 0:
         msg += f"\nLap fetch failed for {result.lap_fetch_failures} activities."
-    if result.rate_limited:
-        msg += (
-            "\n\nStrava rate limit hit. Data saved successfully. "
-            "Wait 15 minutes and run 'resilio sync' again to continue."
-        )
     return msg
 
 
