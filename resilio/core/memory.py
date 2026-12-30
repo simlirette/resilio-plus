@@ -253,7 +253,8 @@ def deduplicate_memory(
     """
     Three-step deduplication algorithm:
     1. Exact content match → increment occurrences
-    2. Same type + overlapping tags → update content (supersede old)
+    2. Same type + overlapping tags → update content (supersede old).
+       An injury is only replaced by news about the same body part and side.
     3. No match → return as new memory
 
     Confidence upgrade: 3+ occurrences → HIGH
@@ -289,6 +290,11 @@ def deduplicate_memory(
         normalized_existing = _normalize_for_comparison(existing.content)
 
         if normalized_new == normalized_existing:
+            # The same words about another body part or side, or with a new status, are not a repeat
+            if new_memory.type == MemoryType.INJURY_HISTORY == existing.type and (
+                _injury_place(existing) != _injury_place(new_memory) or _is_resolved(existing) != _is_resolved(new_memory)
+            ):
+                continue
             # Exact match - increment occurrences
             updated_memory = existing.model_copy(deep=True)
             updated_memory.occurrences += 1
@@ -306,6 +312,9 @@ def deduplicate_memory(
             # Check for overlapping tags
             existing_tags_set = set(existing.tags)
             new_tags_set = set(new_memory.tags)
+
+            if existing.type == MemoryType.INJURY_HISTORY and not _same_injury(existing, new_memory):
+                continue
 
             if existing_tags_set & new_tags_set:  # Intersection is non-empty
                 # Same entity, newer observation supersedes old
@@ -330,6 +339,37 @@ def deduplicate_memory(
 
     # Step 3: No match - return as new memory
     return new_memory, None
+
+
+_LEFT = re.compile(r"\b(?:left|gauche)\b", re.IGNORECASE)
+# "right after", "right now" are not a side
+_RIGHT = re.compile(r"\b(?:right(?!\s+(?:after|now|before|away|when|at)\b)|droite?)\b", re.IGNORECASE)
+_BOTH = re.compile(r"\b(?:both|bilateral|(?:les )?deux)\b", re.IGNORECASE)
+
+
+def _injury_place(memory: Memory) -> tuple[frozenset[str], frozenset[str]]:
+    """Body parts (``body:`` tags) and sides (tags or text) of an injury."""
+    text = " ".join([memory.content, *(re.sub(r"[-_:]", " ", t) for t in memory.tags)])
+    sides = {side for side, rx in (("left", _LEFT), ("right", _RIGHT)) if rx.search(text)}
+    if _BOTH.search(text):
+        sides = {"left", "right"}
+    return frozenset(t.lower() for t in memory.tags if t.lower().startswith("body:")), frozenset(sides)
+
+
+def _is_resolved(memory: Memory) -> bool:
+    return "status:resolved" in (t.lower() for t in memory.tags)
+
+
+def _same_injury(old: Memory, new: Memory) -> bool:
+    """Is ``new`` news about the injury ``old``? In doubt no: two notes are better than a hidden injury."""
+    place = _injury_place(new)
+    if not place[0] or place != _injury_place(old):
+        return False
+    if _is_resolved(new) and not _is_resolved(old):
+        # an injury of a past year, noted now, does not close the one of today
+        years = [int(t[5:]) for t in new.tags if t.lower().startswith("year:") and t[5:].isdigit()]
+        return not years or max(years) >= _parse_datetime(old.created_at).year
+    return True
 
 
 def _normalize_for_comparison(content: str) -> str:

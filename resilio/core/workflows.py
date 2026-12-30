@@ -211,6 +211,7 @@ class AdaptationCheckResult(WorkflowResult):
     triggers: list[Any] = field(default_factory=list)  # AdaptationTrigger
     risk_assessment: Optional[Any] = None  # OverrideRiskAssessment
     auto_applied_overrides: list[str] = field(default_factory=list)
+    warning: Optional[str] = None  # what the triggers mean, in plain words; never blocks the session
 
 
 @dataclass
@@ -1159,6 +1160,42 @@ def run_plan_generation(
         raise WorkflowError(f"Plan generation failed: {e}") from e
 
 
+def _latest_metrics(repo: RepositoryIO, day: date, days_back: int = 7) -> Optional[DailyMetrics]:
+    for i in range(days_back + 1):
+        path = daily_metrics_path(day - timedelta(days=i))
+        if repo.file_exists(path):
+            metrics = repo.read_yaml(path, schema=DailyMetrics)
+            if isinstance(metrics, DailyMetrics):
+                return metrics
+    return None
+
+
+def _load_triggers(metrics: Optional[DailyMetrics]) -> list[dict]:
+    triggers = []
+    if metrics and metrics.acwr and metrics.acwr.acwr > 1.5:
+        triggers.append({"type": "acwr_high_risk", "value": metrics.acwr.acwr, "threshold": 1.5, "zone": "danger"})
+    if metrics and metrics.readiness.score < 35:
+        triggers.append({"type": "readiness_very_low", "value": metrics.readiness.score, "threshold": 35, "zone": "danger"})
+    return triggers
+
+
+def _load_warning(triggers: list[dict], metrics: Optional[DailyMetrics], day: date) -> Optional[str]:
+    if not triggers:
+        return None
+    parts = []
+    for t in triggers:
+        if t["type"] == "acwr_high_risk":
+            parts.append(f"Load spike: your last 7 days are {t['value']:.1f} times your usual load.")
+        else:
+            why = f" ({metrics.readiness.override_reason})" if metrics.readiness.override_reason else ""
+            parts.append(f"Readiness is very low: {t['value']}/100{why}.")
+    parts.append("A rest day is recommended." if len(triggers) > 1 else "Consider an easier session or rest.")
+    parts.append("This is a warning, not a block: your choice.")
+    if metrics.date != day:
+        parts.append(f"Numbers from {metrics.date}, the last stored day.")
+    return " ".join(parts)
+
+
 def run_adaptation_check(
     repo: RepositoryIO,
     target_date: Optional[date] = None,
@@ -1167,8 +1204,7 @@ def run_adaptation_check(
     Check if adaptations are needed for a specific workout.
 
     Uses M11 adaptation toolkit to detect triggers and assess risk.
-    Safety-critical conditions (illness, ACWR > 1.5 + low readiness)
-    are auto-applied; all others generate suggestions for user decision.
+    ACWR and readiness warn, they never block: the session stays as planned and the athlete decides.
 
     Pipeline: M9 (metrics) → M11 (detect triggers + assess risk)
 
@@ -1189,16 +1225,12 @@ def run_adaptation_check(
     try:
         logger.info("[AdaptCheck] Checking adaptations for %s...", target_date)
 
-        # Load metrics (M9) - optional for future dates
-        metrics = None
-        metrics_path = daily_metrics_path(target_date)
-        if repo.file_exists(metrics_path):
-            metrics = repo.read_yaml(metrics_path, schema=DailyMetrics)
-        else:
-            logger.info(
-                "[AdaptCheck] No metrics for %s (future date or no activities yet)",
-                target_date,
-            )
+        # Metrics (M9): the day's own, else the last stored day of the week before
+        metrics = _latest_metrics(repo, target_date)
+        if metrics is None:
+            logger.info("[AdaptCheck] No metrics for %s or the 7 days before", target_date)
+        result.triggers = _load_triggers(metrics)
+        result.warning = _load_warning(result.triggers, metrics, target_date)
 
         # Load profile
         profile_service = ProfileService(repo)
@@ -1235,62 +1267,10 @@ def run_adaptation_check(
         # Store workout in result
         result.workout = workout
 
-        # Detect adaptation triggers (M11)
-        # Note: This is a placeholder - full M11 integration requires workout context
-        triggers = []
-
-        # Only check triggers if metrics exist (not for future dates)
-        if metrics:
-            # Check ACWR
-            if metrics.acwr and metrics.acwr.acwr > 1.5:
-                triggers.append(
-                    {
-                        "type": "acwr_high_risk",
-                        "value": metrics.acwr.acwr,
-                        "threshold": 1.5,
-                        "zone": "danger",
-                    }
-                )
-
-            # Check readiness
-            if metrics.readiness.score < 35:
-                triggers.append(
-                    {
-                        "type": "readiness_very_low",
-                        "value": metrics.readiness.score,
-                        "threshold": 35,
-                        "zone": "danger",
-                    }
-                )
-
-        result.triggers = triggers
-
-        # Auto-apply safety overrides for severe conditions
-        if triggers:
-            # ACWR > 1.5 + readiness < 35 → force rest
-            acwr_high = any(
-                t.get("type") == "acwr_high_risk" and t.get("value") > 1.5
-                for t in triggers
-            )
-            readiness_low = any(
-                t.get("type") == "readiness_very_low" and t.get("value") < 35
-                for t in triggers
-            )
-
-            if acwr_high and readiness_low:
-                result.auto_applied_overrides.append(
-                    "SAFETY OVERRIDE: ACWR > 1.5 + readiness < 35 → rest day mandatory"
-                )
-                logger.warning("[AdaptCheck] Safety override: Force rest day")
-
         result.success = True
 
-        if triggers:
-            logger.info(
-                "[AdaptCheck] Complete: %s triggers detected, %s auto-applied",
-                len(triggers),
-                len(result.auto_applied_overrides),
-            )
+        if result.triggers:
+            logger.info("[AdaptCheck] Complete: %s triggers detected", len(result.triggers))
         else:
             logger.info("[AdaptCheck] Complete: No adaptations needed")
 
@@ -1576,29 +1556,7 @@ def _process_and_save_activity(
 
         # Step 8: Extract memories from notes (M13)
         # Failures here won't corrupt existing_ids since we updated it in Step 7
-        if normalized.description or normalized.private_note:
-            memory_text = normalized.description or normalized.private_note
-            # Simple memory extraction (v0: just store interesting notes)
-            if any(
-                keyword in memory_text.lower()
-                for keyword in ["pain", "injury", "prefer", "like", "knee", "ankle"]
-            ):
-                now = datetime.now(timezone.utc)
-                memory = Memory(
-                    id=str(uuid.uuid4()),
-                    type=MemoryType.INJURY_HISTORY
-                    if any(kw in memory_text.lower() for kw in ["pain", "injury", "knee"])
-                    else MemoryType.PREFERENCE,
-                    content=memory_text[:200],  # First 200 chars
-                    source=MemorySource.ACTIVITY_NOTE,
-                    confidence="medium",
-                    tags=[],
-                    created_at=now,
-                    updated_at=now,
-                )
-                saved_memory, _ = save_memory(memory, repo)
-                # Memory extraction success does not affect sync report counters.
-                _ = saved_memory
+        _remember_notes(normalized, repo)
 
         return True
 
@@ -1607,6 +1565,28 @@ def _process_and_save_activity(
         activity_id = raw_activity.id if raw_activity else "unknown"
         result.errors.append(f"Failed to process activity {activity_id}: {e}")
         return False
+
+
+def _remember_notes(activity: NormalizedActivity, repo: RepositoryIO) -> None:
+    """Save an injury or a preference the athlete wrote in the activity's notes (v0: the note itself)."""
+    from resilio.core.health_words import find_health_words
+
+    texts = [t for t in (activity.description, activity.private_note) if t]
+    injured = [t for t in texts if find_health_words(t).injury]
+    preference = [t for t in texts if any(word in t.lower() for word in ("prefer", "like"))]
+    if not (injured or preference):
+        return
+    now = datetime.now(timezone.utc)
+    save_memory(Memory(
+        id=str(uuid.uuid4()),
+        type=MemoryType.INJURY_HISTORY if injured else MemoryType.PREFERENCE,
+        content=(injured or preference)[0][:200],  # First 200 chars
+        source=MemorySource.ACTIVITY_NOTE,
+        confidence="medium",
+        tags=[],
+        created_at=now,
+        updated_at=now,
+    ), repo)
 
 
 def _get_existing_metrics_dates(repo: RepositoryIO) -> list[date]:

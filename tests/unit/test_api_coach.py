@@ -138,6 +138,7 @@ class TestGetTodaysWorkout:
         mock_result.success = False
         mock_result.workout = None
         mock_result.warnings = ["No workout scheduled"]
+        mock_result.warning = None
         mock_workflow.return_value = mock_result
 
         result = get_todays_workout()

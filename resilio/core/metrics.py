@@ -683,7 +683,7 @@ def compute_readiness(
         override_reason = f"Injury detected: {', '.join(injury_flags[:2])}"
     elif illness_flags:
         # Severity based on keywords
-        if any(kw in ' '.join(illness_flags).lower() for kw in ["severe", "fever", "flu"]):
+        if any(kw in ' '.join(illness_flags).lower() for kw in ["severe", "fever", "flu", "fièvre", "fievre", "grippe"]):
             score = min(score, 15)
             illness_flag_override = True
             override_reason = "Severe illness detected - rest recommended"
@@ -1034,99 +1034,33 @@ def _read_activities_for_date(target_date: date, repo: RepositoryIO) -> list[Nor
 
 def _extract_activity_flags(target_date: date, repo: RepositoryIO) -> tuple[list[str], list[str]]:
     """
-    Extract injury and illness flags from activity notes for a given date.
+    Pain and illness reported on a day, in French or English: activity descriptions, private notes, and
+    what the athlete wrote or ticked in the BASE app (missed sessions too).
 
-    Scans activity descriptions and private notes for keywords indicating
-    injury or illness. This complements the injury history captured during
-    profile setup, enabling ongoing monitoring of injury evolution.
-
-    Injury keywords (clear pain/injury signals):
-    - pain, ache, hurt, sore (beyond normal training soreness)
-    - injury, injured, strain, sprain, tear
-    - limping, limped, can't walk
-    - sharp, stabbing, shooting (pain descriptors)
-
-    Illness keywords (systemic illness):
-    - sick, ill, fever, feverish
-    - flu, cold, covid, virus
-    - nauseous, vomiting, diarrhea
-    - congestion, cough (if with other illness signals)
-
-    Note: Excludes ambiguous terms like "tired" or "fatigued" which are normal
-    training responses. AI coach can ask clarifying questions if needed.
-
-    Args:
-        target_date: Date to check activities for
-        repo: Repository I/O instance
+    The words, negations included, are read by ``resilio.core.health_words``.
 
     Returns:
-        Tuple of (injury_flags, illness_flags) where each is a list of
-        descriptive strings (e.g., ["pain mentioned in activity notes"])
+        Tuple of (injury_flags, illness_flags), e.g. (["run activity: pain"], [])
     """
-    # Injury keywords - clear pain/injury signals
-    INJURY_KEYWORDS = {
-        "pain", "ache", "aching", "hurt", "hurting", "hurts",
-        "sore", "soreness", "tender", "tenderness",
-        "injury", "injured", "strain", "strained", "sprain", "sprained",
-        "tear", "torn", "tweak", "tweaked",
-        "limp", "limping", "limped",
-        "sharp", "stabbing", "shooting",  # Pain descriptors
-        "tight", "tightness",  # Can indicate injury
-        "swollen", "swelling", "inflamed", "inflammation",
-    }
+    from resilio.core.app_sessions import app_notes_for
+    from resilio.core.health_words import find_health_words
 
-    # Illness keywords - systemic illness
-    ILLNESS_KEYWORDS = {
-        "sick", "ill", "illness",
-        "fever", "feverish", "temperature",
-        "flu", "influenza", "cold",
-        "covid", "coronavirus", "virus", "viral",
-        "nauseous", "nausea", "vomiting", "vomit", "threw up",
-        "diarrhea", "stomach",
-        "congested", "congestion", "cough", "coughing",
-        "chills", "shivering",
-        "headache" , "migraine",  # Can indicate illness
-    }
+    injury_flags: list[str] = []
+    illness_flags: list[str] = []
 
-    activities = _read_activities_for_date(target_date, repo)
+    def read(source: str, *texts: Optional[str], pain: Optional[str] = None) -> None:
+        words = find_health_words(*texts)
+        injury = words.injury + ([pain] if pain else [])
+        if injury:
+            injury_flags.append(f"{source}: {', '.join(injury)}")
+        if words.illness:
+            illness_flags.append(f"{source}: {', '.join(words.illness)}")
 
-    injury_flags = []
-    illness_flags = []
-
-    for activity in activities:
-        # Combine description and private_note for scanning
-        text_fields = []
-        if activity.description:
-            text_fields.append(activity.description.lower())
-        if activity.private_note:
-            text_fields.append(activity.private_note.lower())
-
-        combined_text = " ".join(text_fields)
-
-        if not combined_text:
-            continue  # No notes to scan
-
-        # Check for injury keywords
-        found_injury_keywords = []
-        for keyword in INJURY_KEYWORDS:
-            if keyword in combined_text:
-                found_injury_keywords.append(keyword)
-
-        if found_injury_keywords:
-            # Create descriptive flag
-            keywords_str = ", ".join(sorted(set(found_injury_keywords)))
-            injury_flags.append(f"{activity.sport_type} activity: {keywords_str}")
-
-        # Check for illness keywords
-        found_illness_keywords = []
-        for keyword in ILLNESS_KEYWORDS:
-            if keyword in combined_text:
-                found_illness_keywords.append(keyword)
-
-        if found_illness_keywords:
-            # Create descriptive flag
-            keywords_str = ", ".join(sorted(set(found_illness_keywords)))
-            illness_flags.append(f"{activity.sport_type} activity: {keywords_str}")
+    for activity in _read_activities_for_date(target_date, repo):
+        read(f"{activity.sport_type} activity", activity.description, activity.private_note)
+    for note in app_notes_for(target_date, repo):
+        ticked = None if note.pain_areas is None else "pain" + (f" ({', '.join(note.pain_areas)})" if note.pain_areas else "")
+        read(f"app note ({note.title})", note.text, pain=ticked)
 
     return injury_flags, illness_flags
 

@@ -12,6 +12,7 @@ from typing import List, Dict, Optional
 from datetime import date, timedelta
 from collections import defaultdict
 
+from resilio.core.health_words import find_health_words
 from resilio.schemas.analysis import (
     IntensityDistributionAnalysis,
     ActivityGapAnalysis,
@@ -211,10 +212,11 @@ def detect_activity_gaps(
             potential_cause = None
             evidence = []
             notes_text = (current.get("notes", "") + " " + next_activity.get("notes", "")).lower()
-            if "injury" in notes_text or "injured" in notes_text or "pain" in notes_text:
+            words = find_health_words(current.get("notes", ""), next_activity.get("notes", ""))
+            if words.injury:
                 potential_cause = "injury"
                 evidence.append("Injury-related keywords in notes")
-            elif "sick" in notes_text or "ill" in notes_text or "flu" in notes_text:
+            elif words.illness:
                 potential_cause = "illness"
                 evidence.append("Illness-related keywords in notes")
             elif "travel" in notes_text or "vacation" in notes_text:

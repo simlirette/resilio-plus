@@ -48,6 +48,15 @@ class AppSession(BaseModel):
     source: str = "app"  # "app" | "hevy"
 
 
+class AppNote(BaseModel):
+    """What the athlete wrote (or the pain they ticked) on a session, done or missed."""
+
+    day: date
+    title: str = ""
+    text: str = ""
+    pain_areas: Optional[list[str]] = None  # None: no pain ticked
+
+
 class RebuildResult(BaseModel):
     added: int = 0
     updated: int = 0
@@ -100,12 +109,37 @@ def session_from_log(log: dict) -> Optional[AppSession]:
     )
 
 
-def save_app_sessions(repo: RepositoryIO, logs: list[dict]) -> None:
-    """Keep the app's done sessions on disk, so a Strava sync can compare without the network."""
+def note_from_log(log: dict) -> Optional[AppNote]:
+    if log.get("deleted") or log.get("status") not in ("done", "missed"):
+        return None
+    text, pain = (log.get("notes") or "").strip(), (log.get("payload") or {}).get("pain")
+    pain = [str(a) for a in pain] if isinstance(pain, list) else None
+    if not text and pain is None:
+        return None
+    return AppNote(day=date.fromisoformat(str(log["date"])[:10]), title=log.get("title") or "", text=text, pain_areas=pain)
+
+
+def _load_notes(repo: RepositoryIO) -> list[AppNote]:
+    raw = repo.read_json(SESSIONS_FILE) if repo.file_exists(SESSIONS_FILE) else None
+    return [AppNote.model_validate(n) for n in raw.get("notes") or []] if isinstance(raw, dict) else []
+
+
+def app_notes_for(day: date, repo: RepositoryIO) -> list[AppNote]:
+    return [n for n in _load_notes(repo) if n.day == day]
+
+
+def save_app_sessions(repo: RepositoryIO, logs: list[dict]) -> Optional[date]:
+    """Keep the app's done sessions and the notes on disk, so a Strava sync can read them without the network.
+
+    Returns the first day whose notes changed (its readiness must be computed again)."""
     sessions = [s for s in map(session_from_log, logs) if s is not None]
-    error = repo.write_json(SESSIONS_FILE, {"sessions": [s.model_dump(mode="json") for s in sessions]})
+    notes = sorted((n for n in map(note_from_log, logs) if n is not None), key=lambda n: (n.day, n.title, n.text))
+    before = _load_notes(repo)
+    error = repo.write_json(SESSIONS_FILE, {
+        "sessions": [s.model_dump(mode="json") for s in sessions], "notes": [n.model_dump(mode="json") for n in notes]})
     if error is not None:
         raise OSError(f"could not write {SESSIONS_FILE}: {error.message}")
+    return min((n.day for n in before + notes if (n in before) != (n in notes)), default=None)
 
 
 def _load_sessions(repo: RepositoryIO, strava: list[NormalizedActivity]) -> list[AppSession]:

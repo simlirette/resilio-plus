@@ -335,10 +335,11 @@ def sync_app_lifting() -> Union[AppLogSyncSummary, AppError]:
     repo = RepositoryIO()
     try:
         with WorkflowLock(operation="lift sync", repo=repo):
-            save_app_sessions(repo, logs)
+            noted = save_app_sessions(repo, logs)
             load = rebuild_app_activities(repo)
-            if load.earliest_changed is not None:
-                recompute_all_metrics(repo, start_date=load.earliest_changed, end_date=date.today())
+            changed = [d for d in (noted, load.earliest_changed) if d is not None and d <= date.today()]
+            if changed:
+                recompute_all_metrics(repo, start_date=min(changed), end_date=date.today())
     except WorkflowLockError as exc:
         return AppError("lock", f"Workouts are saved, but the training load is not updated: {exc}",
                         "Another sync is running. Try again in a minute.")

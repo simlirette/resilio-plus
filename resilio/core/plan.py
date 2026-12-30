@@ -2224,19 +2224,19 @@ def assess_monthly_completion(
             suggested_vdot = round(current_vdot * 0.98, 1)  # Suggest slight reduction
 
     # Detect injury/illness signals from activity notes
+    from resilio.core.health_words import find_health_words
+
     injury_signals = []
     illness_signals = []
     for activity in completed_activities:
         description = activity.get("description", "").lower()
         private_note = activity.get("private_note", "").lower()
-        combined = description + " " + private_note
+        words = find_health_words(description, private_note)
 
-        # Injury keywords
-        if any(keyword in combined for keyword in ["pain", "hurt", "sore", "injury", "strain", "ache"]):
+        if words.injury:
             injury_signals.append(f"Week {activity.get('week', '?')}: {activity.get('description', 'Activity')[:50]}...")
 
-        # Illness keywords
-        if any(keyword in combined for keyword in ["sick", "ill", "cold", "flu", "fever", "tired"]):
+        if words.illness:
             illness_signals.append(f"Week {activity.get('week', '?')}: {activity.get('description', 'Activity')[:50]}...")
 
     # Detect patterns (simple v0: just check for consistent day-of-week skips)

@@ -34,7 +34,6 @@ from resilio.schemas.enrichment import (
 from resilio.schemas.metrics import DailyMetrics, WeeklySummary
 from resilio.schemas.plan import WorkoutPrescription
 from resilio.schemas.profile import AthleteProfile
-from resilio.schemas.adaptation import Suggestion
 from resilio.schemas.repository import ReadOptions, RepoError
 
 
@@ -353,7 +352,7 @@ def enrich_workout(
     workout: WorkoutPrescription,
     metrics: DailyMetrics,
     profile: AthleteProfile,
-    suggestions: Optional[list[Suggestion]] = None,
+    warning: Optional[str] = None,
 ) -> EnrichedWorkout:
     """
     Add context and rationale to a workout prescription.
@@ -362,7 +361,7 @@ def enrich_workout(
         workout: Raw workout from M10
         metrics: Current metrics for context
         profile: Athlete profile for personalization
-        suggestions: Any pending suggestions for this workout
+        warning: Load or readiness warning for the day, shown next to the workout
 
     Returns:
         EnrichedWorkout with rationale, guidance, and context
@@ -404,15 +403,6 @@ def enrich_workout(
     # Current readiness
     readiness = interpret_metric("readiness", metrics.readiness.score)
 
-    # Check for suggestions
-    has_suggestion = False
-    suggestion_summary = None
-    if suggestions:
-        relevant = [s for s in suggestions if s.affected_workout.date == workout.date]
-        if relevant:
-            has_suggestion = True
-            suggestion_summary = _suggestion_summary(relevant[0])
-
     return EnrichedWorkout(
         workout_id=workout.id,
         date=workout.date,
@@ -428,8 +418,8 @@ def enrich_workout(
         purpose=workout.purpose,
         rationale=rationale,
         current_readiness=readiness,
-        has_pending_suggestion=has_suggestion,
-        suggestion_summary=suggestion_summary,
+        has_pending_suggestion=warning is not None,
+        suggestion_summary=warning,
         coach_notes=workout.notes,
     )
 
@@ -553,21 +543,6 @@ def _format_pace(min_per_km: float) -> str:
     minutes = int(min_per_km)
     seconds = int((min_per_km - minutes) * 60)
     return f"{minutes}:{seconds:02d}/km"
-
-
-def _suggestion_summary(suggestion: Suggestion) -> str:
-    """Create brief summary of a suggestion."""
-    summaries = {
-        "downgrade": f"Consider reducing intensity on {suggestion.affected_workout.date}",
-        "skip": f"Consider skipping {suggestion.affected_workout.date} workout",
-        "move": f"Consider moving {suggestion.affected_workout.date} workout",
-        "shorten": f"Consider shortening {suggestion.affected_workout.date} workout",
-        "force_rest": "Rest day recommended",
-    }
-    return summaries.get(
-        suggestion.suggestion_type,
-        f"Adjustment suggested for {suggestion.affected_workout.date}"
-    )
 
 
 def _generate_rationale(

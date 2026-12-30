@@ -146,6 +146,16 @@ resilio today
 resilio today --date 2026-01-20
 ```
 
+**Warnings:** when ACWR is above 1.5 or readiness is below 35, `has_pending_suggestion` is `true` and
+`suggestion_summary` says why, in plain words. It never blocks or changes the session: the athlete decides.
+Without numbers for the day, the last stored day (up to 7 days back) is used and named. On a day without a run the
+warning is in the "No workout scheduled" message.
+
+**Pain and illness:** readiness is capped when the notes of the day's activities, or the app (note, or pain ticked, on a
+done or missed session), report pain or illness, in French or English. Negations ("no pain", "pas de douleur") and
+normal muscle soreness ("legs sore", "courbatures") do not count. When a sentence is unclear it counts. Words:
+`resilio/core/health_words.py`.
+
 **Returns:**
 
 ```json
