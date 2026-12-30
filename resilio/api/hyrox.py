@@ -494,6 +494,9 @@ def _week_activities(start: date, end: date) -> list[dict]:
 
     out = []
     for a in _load_all_activities(RepositoryIO()):
+        # The app says what a session was: its gym session is never a done HYROX session.
+        if a.source in ("app", "hevy") and a.sport_type == "strength":
+            continue
         if start <= a.date <= end:
             out.append({"id": a.id, "date": a.date, "sport_type": getattr(a.sport_type, "value", a.sport_type),
                         "name": a.name, "duration_minutes": round((a.duration_seconds or 0) / 60),

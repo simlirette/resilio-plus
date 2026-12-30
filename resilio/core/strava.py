@@ -631,6 +631,7 @@ def sync_strava_generator(
     cursor_before = before
     stop_sync = False
     rate_limit_hit = False
+    failure: Optional[str] = None  # why nothing more could be fetched
 
     def emit_progress(payload: dict) -> None:
         if progress_hook is None:
@@ -796,6 +797,8 @@ def sync_strava_generator(
                         rate_limit_hit = True
                         stop_sync = True
                         break
+                    except StravaAuthError:
+                        raise
                     except Exception as e:
                         errors.append(f"Activity {activity_summary['id']}: {str(e)}")
                         activity_failures += 1
@@ -806,6 +809,7 @@ def sync_strava_generator(
 
                 if oldest_timestamp_in_page is None:
                     errors.append("Failed to compute pagination cursor from fetched page")
+                    failure = "network"
                     break
 
                 # Next page should fetch activities older than the oldest item in this page.
@@ -832,8 +836,13 @@ def sync_strava_generator(
                 rate_limit_hit = True
                 stop_sync = True
                 break
+            except StravaAuthError as e:
+                errors.append(f"Strava login failed: {e}")
+                failure = "auth"
+                break
             except Exception as e:
                 errors.append(f"Page {page} fetch failed: {str(e)}")
+                failure = "network"
                 break
 
     finally:
@@ -866,6 +875,7 @@ def sync_strava_generator(
             phase=phase,
             rate_limited=rate_limit_hit,
             errors=errors,
+            failure="rate_limit" if rate_limit_hit else failure or ("partial" if errors else None),
         )
 
         emit_progress(

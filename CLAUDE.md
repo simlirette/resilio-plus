@@ -474,6 +474,7 @@ resilio lift progression --exercise "<name>"
 App workouts are stored as `data/lifting/workouts/YYYY-MM/log_<planned id>.yaml` (or `x_<uuid>`
 for an extra session) with `source: app`, `section` per exercise and `duration_seconds`. Only sets
 the athlete finished are written; a discarded or reopened log removes its file on the next sync.
+Sessions Strava does not have also add training load (`data/activities/*_app.yaml`, rebuilt at each sync; each minute counts once, Strava wins).
 A done HYROX session adds only its block exercises (not runs, stations or prep), one done set each, with
 `kind: hyrox`: they count in `lift volume` and history (the bank kind decides: warm-up, mobility and cardio
 rows add no muscle), never in `lift adherence`. Warm-up and cool-down blocks never count (marked so, or

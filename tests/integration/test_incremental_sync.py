@@ -19,6 +19,12 @@ from resilio.schemas.config import Config, Secrets, Settings, StravaSecrets
 from resilio.schemas.sync import SyncPhase, SyncReport
 
 
+def _strava_gen(activities):
+    """Like sync_strava_generator: yields the activities, then returns its report."""
+    yield from activities
+    return SyncReport(activities_imported=len(activities))
+
+
 @pytest.fixture
 def mock_config():
     """Create mock configuration with Strava credentials."""
@@ -121,7 +127,7 @@ class TestIncrementalSync:
         ]
 
         # Mock generator to yield activities
-        mock_generator.return_value = iter(activities)
+        mock_generator.return_value = _strava_gen(activities)
         mock_profile.return_value = []
         mock_metrics.return_value = {"metrics_computed": 3}
 
@@ -244,7 +250,7 @@ class TestIncrementalSync:
             ),
         ]
 
-        mock_generator.return_value = iter(activities_batch2)
+        mock_generator.return_value = _strava_gen(activities_batch2)
         mock_metrics.return_value = {"metrics_computed": 1}
 
         result2 = run_sync_workflow(repo_with_activities, mock_config)
@@ -468,7 +474,7 @@ class TestIncrementalSync:
             ),
         ]
 
-        mock_generator.return_value = iter(activities)
+        mock_generator.return_value = _strava_gen(activities)
         mock_metrics.return_value = {"metrics_computed": 1}
 
         # Run sync
@@ -511,13 +517,13 @@ class TestIncrementalSync:
             ),
         ]
 
-        mock_generator.return_value = iter(activities)
+        mock_generator.return_value = _strava_gen(activities)
 
         # Run sync
         result = run_sync_workflow(repo_with_activities, mock_config)
 
         # Activities should be saved despite metrics failure
-        assert result.phase == SyncPhase.DONE
+        assert result.phase == SyncPhase.FAILED and result.failure == "metrics"
         assert result.activities_imported == 1
         # Metrics failure should be surfaced as sync errors
         assert any("Failed to recompute metrics" in e for e in result.errors)
@@ -556,13 +562,13 @@ class TestIncrementalSync:
         mock_metrics.return_value = {"metrics_computed": 1}
 
         # First sync
-        mock_generator.return_value = iter([activity])
+        mock_generator.return_value = _strava_gen([activity])
         result1 = run_sync_workflow(repo_with_activities, mock_config)
         assert result1.phase == SyncPhase.DONE
         assert result1.activities_imported == 1
 
         # Second sync (same activity)
-        mock_generator.return_value = iter([activity])
+        mock_generator.return_value = _strava_gen([activity])
         result2 = run_sync_workflow(repo_with_activities, mock_config)
         assert result2.phase == SyncPhase.DONE
         assert result2.activities_imported == 0  # Skipped

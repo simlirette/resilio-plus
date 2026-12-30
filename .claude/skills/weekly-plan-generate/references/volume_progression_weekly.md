@@ -116,6 +116,11 @@ Action: Apply 6–10% from `actual_prev_km`. Flag to main agent that macro needs
 - N-2 was a planned recovery week (`is_recovery_week: true`) → pass `--prev2-is-recovery`
 - N-2 doesn't exist (Week 2) → omit `--actual-prev2`; falls back to N-1 alone
 
+### After a planned week with 0 km
+
+`adjustment_type: RETURN_FROM_BREAK`: the suggestion is a reduced week, never the macro week. Pass `--actual-prev2`
+when there was running two weeks ago, and find out why the week was missed before planning.
+
 ### Relationship to Step 3 (`analyze-progression`)
 
 - **Step 1.5**: AI Coach picks target within `hard_ceiling_km`, anchored to actual history

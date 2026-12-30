@@ -57,7 +57,8 @@ from resilio.core.strava import (
 from resilio.core.normalization import normalize_activity
 from resilio.core.notes import analyze_activity
 from resilio.core.load import compute_load
-from resilio.core.metrics import compute_daily_metrics, compute_weekly_summary, _read_activities_for_date
+from resilio.core.metrics import compute_daily_metrics, compute_weekly_summary, first_day_to_recompute, _read_activities_for_date
+from resilio.core.app_sessions import is_app_activity_file, rebuild_app_activities
 from resilio.core.adaptation import (
     detect_adaptation_triggers,
     assess_override_risk,
@@ -552,7 +553,7 @@ def _clear_sync_progress(repo: RepositoryIO) -> None:
 
 def _has_existing_activities(repo: RepositoryIO) -> bool:
     """Check if at least one activity file exists."""
-    return len(repo.list_files("data/activities/**/*.yaml")) > 0
+    return any(not is_app_activity_file(p) for p in repo.list_files("data/activities/**/*.yaml"))
 
 
 def run_sync_workflow(
@@ -742,6 +743,14 @@ def run_sync_workflow(
             if sync_cmd_result.errors:
                 result.errors.extend(sync_cmd_result.errors)
 
+            if sync_cmd_result.failure:
+                result.failure = sync_cmd_result.failure
+            elif result.rate_limited:
+                result.failure = "rate_limit"
+            elif result.activities_failed or sync_cmd_result.phase == SyncPhase.FAILED:
+                result.failure = "partial"
+            fetch_failure = result.failure
+
             # Check for rate limit pause
             if result.rate_limited:
                 result.phase = SyncPhase.PAUSED_RATE_LIMIT
@@ -756,42 +765,37 @@ def run_sync_workflow(
             )
 
             # Step 9: Recompute all metrics (including rest days and weekly summary)
-            if imported_activities:
+            # Also without new activities: rest days move fitness and fatigue too. Not when nothing could
+            # be fetched: days we know nothing about are not rest days.
+            if imported_activities or fetch_failure in (None, "partial"):
                 # Show progress: metrics calculation phase
                 print("[Sync] Calculating training metrics (CTL/ATL/TSB)...", flush=True)
                 result.phase = SyncPhase.METRICS
                 progress_hook({"phase": SyncPhase.METRICS.value})
 
                 try:
-                    # Get earliest activity date to start metrics computation
-                    earliest = min(act.date for act in imported_activities)
-
-                    # Recompute metrics from earliest imported activity to today
-                    # This includes activity days, rest days, and weekly summary
-                    metrics_result = recompute_all_metrics(
-                        repo,
-                        start_date=earliest,
-                        end_date=date.today()
-                    )
-
-                    logger.info(
-                        "[Sync] Computed %s days of metrics",
-                        metrics_result["metrics_computed"],
-                    )
+                    metrics_computed = refresh_metrics(repo, [act.date for act in imported_activities])
+                    logger.info("[Sync] Computed %s days of metrics", metrics_computed)
                 except Exception as e:
                     result.errors.append(f"Failed to recompute metrics: {e}")
+                    result.failure = result.failure or "metrics"
 
             # Persist sync state and resume cursor
             now = datetime.now(timezone.utc)
-            history["last_strava_sync_at"] = now.isoformat()
+            if fetch_failure is None:
+                history["last_strava_sync_at"] = now.isoformat()
             if imported_activities:
                 history["last_strava_activity_id"] = imported_activities[-1].id
 
-            if result.rate_limited:
+            if fetch_failure is not None:
+                # Not everything was fetched: the next sync starts again from the same date. (Its own window
+                # starts at the newest stored activity and would skip the older ones that are missing.)
                 if not resume_state.backfill_in_progress:
                     resume_state.backfill_in_progress = True
                     if effective_since is not None:
                         resume_state.target_start_date = effective_since.date()
+                if fetch_failure == "partial":
+                    resume_state.resume_before_timestamp = None
             else:
                 resume_state.backfill_in_progress = False
                 resume_state.target_start_date = None
@@ -819,6 +823,9 @@ def run_sync_workflow(
                         updated_at=now,
                     ),
                 )
+            elif result.failure:
+                result.phase = SyncPhase.FAILED
+                progress_hook({"phase": SyncPhase.FAILED.value})
             else:
                 result.phase = SyncPhase.DONE
                 _clear_sync_progress(repo)
@@ -1410,6 +1417,8 @@ def _load_existing_activity_index(
 
     pattern = f"{activities_dir}/**/*.yaml"
     for file_path in repo.list_files(pattern):
+        if is_app_activity_file(file_path):
+            continue  # Strava wins over the app's copy (rebuild_app_activities removes it afterwards)
         file_date = _parse_activity_date_from_filename(Path(file_path).name)
         if since_date and file_date and file_date < since_date:
             continue
@@ -1662,6 +1671,21 @@ def _get_earliest_activity_date(repo: RepositoryIO) -> Optional[date]:
 
     except Exception:
         return None
+
+
+def refresh_metrics(repo: RepositoryIO, changed_days: list[date]) -> int:
+    """Bring the daily metrics up to today after a sync.
+
+    Rebuilds the app-only sessions, then recomputes from the first day that changed, is missing, or
+    had its fitness restarted by an old gap. Returns the number of days computed.
+    """
+    today = date.today()
+    rebuilt = rebuild_app_activities(repo).earliest_changed
+    starts = [*changed_days, rebuilt, first_day_to_recompute(repo, today)]
+    start = min((d for d in starts if d is not None), default=None)
+    if start is None:
+        return 0
+    return recompute_all_metrics(repo, start_date=start, end_date=today)["metrics_computed"]
 
 
 def recompute_all_metrics(

@@ -26,7 +26,13 @@ from resilio.core.workflows import (
 )
 from resilio.schemas.plan import MasterPlan
 from resilio.schemas.profile import ConflictPolicy, Goal, GoalType, TrainingConstraints
-from resilio.schemas.sync import SyncPhase
+from resilio.schemas.sync import SyncPhase, SyncReport
+
+def _strava_gen(activities):
+    """Like sync_strava_generator: yields the activities, then returns its report."""
+    yield from activities
+    return SyncReport(activities_imported=len(activities))
+
 
 # ============================================================
 # FIXTURES
@@ -185,7 +191,7 @@ class TestRunSyncWorkflow:
     def test_sync_workflow_success(self, mock_profile, mock_generator, mock_repo, mock_config):
         """Test successful sync workflow."""
         # Mock successful sync with no activities (empty generator)
-        mock_generator.return_value = iter([])
+        mock_generator.return_value = _strava_gen([])
         mock_profile.return_value = []
 
         result = run_sync_workflow(mock_repo, mock_config)
@@ -211,7 +217,7 @@ class TestRunSyncWorkflow:
     def test_sync_workflow_lock_required(self, mock_profile, mock_generator, mock_repo, mock_config, tmp_path):
         """Test that sync workflow acquires lock."""
         mock_repo.repo_root = tmp_path
-        mock_generator.return_value = iter([])
+        mock_generator.return_value = _strava_gen([])
         mock_profile.return_value = []
 
         result = run_sync_workflow(mock_repo, mock_config)
@@ -234,7 +240,7 @@ class TestRunSyncWorkflow:
             "last_progress_at: bad-time\n"
         )
 
-        mock_generator.return_value = iter([])
+        mock_generator.return_value = _strava_gen([])
         mock_profile.return_value = []
 
         config = Mock()

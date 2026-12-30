@@ -35,6 +35,9 @@ class AppLogSyncSummary(BaseModel):
     skipped_not_done: int = 0
     hyrox_without_exercises: int = 0  # done HYROX sessions of runs and stations only: nothing for lifting
     total_app_workouts: int = 0
+    # Training load (data/activities): sessions Strava does not have, and those it already covers.
+    load_only_in_app: int = 0
+    load_in_strava: int = 0
 
 
 def _ts(value: Any) -> Optional[datetime]:
@@ -114,10 +117,10 @@ def log_to_workout(log: dict) -> Optional[HevyWorkout]:
     )
 
 
-def fetch_app_lift_logs(db: SupabaseRest, athlete_id: str) -> list[dict]:
-    """App strength and HYROX logs (every status: the sync removes files of logs no longer done)."""
+def fetch_app_session_logs(db: SupabaseRest, athlete_id: str) -> list[dict]:
+    """App strength, HYROX and typed run logs (every status: the sync removes files of logs no longer done)."""
     return db.select("session_logs", {
-        "select": "*", "athlete_id": f"eq.{athlete_id}", "source": "eq.app", "kind": "in.(strength,hyrox)", "order": "id",
+        "select": "*", "athlete_id": f"eq.{athlete_id}", "source": "eq.app", "kind": "in.(strength,hyrox,run)", "order": "id",
     })
 
 

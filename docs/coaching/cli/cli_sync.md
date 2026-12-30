@@ -119,7 +119,7 @@ No manual calculation needed - automatically syncs all missing days.
 
 **Why**: Fetching 365 days for an athlete with 3-4 activities/week requires ~180 activities × 2 API requests = 360+ requests. This exceeds the 15-minute limit (100 requests) multiple times.
 
-**This is normal, expected behavior** - not an error. The sync system is designed to handle this gracefully.
+**This is normal, expected behavior**, but the sync is not complete, so the command says so: `ok: false`, `error_type: rate_limit`, exit code 4, with what was saved in `data.report`. The sync system is designed to handle this gracefully.
 
 **When rate limit hit:**
 1. All fetched data is saved successfully (no data loss)
@@ -133,13 +133,31 @@ No manual calculation needed - automatically syncs all missing days.
 - In rare cases, could approach daily limit (1,000 requests)
 - Each resume automatically continues from last successful fetch
 
-**Success message includes tip:**
+**Message:**
 ```
-Synced 95 new activities from Strava.
+Strava rate limit hit. Data saved successfully. Wait 15 minutes and run 'resilio sync' again to continue. (95 new activities saved)
+```
 
-Strava rate limit hit. Data saved successfully.
-Wait 15 minutes and run 'resilio sync' again to continue.
-```
+## When a sync did not finish
+
+`resilio sync` is only `ok: true` when everything was fetched. Otherwise the exit code is not 0:
+
+| `error_type` | Meaning | Exit code |
+|---|---|---|
+| `auth` | Strava login expired or refused | 3 |
+| `network` | Strava could not be reached | 4 |
+| `rate_limit` | Paused by Strava's limit | 4 |
+| `partial` | One or more activities could not be synced | 1 |
+| `metrics` | Activities saved, training metrics not updated | 1 |
+
+What was fetched is kept, `last_strava_sync_at` does not move, and the next `resilio sync` starts again from the same date.
+
+## Days without a sync, and sessions Strava does not have
+
+Every complete sync computes the metrics up to today, rest days included, and repairs missing days.
+Gym, HYROX and typed run sessions that exist only in the BASE app (or old Hevy workouts) are written to
+`data/activities` as `*_app.yaml` by `resilio lift sync`. Minutes Strava already has are never counted
+twice, and a Strava upload that arrives later replaces the app's file. Do not edit these files: they are rebuilt.
 
 ---
 
