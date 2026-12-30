@@ -97,8 +97,7 @@ def get_todays_workout(
     3. Call M1 run_adaptation_check() to:
        - Load current metrics (M9)
        - Detect adaptation triggers (M11)
-       - Assess override risk (M11)
-       - Apply safety overrides if necessary
+       - Say in plain words what they mean (a warning, never a block)
     4. Enrich workout via M12 for interpretable data
     5. Log operation via M14
     6. Return enriched workout with rationale and context
@@ -171,7 +170,7 @@ def get_todays_workout(
         else:
             return CoachError(
                 error_type="not_found",
-                message=f"No workout scheduled for {target_date}",
+                message=" ".join(filter(None, [f"No workout scheduled for {target_date}.", result.warning])),
             )
 
     # Load metrics and profile for enrichment
@@ -222,7 +221,7 @@ def get_todays_workout(
             workout=result.workout,
             metrics=metrics,
             profile=profile,
-            suggestions=result.triggers,  # Pass triggers as suggestions
+            warning=result.warning,
         )
     except Exception as e:
         return CoachError(

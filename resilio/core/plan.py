@@ -2224,19 +2224,19 @@ def assess_monthly_completion(
             suggested_vdot = round(current_vdot * 0.98, 1)  # Suggest slight reduction
 
     # Detect injury/illness signals from activity notes
+    from resilio.core.health_words import NOT_HANDLED, find_health_words
+
     injury_signals = []
     illness_signals = []
     for activity in completed_activities:
         description = activity.get("description", "").lower()
         private_note = activity.get("private_note", "").lower()
-        combined = description + " " + private_note
+        words = find_health_words(description, private_note)
 
-        # Injury keywords
-        if any(keyword in combined for keyword in ["pain", "hurt", "sore", "injury", "strain", "ache"]):
+        if words.injury:
             injury_signals.append(f"Week {activity.get('week', '?')}: {activity.get('description', 'Activity')[:50]}...")
 
-        # Illness keywords
-        if any(keyword in combined for keyword in ["sick", "ill", "cold", "flu", "fever", "tired"]):
+        if words.illness:
             illness_signals.append(f"Week {activity.get('week', '?')}: {activity.get('description', 'Activity')[:50]}...")
 
     # Detect patterns (simple v0: just check for consistent day-of-week skips)
@@ -2251,7 +2251,7 @@ def assess_monthly_completion(
 
     if len(injury_signals) > 2:
         volume_well_tolerated = False
-        volume_adjustment_suggestion = "Reduce 10%"
+        volume_adjustment_suggestion = NOT_HANDLED
     elif adherence_pct < 75:
         volume_well_tolerated = False
         volume_adjustment_suggestion = "Reduce 5% or reassess scheduling"
@@ -2259,10 +2259,8 @@ def assess_monthly_completion(
         volume_adjustment_suggestion = "Increase 5% if recovery good"
 
     # Overall assessment
-    if len(injury_signals) > 0:
-        overall_response = "Injury signals detected - adjust volume/intensity"
-    elif len(illness_signals) > 0:
-        overall_response = "Illness disruption - allow recovery before progression"
+    if injury_signals or illness_signals:
+        overall_response = NOT_HANDLED
     elif adherence_pct < 80:
         overall_response = "Struggled with volume/scheduling"
     elif ctl_on_target and adherence_pct >= 90:
@@ -2274,7 +2272,9 @@ def assess_monthly_completion(
     recommendations = []
     if vdot_recalibration_needed:
         recommendations.append(f"Recalculate VDOT (suggest {suggested_vdot})")
-    if not volume_well_tolerated:
+    if injury_signals or illness_signals:
+        recommendations.append(NOT_HANDLED)
+    if not volume_well_tolerated and volume_adjustment_suggestion != NOT_HANDLED:
         recommendations.append(f"Adjust volume: {volume_adjustment_suggestion}")
     if len(patterns_detected) > 0:
         recommendations.append("Review scheduling patterns with athlete")

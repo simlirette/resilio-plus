@@ -63,6 +63,11 @@ resilio memory add --type INSIGHT \
   --confidence medium
 ```
 
+**Repeats and updates:** the same words again raise `occurrences`. A newer fact of the same type with a shared tag
+replaces the old one, except injuries: an injury note is only replaced by news about the same body part (`body:` tag)
+and the same side. Always give the `body:` tag and say left or right; close an injury with `status:resolved`.
+In doubt both notes stay.
+
 **Returns:**
 
 ```json

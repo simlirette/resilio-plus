@@ -12,6 +12,7 @@ from typing import List, Dict, Optional
 from datetime import date, timedelta
 from collections import defaultdict
 
+from resilio.core.health_words import NOT_HANDLED, find_health_words
 from resilio.schemas.analysis import (
     IntensityDistributionAnalysis,
     ActivityGapAnalysis,
@@ -211,10 +212,11 @@ def detect_activity_gaps(
             potential_cause = None
             evidence = []
             notes_text = (current.get("notes", "") + " " + next_activity.get("notes", "")).lower()
-            if "injury" in notes_text or "injured" in notes_text or "pain" in notes_text:
+            words = find_health_words(current.get("notes", ""), next_activity.get("notes", ""))
+            if words.injury:
                 potential_cause = "injury"
                 evidence.append("Injury-related keywords in notes")
-            elif "sick" in notes_text or "ill" in notes_text or "flu" in notes_text:
+            elif words.illness:
                 potential_cause = "illness"
                 evidence.append("Illness-related keywords in notes")
             elif "travel" in notes_text or "vacation" in notes_text:
@@ -250,8 +252,8 @@ def detect_activity_gaps(
         if gap.ctl_drop_pct and gap.ctl_drop_pct > 30:
             recommendations.append(f"CTL dropped {gap.ctl_drop_pct:.0f}% during {gap.duration_days}-day gap - use break return protocol")
 
-        if gap.potential_cause == "injury":
-            recommendations.append(f"Injury gap detected ({gap.start_date}) - review training load and recovery protocols")
+        if gap.potential_cause in ("injury", "illness") and NOT_HANDLED not in recommendations:
+            recommendations.append(NOT_HANDLED)
 
     return ActivityGapAnalysis(
         gaps=gaps,
