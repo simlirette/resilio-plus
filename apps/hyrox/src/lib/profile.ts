@@ -164,6 +164,19 @@ export function polarWindow(c: Conn, now: Date): { status: string; line: string 
   return { status, line: `Polar stopped sending data ${ago} ago.` };
 }
 
+export function garminRow(c: Conn | null): RowStatus {
+  if (!c) return { ok: false, text: "—" };
+  return c.state === "connected" ? { ok: true, text: "Connected" } : { ok: false, text: c.state === "problem" ? "Problem" : "Not connected" };
+}
+
+/** The Garmin window: status, line, and whether it asks for a key (not connected, or the key has expired). */
+export function garminWindow(c: Conn): { status: string; line: string; askKey: boolean } {
+  const status = STATUS[c.state];
+  if (c.state === "connected") return { status, line: "Garmin sends your VO2max every morning. Your runs still come from Strava.", askKey: false };
+  if (c.state === "problem") return { status, line: "Your Garmin key has expired. Create a new one.", askKey: true };
+  return { status, line: "Garmin gives your VO2max to the Fitness score. Your runs still come from Strava.", askKey: true };
+}
+
 export function stravaWindow(c: Conn): { status: string; line: string } {
   return { status: STATUS[c.state], line: c.state === "none" ? "Strava isn't connected yet." : "Your finished runs come from Strava." };
 }

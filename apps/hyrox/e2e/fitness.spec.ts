@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: Page, o: { rows: unknown[]; weights: unknown[]; birth: string | null; logs: unknown[] }) {
-  await page.addInitScript(() => localStorage.removeItem("hyrox.fitness.v1"));
+  await page.addInitScript(() => localStorage.removeItem("hyrox.fitness.v2"));
   await page.route("**/rest/v1/fitness_inputs*", (r) => r.fulfill({ json: o.rows, headers: H }));
   await page.route("**/rest/v1/body_weights*", (r) => r.fulfill({ json: o.weights, headers: H }));
   await page.route("**/rest/v1/athlete_profile*", (r) =>

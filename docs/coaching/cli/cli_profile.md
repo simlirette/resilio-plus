@@ -123,6 +123,23 @@ resilio app fitness
   (Machine), Bench Press, Overhead / Standing Military Press (barbell), Bent Over Row (barbell) and Lat Pulldown
   (Cable) count; dumbbell, Smith, seated and plate-machine variants have no table yet and never count.
 
+## resilio garmin probe
+
+Read only: list the VO2max values Garmin's Personal API returns for the last 90 days (`--days N`), with their dates.
+
+```bash
+resilio garmin probe
+```
+
+- Key: `config/secrets.local.yaml` → `garmin.personal_api_key` (also accepted: `garmin: <key>`). Garmin Connect on the
+  web → Settings → Personal API; the key is shown once and lasts up to a year. Never printed.
+- Calls (Garmin's reference client): the key is swapped for a 24-hour token, then
+  `/metrics-service/metrics/maxmet/daily/{start}/{end}`, 30 days per request.
+- No value: the answer's field names are listed (never their values). Errors are plain words (`bad_key`, `no_answer`,
+  `rate_limited`, `refused`).
+- In the app the athlete pastes the key in Profile → Garmin; the `connections` function stores it in `provider_keys`
+  and the morning schedule fills `fitness_inputs.vo2max`.
+
 **Weather location enrichment:** After the first successful `resilio weather week` lookup using a profile-based location (no `--location` flag), the resolved geocoding data (`resolved_name`, `latitude`, `longitude`, `timezone`) is automatically cached in `profile.weather_preferences`. Subsequent lookups skip geocoding and use cached coordinates for faster, more stable results. To update the location (e.g., after relocating or for travel weeks), run `resilio profile set --weather-location "New City, Country"`.
 
 ---

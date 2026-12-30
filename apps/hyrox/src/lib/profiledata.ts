@@ -1,7 +1,7 @@
 // Profile reads and writes (athlete_profile, body_weights, watch_tokens, the `connections` function). The app reads
 // its own rows; edits need a connection (a failed save throws and the window keeps what was typed).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ConnectionsBody } from "../../supabase/functions/_shared/connections";
+import type { Conn, ConnectionsBody } from "../../supabase/functions/_shared/connections";
 import type { ProfileRow, Weight } from "./profile";
 import type { WatchCode } from "./watchcodes";
 
@@ -40,9 +40,26 @@ export async function readConnections(client: SupabaseClient): Promise<Connectio
   try {
     const { data, error } = await client.functions.invoke("connections", { body: { action: "status" } });
     if (error || !data?.polar || !data?.strava) return null;
+    if (!data.garmin) data.garmin = { state: "none", last_success_at: null }; // a function not yet updated
     return data as ConnectionsBody;
   } catch { return null; }
 }
+
+const NO_NET = "Could not reach Garmin. Are you online?";
+
+/** The `connections` answer of an action: the new Garmin status, or the function's plain-words message. */
+async function garminAction(client: SupabaseClient, body: Record<string, unknown>): Promise<{ ok: true; garmin: Conn } | { ok: false; message: string }> {
+  try {
+    const { data, error } = await client.functions.invoke("connections", { body });
+    if (!error && data?.garmin) return { ok: true, garmin: data.garmin as Conn };
+    const ctx = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context;
+    const answer = ctx?.json ? ((await ctx.json().catch(() => null)) as { message?: unknown } | null) : null;
+    return { ok: false, message: typeof answer?.message === "string" ? answer.message : NO_NET };
+  } catch { return { ok: false, message: NO_NET }; }
+}
+/** Test the key and store it on the server (the app never keeps it). */
+export const connectGarmin = (client: SupabaseClient, key: string) => garminAction(client, { action: "garmin_connect", key });
+export const disconnectGarmin = (client: SupabaseClient) => garminAction(client, { action: "garmin_disconnect" });
 
 export type ProfilePatch = Partial<Pick<ProfileRow, "birth_date" | "train_days" | "max_session_min" | "training_place" | "injury" | "weight_unit">>;
 

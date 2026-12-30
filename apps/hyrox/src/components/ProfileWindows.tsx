@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Conn } from "../../supabase/functions/_shared/connections";
 import {
-  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, ageOn, cleanInjury, parseBirthday, parseWeight, polarWindow, stepMinutes,
+  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, ageOn, cleanInjury, garminWindow, parseBirthday, parseWeight, polarWindow, stepMinutes,
   stravaWindow, toggleDay, validateWeek, weightText, type Day, type Place, type ProfileRow, type WeightUnit,
 } from "../lib/profile";
 import type { WatchCode } from "../lib/watchcodes";
@@ -182,6 +182,70 @@ export function StravaWindow({ c, onClose }: { c: Conn | null; onClose: () => vo
     <WindowSheet title="Strava" onClose={onClose}>
       <div className="pf-status"><span className="h">{w.status}</span><span className="l">{w.line}</span></div>
       <Gives rows={[["Your finished runs", "Log"]]} />
+    </WindowSheet>
+  );
+}
+
+/** Garmin (handoff 10): paste a Personal API key; the server tests it and keeps it only when it works. The key is
+ *  sent once over HTTPS, never stored on the phone, and the box is emptied after sending. */
+export function GarminWindow({ c, connect, disconnect, onClose }: {
+  c: Conn | null;
+  connect: (key: string) => Promise<{ ok: true; garmin: Conn } | { ok: false; message: string }>;
+  disconnect: () => Promise<{ ok: true; garmin: Conn } | { ok: false; message: string }>;
+  onClose: () => void;
+}) {
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [sure, setSure] = useState(false);
+  const w = c ? garminWindow(c) : { status: "—", line: "Could not check Garmin. Are you online?", askKey: false };
+  const send = async () => {
+    if (!key.trim()) { setErr("Paste your key first."); return; }
+    setBusy(true); setErr("");
+    const r = await connect(key.trim());
+    setKey(""); // never kept, whatever the answer
+    if (!r.ok) setErr(r.message);
+    setBusy(false);
+  };
+  const remove = async () => {
+    setBusy(true); setErr("");
+    const r = await disconnect();
+    if (!r.ok) setErr(r.message);
+    setSure(false); setBusy(false);
+  };
+  return (
+    <WindowSheet title="Garmin" onClose={onClose}>
+      <div className="pf-status"><span className="h">{w.status}</span><span className="l">{w.line}</span></div>
+      {w.askKey ? (
+        <form className="pf-garmin" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <ol className="pf-steps">
+            <li><b>1</b><span>On a computer, open Garmin Connect, then Settings, then Personal API.</span></li>
+            <li><b>2</b><span>Create a key that lasts one year. Garmin shows it only once, so copy it right away.</span></li>
+            <li><b>3</b><span>Paste it here.</span></li>
+          </ol>
+          <label className="pf-q" htmlFor="pf-garmin-key"><span className="t">Garmin key</span></label>
+          <input id="pf-garmin-key" className="pf-key" type="text" placeholder="Paste your key" value={key}
+            autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(e) => { setKey(e.target.value); setErr(""); }} />
+          <span className="pf-hint">Kept in your private database, never on this phone. The app can't show it again.</span>
+          {err && <span className="pf-err" role="alert">{err}</span>}
+          <button className="btn-1 pf-save" type="submit" disabled={busy}>{busy ? "TESTING…" : "TEST AND CONNECT"}</button>
+        </form>
+      ) : c ? (
+        <>
+          <Gives rows={[["VO2max", "Fitness"]]} />
+          {err && <span className="pf-err" role="alert">{err}</span>}
+          {sure ? (
+            <div className="pf-confirm" role="group" aria-label="Disconnect Garmin?">
+              <span className="pf-line">Disconnect Garmin? Your saved VO2max values stay.</span>
+              <button className="btn-1 pf-save" disabled={busy} onClick={() => void remove()}>{busy ? "DISCONNECTING…" : "DISCONNECT"}</button>
+              <button className="btn-2 pf-save" disabled={busy} onClick={() => setSure(false)}>KEEP GARMIN</button>
+            </div>
+          ) : (
+            <button className="btn-2 pf-save" onClick={() => setSure(true)}>DISCONNECT</button>
+          )}
+        </>
+      ) : null}
     </WindowSheet>
   );
 }

@@ -1,11 +1,13 @@
 // `wellness` Edge Function: fetch Polar AccessLink + Intervals.icu, resolve, store (logic in
 // ../_shared/wellness.ts). Deployed with verify_jwt false; authenticates itself:
-//   x-cron-secret == WELLNESS_CRON_SECRET → every athlete with a polar_tokens row (privileged)
+//   x-cron-secret == WELLNESS_CRON_SECRET → every athlete with a polar_tokens row (privileged); also the Garmin
+//     VO2max of every athlete with a Garmin key (../_shared/garmin.ts, the morning schedule of phase 4 part B)
 //   Bearer <service role key>, body.athlete_id → that athlete (privileged; coach CLI)
 //   Bearer <user JWT> → the caller's athlete (throttled to 15 min)
 // Function secrets: WELLNESS_CRON_SECRET, INTERVALS_ICU_API_KEY, INTERVALS_ICU_ATHLETE_ID.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { runWellness, type DayRow, type RawRow, type StateRow, type WellnessRequest, type WellnessStore } from "../_shared/wellness.ts";
+import { garminSync, type GarminKeyRow, type GarminStore } from "../_shared/garmin.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -65,6 +67,35 @@ function storeFor(admin: SupabaseClient, athleteId: string): WellnessStore {
   };
 }
 
+function garminStoreFor(admin: SupabaseClient, athleteId: string): GarminStore {
+  const keys = () => admin.from("provider_keys");
+  return {
+    async getKey() {
+      const { data, error } = await keys().select("secret,last_ok_at,last_error_kind").eq("athlete_id", athleteId).eq("provider", "garmin").maybeSingle();
+      if (error) throw new Error("garmin key: db error");
+      return (data as GarminKeyRow | null) ?? null;
+    },
+    async saveKey() { throw new Error("not used by the morning sync"); },
+    async markOk(now) { await keys().update({ last_ok_at: now, last_error_kind: null }).eq("athlete_id", athleteId).eq("provider", "garmin"); },
+    async markError(kind) { await keys().update({ last_error_kind: kind }).eq("athlete_id", athleteId).eq("provider", "garmin"); },
+    async deleteKey() { throw new Error("not used by the morning sync"); },
+    async upsertVo2(rows) {
+      const now = new Date().toISOString();
+      const { error } = await admin.from("fitness_inputs").upsert(
+        rows.map((r) => ({ athlete_id: athleteId, day: r.day, vo2max: r.vo2max, updated_at: now })), { onConflict: "athlete_id,day" });
+      if (error) throw new Error("garmin vo2max: db error");
+    },
+  };
+}
+
+/** Garmin VO2max for every athlete with a key. Never fails the wellness run: a problem is kept on the key row. */
+async function garminMorning(admin: SupabaseClient): Promise<void> {
+  const { data } = await admin.from("provider_keys").select("athlete_id").eq("provider", "garmin");
+  for (const { athlete_id } of (data ?? []) as { athlete_id: string }[]) {
+    try { await garminSync({ fetch, store: garminStoreFor(admin, athlete_id), now: () => new Date() }); } catch { /* next morning */ }
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "method", message: "POST only." });
@@ -82,6 +113,7 @@ Deno.serve(async (req) => {
     const { data } = await admin.from("polar_tokens").select("athlete_id");
     athletes = ((data ?? []) as { athlete_id: string }[]).map((r) => r.athlete_id);
     privileged = true;
+    await garminMorning(admin);
   } else if (auth === `Bearer ${serviceKey}`) {
     if (!body.athlete_id) return json(400, { error: "bad_request", message: "athlete_id required." });
     athletes = [body.athlete_id];

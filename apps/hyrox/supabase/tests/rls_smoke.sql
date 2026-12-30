@@ -48,6 +48,21 @@ do $$ begin
   end;
 end $$;
 
+insert into public.provider_keys (athlete_id, provider, secret) values ('11111111-0000-4000-8000-000000000001', 'garmin', 'garmin-key-a');
+insert into public.fitness_inputs (athlete_id, day, vo2max) values ('11111111-0000-4000-8000-000000000001', '2026-12-25', 46);
+do $$ begin
+  begin
+    insert into public.fitness_inputs (athlete_id, day) values ('11111111-0000-4000-8000-000000000001', '2026-12-26');
+    raise exception 'FAIL: a fitness row with neither vdot nor vo2max accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.provider_keys (athlete_id, provider, secret) values ('11111111-0000-4000-8000-000000000001', 'whoop', 'k');
+    raise exception 'FAIL: provider whoop accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+
 -- ---- as athlete A ----
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -139,8 +154,20 @@ end $$;
 
 -- fitness inputs (phase 3): read own rows only, never write
 do $$ begin
-  if (select count(*) from public.fitness_inputs) <> 1 then raise exception 'FAIL fitness_inputs: A sees B'; end if;
-  if (select vdot from public.fitness_inputs) <> 46 then raise exception 'FAIL fitness_inputs: own row'; end if;
+  if (select count(*) from public.fitness_inputs) <> 2 then raise exception 'FAIL fitness_inputs: A sees B'; end if;
+  if (select vdot from public.fitness_inputs where day = '2026-12-20') <> 46 then raise exception 'FAIL fitness_inputs: own row'; end if;
+  if (select vo2max from public.fitness_inputs where day = '2026-12-25') <> 46 then raise exception 'FAIL fitness_inputs: Garmin row'; end if;
+  -- provider keys (phase 4): never readable or writable by the athlete, own row included
+  begin
+    perform 1 from public.provider_keys;
+    raise exception 'FAIL: athlete can read provider_keys';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.provider_keys (athlete_id, provider, secret) values ('11111111-0000-4000-8000-000000000001', 'garmin', 'x');
+    raise exception 'FAIL: athlete can write provider_keys';
+  exception when insufficient_privilege then null;
+  end;
   begin
     insert into public.fitness_inputs (athlete_id, day, vdot, confidence, source, race_distance)
       values ('11111111-0000-4000-8000-000000000001', '2026-12-22', 60, 'high', 'coach_estimate', '10k');
@@ -236,7 +263,7 @@ do $$ begin
   if (select notes from public.session_logs where id = 'log_b') <> 'orig' then raise exception 'FAIL: A changed B''s log'; end if;
   if (select injury from public.athlete_profile where athlete_id = '11111111-0000-4000-8000-000000000002') <> 'B knee' then
     raise exception 'FAIL: A changed B''s profile'; end if;
-  if (select vdot from public.fitness_inputs where athlete_id = '11111111-0000-4000-8000-000000000001') <> 46 then
+  if (select vdot from public.fitness_inputs where athlete_id = '11111111-0000-4000-8000-000000000001' and day = '2026-12-20') <> 46 then
     raise exception 'FAIL: fitness_inputs changed'; end if;
   raise notice 'RLS smoke: all checks passed';
 end $$;

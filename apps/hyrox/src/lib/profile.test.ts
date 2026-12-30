@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAYS, ageOn, ageText, cleanInjury, goalLines, injuryText, parseBirthday, parseWeight, polarRow, polarWindow, stepMinutes, stravaRow,
+  DAYS, ageOn, ageText, cleanInjury, garminRow, garminWindow, goalLines, injuryText, parseBirthday, parseWeight, polarRow, polarWindow,
+  stepMinutes, stravaRow,
   stravaWindow, toggleDay, trainingText, validateWeek, watchRow, weightRow, weightText,
 } from "./profile";
 
@@ -135,5 +136,22 @@ describe("connections", () => {
   it("Strava window", () => {
     expect(stravaWindow({ state: "connected", last_success_at: null })).toEqual({ status: "Connected", line: "Your finished runs come from Strava." });
     expect(stravaWindow({ state: "none", last_success_at: null })).toEqual({ status: "Not connected", line: "Strava isn't connected yet." });
+  });
+});
+
+describe("Garmin row and window (phase 4)", () => {
+  it("row: Connected, Problem, Not connected, a dash when the status could not be read", () => {
+    expect(garminRow({ state: "connected", last_success_at: "2026-12-30T06:00:00Z" })).toEqual({ ok: true, text: "Connected" });
+    expect(garminRow({ state: "problem", last_success_at: null })).toEqual({ ok: false, text: "Problem" });
+    expect(garminRow({ state: "none", last_success_at: null })).toEqual({ ok: false, text: "Not connected" });
+    expect(garminRow(null)).toEqual({ ok: false, text: "—" });
+  });
+  it("window: what Garmin gives, the expired key in the handoff's words", () => {
+    expect(garminWindow({ state: "none", last_success_at: null })).toEqual({
+      status: "Not connected", line: "Garmin gives your VO2max to the Fitness score. Your runs still come from Strava.", askKey: true });
+    expect(garminWindow({ state: "problem", last_success_at: null })).toEqual({
+      status: "Problem", line: "Your Garmin key has expired. Create a new one.", askKey: true });
+    expect(garminWindow({ state: "connected", last_success_at: null })).toEqual({
+      status: "Connected", line: "Garmin sends your VO2max every morning. Your runs still come from Strava.", askKey: false });
   });
 });

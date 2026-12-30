@@ -1,11 +1,13 @@
-// `connections` Edge Function: the Profile tab's "Apps and devices" status (phase 2: status only, no connect or
-// disconnect). Same auth as `strava`: the caller must be signed in and linked to an athlete. Token tables are read
-// with the service role and only checked for a row; nothing from them is returned.
+// `connections` Edge Function: the Profile tab's "Apps and devices". Same auth as `strava`: the caller must be signed
+// in and linked to an athlete. Token and key tables are read with the service role; nothing secret is returned.
 //
-//   POST { action: "status" } → { polar: S, strava: S }
+//   POST { action: "status" }                → { polar: S, strava: S, garmin: S }
+//   POST { action: "garmin_connect", key }   → tests the Garmin key (token + 90 days of VO2max), stores it only then
+//   POST { action: "garmin_disconnect" }     → deletes the Garmin key (saved VO2max values stay)
 //   S = { state: "connected" | "problem" | "none", last_success_at: string | null }
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { connectionStatus, type PolarStateRow } from "../_shared/connections.ts";
+import { handleConnections, type PolarStateRow } from "../_shared/connections.ts";
+import { garminConnect, garminDisconnect, type GarminKeyRow, type GarminStore } from "../_shared/garmin.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -35,8 +37,38 @@ Deno.serve(async (req) => {
     if (error) throw new Error("read");
     return (count ?? 0) > 0;
   };
+  const store: GarminStore = {
+    async getKey() {
+      const { data, error } = await admin.from("provider_keys").select("secret,last_ok_at,last_error_kind")
+        .eq("athlete_id", athleteId).eq("provider", "garmin").maybeSingle();
+      if (error) throw new Error("read");
+      return (data as GarminKeyRow | null) ?? null;
+    },
+    async saveKey(secret, now) {
+      const { error } = await admin.from("provider_keys").upsert(
+        { athlete_id: athleteId, provider: "garmin", secret, created_at: now, last_ok_at: now, last_error_kind: null },
+        { onConflict: "athlete_id,provider" });
+      if (error) throw new Error("write");
+    },
+    async markOk(now) {
+      await admin.from("provider_keys").update({ last_ok_at: now, last_error_kind: null }).eq("athlete_id", athleteId).eq("provider", "garmin");
+    },
+    async markError(kind) {
+      await admin.from("provider_keys").update({ last_error_kind: kind }).eq("athlete_id", athleteId).eq("provider", "garmin");
+    },
+    async deleteKey() {
+      const { error } = await admin.from("provider_keys").delete().eq("athlete_id", athleteId).eq("provider", "garmin");
+      if (error) throw new Error("write");
+    },
+    async upsertVo2(rows) {
+      const now = new Date().toISOString();
+      const { error } = await admin.from("fitness_inputs").upsert(
+        rows.map((r) => ({ athlete_id: athleteId, day: r.day, vo2max: r.vo2max, updated_at: now })), { onConflict: "athlete_id,day" });
+      if (error) throw new Error("write");
+    },
+  };
   try {
-    const out = await connectionStatus(body, {
+    const out = await handleConnections(body, {
       hasPolarToken: () => exists("polar_tokens"),
       hasStravaToken: () => exists("strava_tokens"),
       polarState: async () => {
@@ -45,10 +77,17 @@ Deno.serve(async (req) => {
         if (error) throw new Error("read");
         return (data as PolarStateRow | null) ?? null;
       },
+      garminKey: async () => {
+        const row = await store.getKey();
+        return row ? { last_ok_at: row.last_ok_at, last_error_kind: row.last_error_kind } : null;
+      },
       now: () => new Date(),
+    }, {
+      connect: (req) => garminConnect(req, { fetch, store, now: () => new Date() }),
+      disconnect: () => garminDisconnect(store),
     });
     return json(out.status, out.body);
   } catch {
-    return json(500, { error: "internal", message: "Could not read the connections." });
+    return json(500, { error: "internal", message: "Could not reach your connections. Try again later." });
   }
 });
