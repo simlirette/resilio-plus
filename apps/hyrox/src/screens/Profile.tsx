@@ -1,12 +1,12 @@
 // Profile tab (scores handoff 05): name, goal (set with the coach, read only), About you (edited here, read by the
-// coach at its next pull) and Apps and devices (status; Garmin connects here with a key, phase 4).
-import { useCallback, useState } from "react";
+// coach at its next pull) and Apps and devices (status; Garmin connects here with a key, Polar and Strava sign in here, phase 4).
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../components/Icon";
 import {
   BirthdayWindow, GarminWindow, InjuryWindow, PolarWindow, StravaWindow, WatchWindow, WeekWindow, WeightWindow,
 } from "../components/ProfileWindows";
 import { ageText, garminRow, goalLines, injuryText, polarRow, stravaRow, trainingText, watchRow, weightRow, type RowStatus } from "../lib/profile";
-import { connectGarmin, disconnectGarmin, saveProfile, saveWeight, type ProfilePatch } from "../lib/profiledata";
+import { connectGarmin, disconnectGarmin, disconnectProvider, saveProfile, saveWeight, signinAddress, type ProfilePatch } from "../lib/profiledata";
 import { supabase } from "../lib/supabase";
 import type { WatchCode } from "../lib/watchcodes";
 import { useApp } from "../state/AppState";
@@ -35,8 +35,14 @@ function Conn({ name, what, st, onOpen }: { name: string; what: string; st: RowS
 
 export default function Profile({ today }: { today: string }) {
   const { plan } = useApp();
-  const { data, offline, set } = useProfile();
+  const { data, offline, refresh, set } = useProfile();
   const [win, setWin] = useState<Win | null>(null);
+  // back from the provider's sign-in page: read the new status
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [refresh]);
   const close = () => setWin(null);
   const onCodes = useCallback((codes: WatchCode[]) => set((d) => ({ ...d, codes })), [set]);
 
@@ -55,6 +61,18 @@ export default function Profile({ today }: { today: string }) {
   const now = new Date();
   const setGarmin = (g: NonNullable<typeof data.conns>["garmin"]) =>
     set((d) => (d.conns ? { ...d, conns: { ...d.conns, garmin: g } } : d));
+  const signin = (p: "polar" | "strava") => ({
+    signIn: async () => {
+      const r = await signinAddress(supabase, p, window.location.origin);
+      if (r.ok) window.location.assign(r.url);
+      return r.ok ? { ok: true as const } : r;
+    },
+    disconnect: async () => {
+      const r = await disconnectProvider(supabase, p);
+      if (r.ok) set((d) => (d.conns ? { ...d, conns: { ...d.conns, [p]: r.conn } } : d));
+      return r.ok ? { ok: true as const } : r;
+    },
+  });
   const patch = async (x: ProfilePatch) => {
     const row = await saveProfile(supabase, data.athleteId, x);
     set((d) => ({ ...d, profile: row }));
@@ -97,8 +115,8 @@ export default function Profile({ today }: { today: string }) {
       }} />}
       {win === "week" && <WeekWindow p={p} save={(v) => patch(v)} onClose={close} />}
       {win === "injury" && <InjuryWindow injury={p?.injury ?? ""} save={(v) => patch({ injury: v })} onClose={close} />}
-      {win === "polar" && <PolarWindow c={data.conns?.polar ?? null} now={now} onClose={close} />}
-      {win === "strava" && <StravaWindow c={data.conns?.strava ?? null} onClose={close} />}
+      {win === "polar" && <PolarWindow c={data.conns?.polar ?? null} now={now} onClose={close} {...signin("polar")} />}
+      {win === "strava" && <StravaWindow c={data.conns?.strava ?? null} onClose={close} {...signin("strava")} />}
       {win === "garmin" && <GarminWindow c={data.conns?.garmin ?? null} onClose={close}
         connect={async (key) => { const r = await connectGarmin(supabase, key); if (r.ok) setGarmin(r.garmin); return r; }}
         disconnect={async () => { const r = await disconnectGarmin(supabase); if (r.ok) setGarmin(r.garmin); return r; }} />}

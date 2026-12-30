@@ -835,3 +835,17 @@ Rejected:
 - Class names .ss and .last (taken); new window classes use the scw- / pf- prefixes.
 Open:
 - Phase 3 (Fitness) when the athlete says; phase 4 connect buttons wait for Simon's keys.
+
+## 2026-12-30 [saved] — Scores phases 3 (Fitness) and 4 A+B (Garmin) merged
+Goal: Fitness ring from coach estimate + lifts; Garmin VO2max as its endurance source.
+Decisions:
+- Strength counts only 9 bank ids (barbell / leg press / cable pulldown); dumbbell variants need real Strength Level tables first (athlete OK).
+- One source, one switch: from Garmin's first VO2max on, endurance uses Garmin and keeps its last value; trend restarts there.
+- Garmin key lives in provider_keys (service role); app sends it once, never stores it; morning wellness run fetches 14 days.
+- `resilio app fitness` runs after every real app push and on live Sunday runs without a push; never blocks.
+- Coach profile now copies the newest app body weight (body_weight_kg / body_weight_day).
+Rejected:
+- Endurance from VDOT vs the lab FRIEND table without a better source (scored the athlete ~15).
+- Preview checks grepping bare "supabase.co" (library text): grep the project's own host, always rebuild after env add.
+Open:
+- Phase 4 part C (Polar / Strava sign-in from the app) when the athlete says; then Intervals.icu removal after 7 Polar-only nights.

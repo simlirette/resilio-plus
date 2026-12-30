@@ -45,21 +45,48 @@ export async function readConnections(client: SupabaseClient): Promise<Connectio
   } catch { return null; }
 }
 
-const NO_NET = "Could not reach Garmin. Are you online?";
+/** Polar or Strava sign-in (part C): the provider's address, opened by the app; the token never reaches the phone. */
+const SIGNIN_HOSTS: Record<"polar" | "strava", string> = { polar: "https://flow.polar.com/", strava: "https://www.strava.com/" };
+const PNAME = { polar: "Polar", strava: "Strava" } as const;
 
-/** The `connections` answer of an action: the new Garmin status, or the function's plain-words message. */
-async function garminAction(client: SupabaseClient, body: Record<string, unknown>): Promise<{ ok: true; garmin: Conn } | { ok: false; message: string }> {
+async function action(client: SupabaseClient, body: Record<string, unknown>, noNet: string): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; message: string }> {
   try {
     const { data, error } = await client.functions.invoke("connections", { body });
-    if (!error && data?.garmin) return { ok: true, garmin: data.garmin as Conn };
+    if (!error && data && typeof data === "object") return { ok: true, data: data as Record<string, unknown> };
     const ctx = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context;
     const answer = ctx?.json ? ((await ctx.json().catch(() => null)) as { message?: unknown } | null) : null;
-    return { ok: false, message: typeof answer?.message === "string" ? answer.message : NO_NET };
-  } catch { return { ok: false, message: NO_NET }; }
+    return { ok: false, message: typeof answer?.message === "string" ? answer.message : noNet };
+  } catch { return { ok: false, message: noNet }; }
+}
+
+const NO_NET = "Could not reach Garmin. Are you online?";
+
+/** The `connections` answer of a Garmin action: the new Garmin status, or the function's plain-words message. */
+async function garminAction(client: SupabaseClient, body: Record<string, unknown>): Promise<{ ok: true; garmin: Conn } | { ok: false; message: string }> {
+  const r = await action(client, body, NO_NET);
+  if (!r.ok) return r;
+  return r.data.garmin ? { ok: true, garmin: r.data.garmin as Conn } : { ok: false, message: NO_NET };
 }
 /** Test the key and store it on the server (the app never keeps it). */
 export const connectGarmin = (client: SupabaseClient, key: string) => garminAction(client, { action: "garmin_connect", key });
 export const disconnectGarmin = (client: SupabaseClient) => garminAction(client, { action: "garmin_disconnect" });
+
+export async function signinAddress(client: SupabaseClient, provider: "polar" | "strava", returnTo: string): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  const noNet = `Could not reach ${PNAME[provider]}. Are you online?`;
+  const r = await action(client, { action: "signin_url", provider, return_to: returnTo }, noNet);
+  if (!r.ok) return r;
+  const url = r.data.url;
+  return typeof url === "string" && url.startsWith(SIGNIN_HOSTS[provider]) ? { ok: true, url } : { ok: false, message: noNet };
+}
+
+/** Deletes the token on the server; saved nights and runs stay. */
+export async function disconnectProvider(client: SupabaseClient, provider: "polar" | "strava"): Promise<{ ok: true; conn: Conn } | { ok: false; message: string }> {
+  const noNet = `Could not reach ${PNAME[provider]}. Are you online?`;
+  const r = await action(client, { action: "disconnect", provider }, noNet);
+  if (!r.ok) return r;
+  const conn = r.data[provider] as Conn | undefined;
+  return conn?.state ? { ok: true, conn } : { ok: false, message: noNet };
+}
 
 export type ProfilePatch = Partial<Pick<ProfileRow, "birth_date" | "train_days" | "max_session_min" | "training_place" | "injury" | "weight_unit">>;
 

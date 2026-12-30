@@ -4,10 +4,13 @@
 //   POST { action: "status" }                → { polar: S, strava: S, garmin: S }
 //   POST { action: "garmin_connect", key }   → tests the Garmin key (token + 90 days of VO2max), stores it only then
 //   POST { action: "garmin_disconnect" }     → deletes the Garmin key (saved VO2max values stay)
+//   POST { action: "signin_url", provider, return_to } → { url }: Polar's or Strava's sign-in address (one-time state)
+//   POST { action: "disconnect", provider }  → deletes the Polar or Strava token (saved nights and runs stay)
 //   S = { state: "connected" | "problem" | "none", last_success_at: string | null }
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { handleConnections, type PolarStateRow } from "../_shared/connections.ts";
 import { garminConnect, garminDisconnect, type GarminKeyRow, type GarminStore } from "../_shared/garmin.ts";
+import { credsFrom, providerDisconnect, signinUrl } from "../_shared/oauth.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -29,7 +32,7 @@ Deno.serve(async (req) => {
   const { data: athlete } = await user.from("athletes").select("id").maybeSingle();
   if (!athlete) return json(403, { error: "auth", message: "This login is not linked to an athlete." });
   const athleteId = (athlete as { id: string }).id;
-  let body: { action?: unknown };
+  let body: { action?: unknown; key?: unknown; provider?: unknown; return_to?: unknown };
   try { body = await req.json(); } catch { return json(400, { error: "bad_request", message: "JSON body expected." }); }
 
   const exists = async (table: string) => {
@@ -85,6 +88,19 @@ Deno.serve(async (req) => {
     }, {
       connect: (req) => garminConnect(req, { fetch, store, now: () => new Date() }),
       disconnect: () => garminDisconnect(store),
+      signin: (r) => signinUrl(r, {
+        athleteId, supabaseUrl: url, creds: credsFrom((k) => Deno.env.get(k)), now: () => new Date(),
+        async saveState(row) {
+          // a day-old address is long dead: keep the table small
+          await admin.from("oauth_states").delete().eq("athlete_id", athleteId).lt("created_at", new Date(Date.now() - 864e5).toISOString());
+          const { error } = await admin.from("oauth_states").insert(row);
+          if (error) throw new Error("write");
+        },
+      }),
+      providerDisconnect: (r) => providerDisconnect(r, async (p) => {
+        const { error } = await admin.from(p === "polar" ? "polar_tokens" : "strava_tokens").delete().eq("athlete_id", athleteId);
+        if (error) throw new Error("write");
+      }),
     });
     return json(out.status, out.body);
   } catch {

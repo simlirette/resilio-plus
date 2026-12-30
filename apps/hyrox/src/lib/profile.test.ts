@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DAYS, ageOn, ageText, cleanInjury, garminRow, garminWindow, goalLines, injuryText, parseBirthday, parseWeight, polarRow, polarWindow,
   stepMinutes, stravaRow,
-  stravaWindow, toggleDay, trainingText, validateWeek, watchRow, weightRow, weightText,
+  signinActions, signinPage, stravaWindow, toggleDay, trainingText, validateWeek, watchRow, weightRow, weightText,
 } from "./profile";
 
 const NOW = new Date(2026, 11, 27, 9, 0); // Sun 27 Dec 2026, 09:00 local
@@ -153,5 +153,40 @@ describe("Garmin row and window (phase 4)", () => {
       status: "Problem", line: "Your Garmin key has expired. Create a new one.", askKey: true });
     expect(garminWindow({ state: "connected", last_success_at: null })).toEqual({
       status: "Connected", line: "Garmin sends your VO2max every morning. Your runs still come from Strava.", askKey: false });
+  });
+});
+
+describe("Polar and Strava sign-in (phase 4, part C)", () => {
+  const none = { state: "none" as const, last_success_at: null };
+  const on = { state: "connected" as const, last_success_at: null };
+  it("not connected: one button to connect, nothing to disconnect", () => {
+    expect(signinActions("polar", none)).toEqual({ button: "CONNECT POLAR", note: null, confirm: null, keep: null });
+    expect(signinActions("strava", none).button).toBe("CONNECT STRAVA");
+  });
+  it("connected or a problem: SIGN IN AGAIN, and a disconnect that asks once", () => {
+    expect(signinActions("polar", on)).toEqual({
+      button: "SIGN IN AGAIN", note: "Disconnecting keeps the nights already saved.",
+      confirm: "Disconnect Polar? Your saved nights stay. Sleep and Recovery wait until you sign in again.", keep: "KEEP POLAR",
+    });
+    expect(signinActions("strava", { state: "problem", last_success_at: null })).toEqual({
+      button: "SIGN IN AGAIN", note: "Disconnecting keeps the runs already saved.",
+      confirm: "Disconnect Strava? Your saved runs stay. Your coach can't read new runs until you sign in again.", keep: "KEEP STRAVA",
+    });
+  });
+  it("the page the phone comes back to", () => {
+    expect(signinPage("?signin=polar&result=ok")).toEqual({ title: "Polar is connected.", line: "You can go back to the app." });
+    expect(signinPage("?signin=strava&result=ok")?.title).toBe("Strava is connected.");
+    expect(signinPage("?signin=strava&result=scope")).toEqual({
+      title: "Strava needs access to your activities.", line: "Nothing was saved. Sign in again from the app and leave every box ticked.",
+    });
+    expect(signinPage("?signin=polar&result=cancelled")).toEqual({ title: "Sign-in cancelled.", line: "Nothing changed. You can go back to the app." });
+    expect(signinPage("?signin=strava&result=expired")).toEqual({ title: "This sign-in link has expired.", line: "Start again from the app." });
+    expect(signinPage("?signin=polar&result=failed")).toEqual({ title: "Could not connect Polar.", line: "Nothing changed. Try again from the app." });
+  });
+  it("anything unexpected reads as a failure; no signin in the address = the app as usual", () => {
+    expect(signinPage("?signin=app&result=failed")).toEqual({ title: "Could not finish the sign-in.", line: "Nothing changed. Try again from the app." });
+    expect(signinPage("?signin=polar&result=<b>x</b>")?.title).toBe("Could not connect Polar.");
+    expect(signinPage("")).toBeNull();
+    expect(signinPage("?tab=today")).toBeNull();
   });
 });

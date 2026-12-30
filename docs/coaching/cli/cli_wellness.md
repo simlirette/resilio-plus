@@ -15,6 +15,7 @@ the combined `YYYY-MM.yaml` view). Missing means missing, never 0.
 |---|---|
 | `resilio wellness sync` | Copy the cloud wellness (raw rows + resolved days) to `data/wellness/`; no provider is called from this PC |
 | `resilio wellness push-history` | One-time: upload the local `data/wellness/sources/` history to the cloud and have the function rebuild every day (output: `raw_rows`, `skipped`) |
+| (app) Profile → Polar → CONNECT / SIGN IN AGAIN | The usual way: signs in on the phone; the `oauth` function stores the token in `polar_tokens` |
 | `resilio polar auth url` | Authorization URL (client id/secret in `config/secrets.local.yaml` -> `polar`) |
 | `resilio polar auth exchange --code CODE` | Token + Polar user registration; the token is stored in Supabase `polar_tokens` |
 | `resilio polar auth status` | Connected or not, token expiry if any (never prints the token) |

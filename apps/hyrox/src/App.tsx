@@ -5,6 +5,7 @@ import { buildLastIndex } from "./lib/history";
 import { extraRef, markMissed, newExtraLog, newPlannedLog, newSelfPlan, startPlanned, type ExtraKind } from "./lib/logs";
 import { fromTemplate, logToTemplate, newTemplate, templateAsLog } from "./lib/templates";
 import { weekIndexOf } from "./lib/plan";
+import { signinPage } from "./lib/profile";
 import { supabaseConfigured } from "./lib/supabase";
 import { keepAwake, unlockAudio } from "./lib/timers";
 import type { LogMap, SessionLog, SessionRef } from "./lib/types";
@@ -274,11 +275,25 @@ function Gate() {
   return <Shell />;
 }
 
+/** Where Polar or Strava send the phone after a sign-in (phase 4, part C). Safari may not share the installed app's
+ *  login, so this page needs none: it only says what happened. */
+function SigninResult({ page }: { page: { title: string; line: string } }) {
+  return (
+    <main className="signin-result">
+      <h1>{page.title}</h1>
+      <p>{page.line}</p>
+      <a className="btn-2" href="/" onClick={() => window.history.replaceState(null, "", "/")}>CONTINUE HERE</a>
+    </main>
+  );
+}
+
 export default function App() {
+  const [signin] = useState(() => signinPage(window.location.search));
   useEffect(() => {
     window.addEventListener("pointerdown", unlockAudio, { passive: true });
     return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
+  if (signin) return <SigninResult page={signin} />;
   if (!supabaseConfigured)
     return <main><h1>Not configured</h1><p className="mute">VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are missing in this build.</p></main>;
   return (

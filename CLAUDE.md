@@ -529,8 +529,15 @@ resilio app fitness                        # today's fitness_inputs: running est
 - Where keys and tokens live (never printed, logged or committed): Strava tokens → `strava_tokens` (service role);
   Polar token → `polar_tokens` (service role); Garmin Personal API key → `provider_keys` (service role, pasted once
   in the app; a copy may sit in `config/secrets.local.yaml` → `garmin.personal_api_key` for `resilio garmin probe`);
-  Intervals.icu key and the cron secret → the `wellness` function's secrets; the coach's service-role key →
+  Intervals.icu key and the cron secret → the `wellness` function's secrets; Polar and Strava client id + secret →
+  function secrets (`POLAR_CLIENT_*`, `STRAVA_CLIENT_*`) and `config/secrets.local.yaml` (PC sign-in); sign-in states →
+  `oauth_states` (SHA-256 only, 10 minutes, used once; service role); the coach's service-role key →
   `config/secrets.local.yaml` → `hyrox_app`. `resilio garmin probe` (read only) lists Garmin's VO2max of the last 90 days.
+- Polar and Strava sign in from the app (Profile → Polar / Strava: CONNECT or SIGN IN AGAIN, Disconnect asks once and
+  deletes only the token): `connections` `signin_url` hands out the provider's address; the provider calls the `oauth`
+  function (no JWT; the state names the athlete), which stores the token (Strava through its lock) and sends the phone to
+  `<app>/?signin=<provider>&result=…`. A Strava sign-in without both scopes stores nothing. The PC commands
+  (`resilio polar auth url|exchange`, `resilio auth`) still work with `http://localhost`.
 - Tabs: Today, Plan, Log, Progress, Profile (no Wellness tab, no settings button since 2026-12).
 - Today shows three rings, Recovery, Sleep,
   Fitness, and one readiness sentence; each ring opens a window. It reads `wellness_days` / `wellness_sync_state`

@@ -90,6 +90,10 @@
     background: var(--bg); color: var(--text); font: inherit; font-size: 16px; text-align: left; }
   .pf-key:focus { outline: 2px solid var(--text-3); outline-offset: 1px; }
   .pf-confirm { display: flex; flex-direction: column; gap: 10px; }
+  .pf-signin { gap: 12px; }
+  .pf-note { font-size: 14px; color: var(--text-3); text-align: center; }
+  .pf-textbtn { align-self: center; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 16px; }
+  .pf-textbtn:disabled { opacity: 0.4; }
   .pf-status .h { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1.05; }
   .pf-status .l { font-size: 15px; color: var(--text-2); }
   .pf-gives { display: flex; flex-direction: column; }
@@ -115,4 +119,12 @@
     font-size: 15px; font-weight: 600;
   }
   .pf-units button[aria-pressed="true"] { background: var(--text); color: var(--on-accent); border-color: var(--text); }
+}
+
+@layer components {
+  /* The page Polar or Strava send the phone back to (phase 4, part C). */
+  .signin-result { display: flex; flex-direction: column; gap: 12px; padding-top: calc(96px + env(safe-area-inset-top)); }
+  .signin-result h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1.05; }
+  .signin-result p { margin: 0; font-size: 16px; color: var(--text-2); }
+  .signin-result .btn-2 { flex: none; margin-top: 28px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 }
