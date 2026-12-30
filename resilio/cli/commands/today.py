@@ -13,7 +13,6 @@ import typer
 from resilio.api import get_todays_workout
 from resilio.cli.errors import api_result_to_envelope, get_exit_code_from_envelope
 from resilio.cli.output import create_error_envelope, output_json
-from resilio.core.health_words import WARNING_SIGN_MESSAGE
 
 
 def today_command(
@@ -82,9 +81,6 @@ def _build_success_message(result: any, date: Optional[str]) -> str:
         Human-readable message
     """
     date_str = f" for {date}" if date else " for today"
-
-    if getattr(result, "suggestion_summary", None) == WARNING_SIGN_MESSAGE:
-        return WARNING_SIGN_MESSAGE
 
     # Try to extract workout type
     if hasattr(result, 'workout_type'):

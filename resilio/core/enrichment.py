@@ -17,7 +17,6 @@ Key Design Principles:
 from datetime import date, timedelta
 from typing import Optional
 
-from resilio.core.health_words import WARNING_SIGN_MESSAGE
 from resilio.schemas.enrichment import (
     DisclosureLevel,
     EnrichedMetrics,
@@ -400,8 +399,6 @@ def enrich_workout(
 
     # Generate rationale
     rationale = _generate_rationale(workout, metrics, profile)
-    if warning == WARNING_SIGN_MESSAGE:  # no other advice next to it
-        rationale.primary_reason, rationale.safety_notes = warning, []
 
     # Current readiness
     readiness = interpret_metric("readiness", metrics.readiness.score)
