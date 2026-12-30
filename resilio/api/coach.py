@@ -19,6 +19,7 @@ from resilio.core.paths import (
 )
 from resilio.core.repository import RepositoryIO, ReadOptions
 from resilio.schemas.repository import RepoError
+from resilio.core.health_words import WARNING_SIGN_MESSAGE
 from resilio.core.workflows import run_adaptation_check, WorkflowError
 from resilio.core.enrichment import enrich_workout, enrich_metrics
 from resilio.core.metrics import compute_weekly_summary
@@ -157,6 +158,8 @@ def get_todays_workout(
             message=f"Unexpected error: {str(e)}",
         )
 
+    sign = result.warning if result.warning == WARNING_SIGN_MESSAGE else None
+
     # Handle workflow failure or missing workout
     if not result.success or result.workout is None:
         error_msg = "; ".join(result.warnings) if result.warnings else "No workout available"
@@ -165,7 +168,7 @@ def get_todays_workout(
         if "plan" in error_msg.lower() or "not found" in error_msg.lower():
             return CoachError(
                 error_type="no_plan",
-                message="No training plan found. Set a goal to generate a plan.",
+                message=sign or "No training plan found. Set a goal to generate a plan.",
             )
         else:
             return CoachError(
@@ -198,7 +201,7 @@ def get_todays_workout(
         if metrics is None:
             return CoachError(
                 error_type="insufficient_data",
-                message="No metrics available yet. Sync activities to generate metrics.",
+                message=sign or "No metrics available yet. Sync activities to generate metrics.",
             )
     else:
         metrics = metrics_result

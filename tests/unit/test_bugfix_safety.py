@@ -352,3 +352,91 @@ def test_the_reason_for_a_low_readiness_is_given(athlete):
     compute_daily_metrics(TODAY, athlete)
     code, out = today_cmd()
     assert code == 0 and "mal au genou" in out["data"]["suggestion_summary"].lower()
+
+
+# ------------------------------------------------------------------ signs the app cannot assess: one fixed message
+
+SIGN_TEXT = ("This app can't assess this. Don't train today and talk to a health professional. "
+             "If it is happening now or getting worse, call emergency services.")
+SIGNS = [
+    "Chest pain at km 3", "Tight chest on the hills", "Chest felt tight", "Chest tightness", "Pressure in my chest",
+    "Pain in the left side of my chest", "My chest hurts", "Chest pain is gone now", "I fainted after the race", "Nearly passed out",
+    "Felt faint", "Blacked out for a second", "Heart palpitations last night", "Irregular heartbeat", "My heart skipped a beat",
+    "Short of breath at rest", "Out of breath just sitting on the sofa", "Can't breathe well lying down",
+    "No fever, chest pain", "At rest I was short of breath",
+    "Douleur à la poitrine", "Mal à la poitrine", "Douleur thoracique", "Pression dans la poitrine", "Poitrine serrée",
+    "Serrement à la poitrine", "Oppression thoracique", "Je me suis évanoui", "J'ai failli m'évanouir", "Perte de connaissance",
+    "J'ai fait un malaise", "Palpitations au réveil", "Mon cœur s'emballe au repos", "Essoufflé au repos",
+    "Mal à respirer allongé", "Souffle court même assis", "Pas de fièvre mais palpitations",
+    "Ma poitrine me fait mal", "Serré dans la poitrine", "Ça serre dans la poitrine",
+]
+NO_SIGN = [
+    "No chest pain", "No chest pain, palpitations or fainting", "Never fainted", "Pas de douleur à la poitrine", "Aucune palpitation",
+    "Pas de malaise", "Out of breath after the intervals", "Short of breath on the last rep", "Essoufflé dans les côtes",
+    "Chest press 80 kg", "Chest + back", "Chest sore from bench", "Heart rate 180", "Heart rate low at rest", "Rest 90 s, breath ok",
+    "Faint trail in the forest", "Knee pain", "Chest strap slipped", "Poitrine et dos", "Pression des pneus ok",
+    "Ma poitrine ne me fait pas mal", "Chest pain: 0/10", "Feeling great", "",
+]
+
+
+@pytest.mark.parametrize("text", SIGNS)
+def test_a_warning_sign_is_read(text):
+    from resilio.core.health_words import has_warning_sign
+
+    assert has_warning_sign(text), text
+
+
+@pytest.mark.parametrize("text", NO_SIGN)
+def test_a_normal_note_is_no_warning_sign(text):
+    from resilio.core.health_words import has_warning_sign
+
+    assert not has_warning_sign(text), text
+
+
+def note_today(repo, text):
+    a = put(repo, TODAY)
+    a.private_note = text
+    repo.write_yaml(f"data/activities/{TODAY:%Y-%m}/{TODAY}_run_0700.yaml", a)
+
+
+@pytest.mark.parametrize("text", ["Chest pain at km 3", "Je me suis évanoui", "Chest pain and fever"])
+def test_the_fixed_message_replaces_all_advice_of_the_day(athlete, text):
+    bad_day(athlete, acwr=1.8, readiness=20)
+    note_today(athlete, text)
+    code, out = today_cmd()
+    assert code == 0, out
+    assert out["data"]["suggestion_summary"] == SIGN_TEXT == out["message"]
+    assert out["data"]["has_pending_suggestion"] is True
+    shown = json.dumps(out)
+    assert not any(w in shown for w in ("your choice", "easier session", "feeling fresh", "Form is good", "listen to your body"))
+
+    m = compute_daily_metrics(TODAY, athlete)
+    assert m.readiness.recommendation == SIGN_TEXT
+    assert "easy effort" not in (m.readiness.override_reason or "") and "Injury" not in (m.readiness.override_reason or "")
+
+
+def test_the_fixed_message_shows_without_a_run_and_without_a_plan(athlete):
+    note_today(athlete, "Chest pain")
+    assert SIGN_TEXT in today_cmd()[1]["message"]  # no plan, no numbers
+    bad_day(athlete, workouts=False)
+    note_today(athlete, "Chest pain")
+    assert SIGN_TEXT in today_cmd()[1]["message"]
+
+
+def test_the_message_is_for_that_day_only_and_nothing_is_kept(athlete):
+    from resilio.core.workflows import _remember_notes
+
+    day = TODAY - timedelta(days=1)
+    bad_day(athlete, day=day)
+    a = put(athlete, day)
+    a.private_note = "Chest pain"
+    athlete.write_yaml(f"data/activities/{day:%Y-%m}/{day}_run_0700.yaml", a)
+    _remember_notes(a, athlete)
+    assert load_memories(athlete) == []
+    assert SIGN_TEXT not in json.dumps(today_cmd()[1])
+
+
+def test_a_sign_written_in_the_app_shows_the_message(athlete, lift_sync):
+    bad_day(athlete)
+    lift_sync(app_log(TODAY, notes="Palpitations pendant la séance", status="missed"))
+    assert today_cmd()[1]["data"]["suggestion_summary"] == SIGN_TEXT

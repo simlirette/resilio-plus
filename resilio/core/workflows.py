@@ -1225,12 +1225,18 @@ def run_adaptation_check(
     try:
         logger.info("[AdaptCheck] Checking adaptations for %s...", target_date)
 
+        from resilio.core.health_words import WARNING_SIGN_MESSAGE
+        from resilio.core.metrics import day_has_warning_sign
+
         # Metrics (M9): the day's own, else the last stored day of the week before
         metrics = _latest_metrics(repo, target_date)
         if metrics is None:
             logger.info("[AdaptCheck] No metrics for %s or the 7 days before", target_date)
         result.triggers = _load_triggers(metrics)
-        result.warning = _load_warning(result.triggers, metrics, target_date)
+        if day_has_warning_sign(target_date, repo):
+            result.warning = WARNING_SIGN_MESSAGE
+        else:
+            result.warning = _load_warning(result.triggers, metrics, target_date)
 
         # Load profile
         profile_service = ProfileService(repo)
@@ -1569,9 +1575,10 @@ def _process_and_save_activity(
 
 def _remember_notes(activity: NormalizedActivity, repo: RepositoryIO) -> None:
     """Save an injury or a preference the athlete wrote in the activity's notes (v0: the note itself)."""
-    from resilio.core.health_words import find_health_words
+    from resilio.core.health_words import find_health_words, has_warning_sign
 
-    texts = [t for t in (activity.description, activity.private_note) if t]
+    # a sign the coach cannot assess is answered that day (WARNING_SIGN_MESSAGE), never kept as an injury
+    texts = [t for t in (activity.description, activity.private_note) if t and not has_warning_sign(t)]
     injured = [t for t in texts if find_health_words(t).injury]
     preference = [t for t in texts if any(word in t.lower() for word in ("prefer", "like"))]
     if not (injured or preference):

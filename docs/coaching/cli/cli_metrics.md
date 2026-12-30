@@ -151,6 +151,11 @@ resilio today --date 2026-01-20
 Without numbers for the day, the last stored day (up to 7 days back) is used and named. On a day without a run the
 warning is in the "No workout scheduled" message.
 
+**Signs the app cannot assess:** when a note of the day mentions chest pain, tightness or pressure, fainting,
+palpitations or breathlessness at rest, one fixed message replaces all advice for that day (`WARNING_SIGN_MESSAGE` in
+`resilio/core/health_words.py`). In chat, give that message as it is: no diagnosis, no training advice, no follow-up
+status, nothing saved to memory.
+
 **Pain and illness:** readiness is capped when the notes of the day's activities, or the app (note, or pain ticked, on a
 done or missed session), report pain or illness, in French or English. Negations ("no pain", "pas de douleur") and
 normal muscle soreness ("legs sore", "courbatures") do not count. When a sentence is unclear it counts. Words:

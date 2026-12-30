@@ -27,6 +27,7 @@ from resilio.core.paths import (
     get_metrics_dir,
     weekly_metrics_summary_path,
 )
+from resilio.core.health_words import WARNING_SIGN_MESSAGE, find_health_words, has_warning_sign
 from resilio.core.repository import RepositoryIO
 from resilio.schemas.activity import (
     NormalizedActivity,
@@ -235,6 +236,10 @@ def compute_daily_metrics(
         injury_flags=injury_flags,
         illness_flags=illness_flags,
     )
+    if day_has_warning_sign(target_date, repo):
+        readiness.recommendation = WARNING_SIGN_MESSAGE
+        if readiness.override_reason:
+            readiness.override_reason = WARNING_SIGN_MESSAGE
 
     # Step 6: Build DailyMetrics object
     baseline_established = data_days >= BASELINE_DAYS_THRESHOLD
@@ -1032,6 +1037,14 @@ def _read_activities_for_date(target_date: date, repo: RepositoryIO) -> list[Nor
     return activities
 
 
+def day_has_warning_sign(day: date, repo: RepositoryIO) -> bool:
+    """A note of that day (activity or app) mentions a sign the coach cannot assess."""
+    from resilio.core.app_sessions import app_notes_for
+
+    texts = [t for a in _read_activities_for_date(day, repo) for t in (a.description, a.private_note)]
+    return has_warning_sign(*texts, *(n.text for n in app_notes_for(day, repo)))
+
+
 def _extract_activity_flags(target_date: date, repo: RepositoryIO) -> tuple[list[str], list[str]]:
     """
     Pain and illness reported on a day, in French or English: activity descriptions, private notes, and
@@ -1043,7 +1056,6 @@ def _extract_activity_flags(target_date: date, repo: RepositoryIO) -> tuple[list
         Tuple of (injury_flags, illness_flags), e.g. (["run activity: pain"], [])
     """
     from resilio.core.app_sessions import app_notes_for
-    from resilio.core.health_words import find_health_words
 
     injury_flags: list[str] = []
     illness_flags: list[str] = []

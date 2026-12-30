@@ -13,6 +13,12 @@ import unicodedata
 from typing import NamedTuple
 
 
+WARNING_SIGN_MESSAGE = (
+    "This app can't assess this. Don't train today and talk to a health professional. "
+    "If it is happening now or getting worse, call emergency services."
+)
+
+
 class HealthWords(NamedTuple):
     injury: list[str]
     illness: list[str]
@@ -60,6 +66,24 @@ _ILLNESS = [
     r"diarrhees?|gastro\w*|toux|touss(?:e|es|er|ais|ait)|angine|bronchite|sinusite|frissons|vertiges?|etourdi(?:e|ssements?)?",
     rf"coup de froid|pris froid|attrape froid|la creve|mal (?:au (?:ventre|coeur|cœur)|de (?:tete|gorge|ventre|coeur|cœur)|a {_ILL_PART})",
 ]
+# Signs the coach cannot assess (chest, fainting, heartbeat, breath at rest): see WARNING_SIGN_MESSAGE
+_CHEST = r"(?:chest|poitrine|thorax)"
+_BREATH = (r"(?:short(?:ness)? of breath|breathless(?:ness)?|out of breath|(?:can't|cannot|couldn't|hard to|struggl\w+ to) breathe|"
+           r"(?:trouble|difficulty) breathing|essouffle(?:e|ment)?|souffle court|a bout de souffle|manque de souffle|"
+           r"mal a respirer|difficultes? a respirer)")
+_RESTING = r"(?:at rest|resting|sitting|lying|in bed|doing nothing|au repos|assise?|allongee?|couchee?|dans mon lit|sans effort)"
+_SIGNS = [
+    rf"{_CHEST} (?:pains?|tightness|pressure|discomfort)|tight {_CHEST}|"
+    rf"{_CHEST} (?:(?:is|was|feels?|felt|got|very|really|a bit|a little|so|still) )*(?:tight|hurts?|hurting|painful|aching)",
+    rf"(?:pains?|tightness|pressure|discomfort) (?:in|on|across|around) (?:[\w']+ ){{0,5}}{_CHEST}",
+    rf"(?:mal|douleurs?|pression|serrements?|oppression|poids|genes?|point) (?:a|dans|sur|au) (?:la |le )?{_CHEST}|"
+    rf"{_CHEST} (?:me )?fait (?:\w+ )?mal|serre(?:e|ment)? (?:a|dans) la {_CHEST}|(?:douleurs?|oppression|gene) thoraciques?|{_CHEST} (?:\w+ )?(?:serree?|oppressee?|qui serre|douloureuse)",
+    r"fainted|fainting|(?:feel|feels|feeling|felt) faint|pass(?:ed|ing) out|black(?:ed|ing) out|lost consciousness|loss of consciousness|syncope",
+    r"evanouie?|m'evanouir|s'evanouir|evanouissements?|perdu connaissance|perte de connaissance|malaises?|tombee? dans les pommes",
+    r"palpitations?|irregular heart ?beats?|arr?h?ythmi(?:a|e)|heart (?:is |was |kept )?(?:skipp\w+|flutter\w*)|"
+    r"(?:coeur|cœur) (?:qui )?s'(?:emballe|est emballe)|battements irreguliers",
+    rf"{_BREATH}(?: (?!not\b|pas\b)[\w']+){{0,3}} {_RESTING}|{_RESTING}(?: (?!not\b|pas\b)[\w']+){{0,3}} {_BREATH}",
+]
 # "not feeling well": the negation is the message, so it is read apart
 _UNWELL = re.compile(r"\b(?:not|didn't|don't|wasn't|isn't) (?:feel(?:ing)? )?(?:very |so |too )?well\b(?= *(?:[.,;!?]|$|today|yesterday|at all))"
                      r"|\bpas (?:tres )?(?:bien sentie?|sentie? (?:tres )?bien)\b|\bme sen(?:s|tais) (?:pas (?:tres )?bien|mal)\b")
@@ -81,8 +105,10 @@ _FILL = re.compile(
     rf"(?:any|real|more|much|major|longer|a|an|the|my|at|all|signs?|of|feel|felt|feeling|have|had|having|got|getting|get|been|be|"
     rf"(?!only)[a-z]+ly|left|right|or|nor|and|is|in|de|du|des|la|le|les|ni|ou|eu|ete|vraiment|aucune?|trace|ressenti|senti|au|aux|"
     rf"encore|plus|suis|etre|tomber|je|{_BODY})")
-_ANY_RE = re.compile(rf"\b(?:{'|'.join(_INJURY + _ILLNESS)})(?!\w)")
+_SIGN_RE = re.compile(rf"\b(?:{'|'.join(_SIGNS)})(?!\w)")
+_ANY_RE = re.compile(rf"\b(?:{'|'.join(_SIGNS + _INJURY + _ILLNESS)})(?!\w)")
 _LIST_GOES_ON = re.compile(r"^[\w', ]{0,60}\b(?:or|nor|ni|ou)\b")
+_GONE = re.compile(r"\b(?:gone|disappeared|vanished|disparue?s?)\b")
 _CANNOT = re.compile(r"(?:can't|cannot|can not|couldn't|unable|impossible|not|never|pas|jamais)\b[^,]*$")
 _AFTER = re.compile(
     r"[\s-]+(?:free|libre)\b"
@@ -149,3 +175,21 @@ def find_health_words(*texts: str | None) -> HealthWords:
                     if not _negated(part[:m.start()], part[m.end():]):
                         found.add(original[a + m.start():a + m.end()].strip().lower())
     return HealthWords(sorted(injury), sorted(illness))
+
+
+def has_warning_sign(*texts: str | None) -> bool:
+    """Does a note report chest pain, tightness or pressure, fainting, palpitations, or breathlessness at rest?
+
+    Not a diagnosis and never stored as a status: it only decides that the day's advice is WARNING_SIGN_MESSAGE."""
+    for text in texts:
+        plain = _plain(text or "")
+        start = 0
+        for end in [*(m.start() for m in _BREAK.finditer(plain)), len(plain)]:
+            part = plain[start:end]
+            for m in _SIGN_RE.finditer(part):
+                after = part[m.end():]
+                # "chest pain is gone" still counts here
+                if not _negated(part[:m.start()], "" if _GONE.search(after) else after):
+                    return True
+            start = end
+    return False
