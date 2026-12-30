@@ -349,7 +349,7 @@ interface WatchLogStep { i: number; k: string; n?: string; s: number; dist?: num
 const orNull = (v: unknown): number | null => num(v) ?? null;
 const planned = (v: unknown, actual: unknown) => orNull(v) ?? orNull(actual);
 
-/** A mark on a log (`payload.mark`): "test" = never counts (load, station times, last, trend, BEST);
+/** A mark on a log (`payload.mark`): "test" = a try-out of the app or the watch, never a fitness test (those are training and count): never counts (load, station times, last, trend, BEST);
  *  "no_times" = the load counts, the station times do not. */
 export type LogMark = "test" | "no_times";
 

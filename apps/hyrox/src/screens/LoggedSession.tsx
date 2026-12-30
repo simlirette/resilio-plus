@@ -32,7 +32,7 @@ function Head({ l }: { l: SessionLog }) {
   );
 }
 
-/** What the watch cannot be asked to change later: the effort, and "this was a test". Saved at once, like the run's note. */
+/** What the watch cannot be asked to change later: the effort, and "App test, don't count" (trying the app or the watch, never a fitness test). Saved at once, like the run's note. */
 function WatchFixes({ l }: { l: SessionLog }) {
   const { save } = useApp();
   const test = l.payload.mark === "test";
@@ -50,9 +50,9 @@ function WatchFixes({ l }: { l: SessionLog }) {
       </div>
       <button className="switch-row" aria-pressed={test} onClick={() => save(setMark(l, test ? null : "test", new Date().toISOString()))}>
         <span className="trk"><span className="knob" /></span>
-        <span style={{ flex: 1 }}>This was a test</span>
+        <span style={{ flex: 1 }}>{"App test, don't count"}</span>
       </button>
-      <span className="empty-note">{test ? "A test counts for nothing: no load, no station times."
+      <span className="empty-note">{test ? "Not counted: no load, no station times."
         : counts ? "Load and station times count." : "The load counts. The station times don't: they include walking."}</span>
     </>
   );

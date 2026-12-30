@@ -247,7 +247,7 @@ export interface LogPayload {
   splits?: RunLap[];
   /** Per-step results from the watch (source = watch): i = step index, s = seconds. */
   steps?: WatchStep[];
-  /** "test" = never counts (load, station times, last, trend, BEST); "no_times" = only the station times do not count. */
+  /** "test" = a try-out of the app or the watch, never a fitness test (those are training and count): never counts (load, station times, last, trend, BEST); "no_times" = only the station times do not count. */
   mark?: "test" | "no_times";
   /** Finish sheet: how it felt, body areas when there was pain (undefined = no pain), and whether the flag was set for the athlete. */
   feel?: Feel;

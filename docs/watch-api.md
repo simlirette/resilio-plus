@@ -75,6 +75,9 @@ Aim for ≤ 3 KB, hard cap 4 KB. Over the aim: drop `ls` and the names of `rox` 
 A choice per session: `roxzone: true` in the planned session (race simulations and tests). The server then puts a `rox` step between two exercises:
 never first, last or after a rest. Off: no `rox` step; station times include the walk, so they never count for last, trend or BEST.
 
+`payload.mark` on a log (set by the phone or the coach, never by the watch): `test` = a try-out of the app or the watch, counts for nothing. A fitness
+test is training, never marked: its load and station times count. `no_times` = the load counts, the station times do not.
+
 ## POST /functions/v1/watch-log
 
 Body, JSON:

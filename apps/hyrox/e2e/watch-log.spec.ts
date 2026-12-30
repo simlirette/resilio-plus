@@ -27,11 +27,11 @@ test("effort and test mark on a watch session", async ({ page }) => {
   await expect(d.getByText("they include walking")).toBeVisible();
   await d.getByRole("button", { name: /^RPE 6,/ }).click();
   await expect(d.getByRole("button", { name: /^RPE 6,/ })).toHaveAttribute("aria-pressed", "true");
-  await d.getByRole("button", { name: "This was a test" }).click();
-  await expect(d.getByText("A test counts for nothing")).toBeVisible();
+  await d.getByRole("button", { name: "App test, don't count" }).click();
+  await expect(d.getByText("Not counted: no load, no station times")).toBeVisible();
   await expect.poll(async () => { const r = await stored(); return [r.rpe, r.payload.mark, r.source, r.rid, r.payload.steps.length]; }).toEqual([6, "test", "watch", "e2e-1", 2]);
   await shot(page, "watch-session", true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await d.getByRole("button", { name: "This was a test" }).click();
+  await d.getByRole("button", { name: "App test, don't count" }).click();
   await expect.poll(async () => "mark" in (await stored()).payload).toBe(false);
 });

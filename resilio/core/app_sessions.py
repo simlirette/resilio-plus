@@ -11,7 +11,7 @@ stored Hevy workouts, so a Strava upload that arrives late replaces the app's se
 A HYROX session from the watch is also in Strava (the watch uploads it), as a nameless workout. The Strava copy is
 found by time and keeps its duration and heart rate; the watch gives the type and the effort (``app_session`` on the
 activity keeps Strava's own values, so nothing is lost when the log changes). No copy: the session is written like
-the others. A log marked ``test`` counts for nothing, its Strava copy neither.
+the others. A log marked ``test`` (trying the app or the watch, never a fitness test) counts for nothing, its Strava copy neither.
 
 Times: Strava's ``start_time`` is the athlete's local clock (marked UTC), its ``created_at`` the real UTC start; the
 app, the watch and Hevy store real UTC. The local clock of a moment comes from the athlete's zones
@@ -55,7 +55,7 @@ class AppSession(BaseModel):
     rpe: Optional[int] = None
     sport: str
     source: str = "app"  # "app" | "hevy" | "watch"
-    test: bool = False  # marked as a test: counts for nothing
+    test: bool = False  # marked as an app test: counts for nothing
 
 
 class AppNote(BaseModel):
