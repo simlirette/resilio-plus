@@ -1,7 +1,7 @@
 // GET /functions/v1/watch-plan: the next 3 days for the Garmin watch (docs/watch-api.md).
 // verify_jwt = false (config.jsonc): the watch sends X-Watch-Token, checked against watch_tokens.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { handlePlan, lastBySteps, resultsFromLog, type HyroxPayload, type PlanDeps, type PlannedRow, type ResultLog } from "../_shared/watch.ts";
+import { handlePlan, lastBySteps, resultsFromLog, zoneAt, type HyroxPayload, type PlanDeps, type PlannedRow, type ResultLog, type ZoneChange } from "../_shared/watch.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -18,9 +18,10 @@ Deno.serve(async (req) => {
       return data ?? null;
     },
     async touch(id) { await db.from("watch_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", id); },
-    async timezone(a) {
-      const { data } = await db.from("athletes").select("timezone").eq("id", a).maybeSingle();
-      return (data as { timezone?: string } | null)?.timezone ?? "Europe/Prague";
+    async timezone(a, atMs) {
+      const { data } = await db.from("athletes").select("timezone,time_zones").eq("id", a).maybeSingle();
+      const z = data as { timezone?: string; time_zones?: ZoneChange[] | null } | null;
+      return zoneAt(z?.time_zones, z?.timezone ?? "Europe/Prague", atMs);
     },
     async sessionsInRange(a, from, to) {
       const { data, error } = await db.from("plan_sessions").select(cols).eq("athlete_id", a).gte("date", from).lte("date", to);
