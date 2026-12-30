@@ -1,5 +1,6 @@
 // Profile tab (docs/design/hyrox-ui/scores, phase 2): five tabs, the rows, each edit window (save, cancel, failed save),
-// connections (mocked function), Garmin connect / disconnect, the watch window, nothing overflowing at 375 and 390 px.
+// connections (mocked function), Garmin connect / disconnect, Polar and Strava sign-in and disconnect (phase 4, part C),
+// the page the phone comes back to, the watch window, nothing overflowing at 375 and 390 px.
 // Profile and weight rows are written to the local stack and removed after (local secret key only).
 import { expect, test, type Page } from "@playwright/test";
 import { rest, shot, signIn } from "./stack";
@@ -151,7 +152,7 @@ test("Polar problem, Strava not connected, the watch window", async ({ page }) =
   await row(page, "Polar").click();
   const p = page.getByRole("dialog", { name: "Polar" });
   await expect(p.getByText("Polar stopped sending data 2 days ago.")).toBeVisible();
-  await expect(p.getByRole("button", { name: /SIGN IN AGAIN|Disconnect/ })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "SIGN IN AGAIN" })).toBeVisible(); // part C
   await shot(page, "profile-09-polar");
   await page.keyboard.press("Escape");
   await row(page, "HYROX watch app").click();
@@ -213,6 +214,56 @@ test("Garmin key expired: Problem, the handoff's words, a new key can be pasted"
   const g = page.getByRole("dialog", { name: "Garmin" });
   await expect(g.getByText("Your Garmin key has expired. Create a new one.")).toBeVisible();
   await expect(g.getByLabel("Garmin key")).toBeVisible();
+});
+
+test("Polar: Disconnect asks once and keeps the nights; CONNECT then opens Polar's page", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await page.route("https://flow.polar.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<h1>Polar sign-in</h1>" }));
+  await open(page, undefined, (b) => {
+    sent.push(b);
+    if (b.action === "disconnect") return { status: 200, json: { polar: NONE } };
+    return { status: 200, json: { url: "https://flow.polar.com/oauth2/authorization?response_type=code&state=abc" } };
+  });
+  await row(page, "Polar").click();
+  const p = page.getByRole("dialog", { name: "Polar" });
+  await expect(p.getByText("Disconnecting keeps the nights already saved.")).toBeVisible();
+  await expect(p.getByRole("button", { name: "SIGN IN AGAIN" })).toBeVisible();
+  await p.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(p.getByText("Disconnect Polar? Your saved nights stay. Sleep and Recovery wait until you sign in again.")).toBeVisible();
+  await p.getByRole("button", { name: "KEEP POLAR" }).click();
+  expect(sent).toHaveLength(0);
+  await p.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await p.getByRole("button", { name: "DISCONNECT", exact: true }).click();
+  await expect(p.getByText("Polar isn't connected yet.")).toBeVisible();
+  await expect(row(page, "Polar")).toContainText("Not connected");
+  expect(sent).toEqual([{ action: "disconnect", provider: "polar" }]);
+  await p.getByRole("button", { name: "CONNECT POLAR" }).click();
+  await expect(page).toHaveURL(/^https:\/\/flow\.polar\.com\/oauth2\/authorization/);
+  const origin = new URL(test.info().project.use.baseURL ?? "http://127.0.0.1").origin;
+  expect(sent[1]).toEqual({ action: "signin_url", provider: "polar", return_to: origin });
+});
+
+test("Strava: the server's own words when sign-in isn't set up; the button comes back", async ({ page }) => {
+  await open(page, CONNS(NONE, NONE), () => ({ status: 503, json: { error: "not_configured", message: "Strava sign-in is not set up on the server yet." } }));
+  await row(page, "Strava").click();
+  const st = page.getByRole("dialog", { name: "Strava" });
+  await expect(st.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0);
+  await st.getByRole("button", { name: "CONNECT STRAVA" }).click();
+  await expect(st.getByRole("alert")).toHaveText("Strava sign-in is not set up on the server yet.");
+  await expect(st.getByRole("button", { name: "CONNECT STRAVA" })).toBeEnabled();
+});
+
+test("the page the phone comes back to needs no login and says what happened", async ({ page }) => {
+  await page.goto("/?signin=polar&result=ok");
+  await expect(page.getByRole("heading", { name: "Polar is connected." })).toBeVisible();
+  await expect(page.getByText("You can go back to the app.")).toBeVisible();
+  await shot(page, "profile-11-signin-ok");
+  await page.goto("/?signin=strava&result=scope");
+  await expect(page.getByRole("heading", { name: "Strava needs access to your activities." })).toBeVisible();
+  await shot(page, "profile-12-signin-scope");
+  await page.getByRole("link", { name: "CONTINUE HERE" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: "Strava needs access to your activities." })).toHaveCount(0);
 });
 
 for (const width of [375, 390]) {

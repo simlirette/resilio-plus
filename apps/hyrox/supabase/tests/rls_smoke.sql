@@ -61,7 +61,16 @@ do $$ begin
     raise exception 'FAIL: provider whoop accepted';
   exception when check_violation then null;
   end;
+  -- sign-in states (part C): only a SHA-256 hex is accepted, never a raw state
+  begin
+    insert into public.oauth_states (state_hash, athlete_id, provider, return_to, expires_at)
+      values ('raw-state-value', '11111111-0000-4000-8000-000000000001', 'polar', 'https://hyrox-theta.vercel.app', now());
+    raise exception 'FAIL: a raw state accepted';
+  exception when check_violation then null;
+  end;
 end $$;
+insert into public.oauth_states (state_hash, athlete_id, provider, return_to, expires_at)
+  values (repeat('a', 64), '11111111-0000-4000-8000-000000000001', 'strava', 'https://hyrox-theta.vercel.app', now() + interval '10 minutes');
 
 -- ---- as athlete A ----
 set local role authenticated;
@@ -166,6 +175,17 @@ do $$ begin
   begin
     insert into public.provider_keys (athlete_id, provider, secret) values ('11111111-0000-4000-8000-000000000001', 'garmin', 'x');
     raise exception 'FAIL: athlete can write provider_keys';
+  exception when insufficient_privilege then null;
+  end;
+  -- sign-in states (part C): server only, own rows included
+  begin
+    perform 1 from public.oauth_states;
+    raise exception 'FAIL: athlete can read oauth_states';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.oauth_states set used_at = null;
+    raise exception 'FAIL: athlete can write oauth_states';
   exception when insufficient_privilege then null;
   end;
   begin

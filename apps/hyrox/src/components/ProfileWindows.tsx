@@ -1,10 +1,11 @@
-// Profile windows (scores handoff 06-09): edit Age, Body weight, Training week, Injuries; Polar, Strava and watch status.
+// Profile windows (scores handoff 06-10): edit Age, Body weight, Training week, Injuries; Polar and Strava status and
+// sign-in (phase 4, part C), Garmin key, watch codes.
 // SAVE writes, closes and updates the row; X closes without saving; a failed save keeps what was typed.
 import { useState } from "react";
 import type { Conn } from "../../supabase/functions/_shared/connections";
 import {
-  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, ageOn, cleanInjury, garminWindow, parseBirthday, parseWeight, polarWindow, stepMinutes,
-  stravaWindow, toggleDay, validateWeek, weightText, type Day, type Place, type ProfileRow, type WeightUnit,
+  DAYS, DAY_LETTER, DEFAULT_SESSION, INJURY_MAX, PLACE_LABEL, ageOn, cleanInjury, garminWindow, parseBirthday, parseWeight, polarWindow, signinActions, stepMinutes,
+  stravaWindow, type SigninProvider, toggleDay, validateWeek, weightText, type Day, type Place, type ProfileRow, type WeightUnit,
 } from "../lib/profile";
 import type { WatchCode } from "../lib/watchcodes";
 import WatchCodes from "./WatchCodes";
@@ -166,22 +167,71 @@ function Gives({ rows }: { rows: [string, string][] }) {
   );
 }
 
-export function PolarWindow({ c, now, onClose }: { c: Conn | null; now: Date; onClose: () => void }) {
+type Done = { ok: true } | { ok: false; message: string };
+export interface SigninProps {
+  /** Opens the provider's sign-in page (the app leaves for it); a message when the address can't be had. */
+  signIn: () => Promise<Done>;
+  disconnect: () => Promise<Done>;
+}
+
+/** SIGN IN AGAIN (or CONNECT) and a Disconnect that asks once (screen 09). The phone signs in on the provider's page;
+ *  the token goes to the server, never to the app. */
+function Signin({ p, c, signIn, disconnect }: { p: SigninProvider; c: Conn } & SigninProps) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [sure, setSure] = useState(false);
+  const a = signinActions(p, c);
+  const go = async () => {
+    setBusy(true); setErr("");
+    const r = await signIn();
+    if (!r.ok) { setErr(r.message); setBusy(false); } // ok: the phone is on the provider's page now
+  };
+  const remove = async () => {
+    setBusy(true); setErr("");
+    const r = await disconnect();
+    if (!r.ok) setErr(r.message);
+    setSure(false); setBusy(false);
+  };
+  return (
+    <div className="pf-foot pf-signin">
+      {err && <span className="pf-err" role="alert">{err}</span>}
+      {sure && a.confirm ? (
+        <div className="pf-confirm" role="group" aria-label={`Disconnect ${p === "polar" ? "Polar" : "Strava"}?`}>
+          <span className="pf-line">{a.confirm}</span>
+          <button className="btn-1 pf-save" disabled={busy} onClick={() => void remove()}>{busy ? "DISCONNECTING…" : "DISCONNECT"}</button>
+          <button className="btn-2 pf-save" disabled={busy} onClick={() => setSure(false)}>{a.keep}</button>
+        </div>
+      ) : (
+        <>
+          {a.note && <span className="pf-note">{a.note}</span>}
+          <button className={`${c.state === "none" ? "btn-1" : "btn-2"} pf-save`} disabled={busy} onClick={() => void go()}>
+            {busy ? "OPENING…" : a.button}
+          </button>
+          {a.confirm && <button className="pf-textbtn" disabled={busy} onClick={() => setSure(true)}>Disconnect</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function PolarWindow({ c, now, onClose, ...act }: { c: Conn | null; now: Date; onClose: () => void } & SigninProps) {
   const w = c ? polarWindow(c, now) : { status: "—", line: "Could not check Polar. Are you online?" };
   return (
     <WindowSheet title="Polar" onClose={onClose}>
       <div className="pf-status"><span className="h">{w.status}</span><span className="l">{w.line}</span></div>
       <Gives rows={[["Sleep score and stages", "Sleep"], ["Heart rhythm (HRV)", "Recovery"], ["Sleeping heart rate", "Recovery"]]} />
+      {c && <Signin p="polar" c={c} {...act} />}
     </WindowSheet>
   );
 }
 
-export function StravaWindow({ c, onClose }: { c: Conn | null; onClose: () => void }) {
+export function StravaWindow({ c, onClose, ...act }: { c: Conn | null; onClose: () => void } & SigninProps) {
   const w = c ? stravaWindow(c) : { status: "—", line: "Could not check Strava. Are you online?" };
   return (
     <WindowSheet title="Strava" onClose={onClose}>
       <div className="pf-status"><span className="h">{w.status}</span><span className="l">{w.line}</span></div>
       <Gives rows={[["Your finished runs", "Log"]]} />
+      {c && <Signin p="strava" c={c} {...act} />}
     </WindowSheet>
   );
 }

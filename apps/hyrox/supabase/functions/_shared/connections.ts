@@ -1,5 +1,5 @@
 // `connections` Edge Function core (docs/design/hyrox-ui/scores/phase-2-profile.md, phase-4-connections.md): the status
-// of the athlete's links to Polar, Strava and Garmin for the Profile tab, and the routing of the Garmin actions. Pure: no Deno or Supabase imports, tested under Vitest with fakes.
+// of the athlete's links to Polar, Strava and Garmin for the Profile tab, and the routing of the actions (Garmin key; Polar and Strava sign-in). Pure: no Deno or Supabase imports, tested under Vitest with fakes.
 // The answer never holds a token, a user id or a raw error.
 
 export type ConnState = "connected" | "problem" | "none";
@@ -40,15 +40,22 @@ export async function connectionStatus(req: { action?: unknown } | null, deps: C
 }
 
 type Out = { status: number; body: unknown };
-/** The function's actions: status, garmin_connect ({ key }), garmin_disconnect. */
+type Req = { action?: unknown; key?: unknown; provider?: unknown; return_to?: unknown };
+/** The function's actions: status, garmin_connect ({ key }), garmin_disconnect, and (part C) signin_url
+ *  ({ provider, return_to }) and disconnect ({ provider }) for Polar and Strava. */
 export async function handleConnections(
-  req: { action?: unknown; key?: unknown } | null, deps: ConnectionDeps,
-  garmin: { connect: (req: { key?: unknown }) => Promise<Out>; disconnect: () => Promise<Out> },
+  req: Req | null, deps: ConnectionDeps,
+  acts: {
+    connect: (req: { key?: unknown }) => Promise<Out>; disconnect: () => Promise<Out>;
+    signin?: (req: Req) => Promise<Out>; providerDisconnect?: (req: Req) => Promise<Out>;
+  },
 ): Promise<Out> {
   switch (req?.action) {
     case "status": return connectionStatus(req, deps);
-    case "garmin_connect": return garmin.connect(req as { key?: unknown });
-    case "garmin_disconnect": return garmin.disconnect();
-    default: return { status: 400, body: { error: "bad_request", message: "Unknown action." } };
+    case "garmin_connect": return acts.connect(req as { key?: unknown });
+    case "garmin_disconnect": return acts.disconnect();
+    case "signin_url": if (acts.signin) return acts.signin(req!); break;
+    case "disconnect": if (acts.providerDisconnect) return acts.providerDisconnect(req!); break;
   }
+  return { status: 400, body: { error: "bad_request", message: "Unknown action." } };
 }

@@ -92,7 +92,7 @@ describe("runWellness", () => {
     const out = await runWellness({}, deps({ fetch: http({ ...ok, "/v3/users/sleep": { status: 401 } }) }, st), { privileged: false });
     const b = out.body as { sources: Record<string, { ok: boolean; error?: string }> };
     expect(b.sources.polar.ok).toBe(false);
-    expect(b.sources.polar.error).toContain("reconnect");
+    expect(b.sources.polar.error).toContain("sign in again in the app");
     expect(b.sources.intervals.ok).toBe(true);
     expect(st.s.raw.every((r) => r.source === "intervals")).toBe(true);
     expect(st.s.state.find((x) => x.source === "polar")!.last_error).toContain("auth");

@@ -64,4 +64,15 @@ describe("connections: actions", () => {
     expect((await handleConnections({ action: "strava_disconnect" }, deps({}), garmin)).status).toBe(400);
     expect((await handleConnections(null, deps({}), garmin)).status).toBe(400);
   });
+  it("routes signin_url and disconnect (Polar and Strava sign-in, part C) with the whole request", async () => {
+    const acts = {
+      ...garmin,
+      signin: async (b: unknown) => ({ status: 200, body: { url: "https://x", got: b } }),
+      providerDisconnect: async (b: unknown) => ({ status: 200, body: { got: b } }),
+    };
+    expect(await handleConnections({ action: "signin_url", provider: "polar", return_to: "o" } as never, deps({}), acts))
+      .toEqual({ status: 200, body: { url: "https://x", got: { action: "signin_url", provider: "polar", return_to: "o" } } });
+    expect(await handleConnections({ action: "disconnect", provider: "strava" } as never, deps({}), acts))
+      .toEqual({ status: 200, body: { got: { action: "disconnect", provider: "strava" } } });
+  });
 });

@@ -206,7 +206,7 @@ export const POLAR_API = "https://www.polaraccesslink.com/v3";
 export const INTERVALS_API = "https://intervals.icu/api/v1";
 export const THROTTLE_MS = 15 * 60e3;
 const INTERVALS_DAYS = 15;
-const RECONNECT = "reconnect with `resilio polar auth url`";
+const RECONNECT = "sign in again in the app (Profile → Polar) or with `resilio polar auth url`";
 
 export interface StateRow { source: Source; last_attempt_at: string | null; last_success_at: string | null; last_error: string | null }
 export interface DayRow { day: string; vals: Vals; src: Record<string, Source>; rejected: Record<string, Rejection[]>; resolved_at: string }

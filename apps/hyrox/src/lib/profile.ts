@@ -180,3 +180,36 @@ export function garminWindow(c: Conn): { status: string; line: string; askKey: b
 export function stravaWindow(c: Conn): { status: string; line: string } {
   return { status: STATUS[c.state], line: c.state === "none" ? "Strava isn't connected yet." : "Your finished runs come from Strava." };
 }
+
+/** Polar and Strava sign-in from the app (phase 4, part C). */
+export type SigninProvider = "polar" | "strava";
+const PNAME: Record<SigninProvider, string> = { polar: "Polar", strava: "Strava" };
+const KEEPS: Record<SigninProvider, { note: string; confirm: string }> = {
+  polar: { note: "Disconnecting keeps the nights already saved.",
+    confirm: "Disconnect Polar? Your saved nights stay. Sleep and Recovery wait until you sign in again." },
+  strava: { note: "Disconnecting keeps the runs already saved.",
+    confirm: "Disconnect Strava? Your saved runs stay. Your coach can't read new runs until you sign in again." },
+};
+
+/** The window's buttons: CONNECT when there is no token; SIGN IN AGAIN and a disconnect that asks once otherwise. */
+export function signinActions(p: SigninProvider, c: Conn): { button: string; note: string | null; confirm: string | null; keep: string | null } {
+  if (c.state === "none") return { button: `CONNECT ${PNAME[p].toUpperCase()}`, note: null, confirm: null, keep: null };
+  return { button: "SIGN IN AGAIN", ...KEEPS[p], keep: `KEEP ${PNAME[p].toUpperCase()}` };
+}
+
+/** The page the phone comes back to after the provider (`?signin=<provider>&result=<code>`); null = no sign-in. */
+export function signinPage(search: string): { title: string; line: string } | null {
+  const q = new URLSearchParams(search);
+  const p = q.get("signin");
+  if (p === null) return null;
+  const name = p === "polar" || p === "strava" ? PNAME[p] : null;
+  const failed = { title: name ? `Could not connect ${name}.` : "Could not finish the sign-in.", line: "Nothing changed. Try again from the app." };
+  if (!name) return failed;
+  switch (q.get("result")) {
+    case "ok": return { title: `${name} is connected.`, line: "You can go back to the app." };
+    case "scope": return { title: "Strava needs access to your activities.", line: "Nothing was saved. Sign in again from the app and leave every box ticked." };
+    case "cancelled": return { title: "Sign-in cancelled.", line: "Nothing changed. You can go back to the app." };
+    case "expired": return { title: "This sign-in link has expired.", line: "Start again from the app." };
+    default: return failed;
+  }
+}
