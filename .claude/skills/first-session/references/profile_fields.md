@@ -59,6 +59,11 @@ Command: resilio profile set --max-hr 199
 **How to gather**: Natural conversation
 **Example**: `resilio profile set --resting-hr 52`
 
+### threshold-hr (integer, optional)
+**What**: Threshold heart rate from a test (30 min alone, average of the last 20 min). Wins over max-hr for every zone
+**How to gather**: Only from a test or a lab; never estimate it. Must be below max-hr
+**Example**: `resilio profile set --threshold-hr 178`
+
 ---
 
 ## Training Constraints

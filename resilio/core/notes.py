@@ -19,6 +19,7 @@ from qualitative reasoning (Claude Code with athlete context).
 from datetime import datetime, timezone
 from typing import Optional
 
+from resilio.core.hr_zones import percent_of_max
 from resilio.schemas.activity import (
     AnalysisResult,
     NormalizedActivity,
@@ -175,6 +176,9 @@ def estimate_rpe(
             if athlete_profile and athlete_profile.vital_signs
             else None,
             duration_minutes=activity.duration_seconds // 60,
+            athlete_threshold_hr=athlete_profile.vital_signs.threshold_hr
+            if athlete_profile and athlete_profile.vital_signs
+            else None,
         )
         if hr_estimate:
             estimates.append(hr_estimate)
@@ -224,9 +228,12 @@ def estimate_rpe_from_hr(
     max_hr_activity: Optional[int],
     athlete_max_hr: Optional[int],
     duration_minutes: int,
+    athlete_threshold_hr: Optional[int] = None,
 ) -> Optional[RPEEstimate]:
     """
     Derive RPE from heart rate data using max HR zones.
+
+    A stored threshold heart rate wins over the max: it counts as 90 % on the scale below.
 
     Max HR % zones:
        - < 60% max HR: RPE 2 (very easy)
@@ -252,16 +259,16 @@ def estimate_rpe_from_hr(
         max_hr_activity: Max HR reached during activity
         athlete_max_hr: Athlete's known max HR
         duration_minutes: Activity duration
+        athlete_threshold_hr: Athlete's known threshold HR
 
     Returns:
         RPE estimate or None if insufficient data
     """
     # Determine max HR to use
     max_hr = athlete_max_hr or max_hr_activity
-    if not max_hr:
+    hr_percent_max = percent_of_max(average_hr, max_hr, athlete_threshold_hr)
+    if hr_percent_max is None:
         return None
-
-    hr_percent_max = (average_hr / max_hr) * 100
 
     # Improved thresholds (less aggressive than original)
     # Based on typical LTHR ~88-92% of max HR for trained athletes
@@ -284,7 +291,12 @@ def estimate_rpe_from_hr(
         base_rpe = 9  # Anaerobic/maximal
 
     confidence = "medium"  # Max HR% is proxy, higher variability
-    reasoning = f"HR {average_hr} = {hr_percent_max:.0f}% of max ({max_hr})"
+    if athlete_threshold_hr:
+        reasoning = (
+            f"HR {average_hr} = {average_hr / athlete_threshold_hr * 100:.0f}% of threshold ({athlete_threshold_hr})"
+        )
+    else:
+        reasoning = f"HR {average_hr} = {hr_percent_max:.0f}% of max ({max_hr})"
 
     # Duration adjustment: cumulative fatigue for long steady efforts (Foster-style session RPE,
     # Banister load: recovery demand scales supra-linearly with duration for endurance events).

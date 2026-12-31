@@ -138,6 +138,7 @@ resilio week               # Now includes plan details automatically
 ```bash
 resilio week
 resilio profile get
+resilio profile set --threshold-hr 178   # from a test; wins over max HR for every zone
 resilio plan week --next
 resilio goal set --type 10k --date 2026-06-01 --time 00:45:00
 resilio approvals status

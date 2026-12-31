@@ -80,22 +80,26 @@ resilio vdot paces --vdot 55 --unit min_per_mile
   "data": {
     "vdot": 48,
     "unit": "min_per_km",
-    "easy_pace_range": [306, 330],
-    "marathon_pace_range": [258, 270],
-    "threshold_pace_range": [240, 252],
-    "interval_pace_range": [216, 228],
-    "repetition_pace_range": [192, 204]
+    "easy_pace_range": [317, 341],
+    "marathon_pace_range": [275, 287],
+    "threshold_pace_range": [258, 270],
+    "interval_pace_range": [238, 248],
+    "repetition_pace_range": [219, 231]
   }
 }
 ```
 
 **Pace zones explained:**
 
-- **E (Easy)**: Recovery runs, aerobic base building (5:06-5:30/km for VDOT 48)
-- **M (Marathon)**: Marathon race pace (4:18-4:30/km)
-- **T (Threshold)**: Lactate threshold, "comfortably hard" (4:00-4:12/km)
-- **I (Interval)**: VO2max intervals, hard repeats (3:36-3:48/km)
-- **R (Repetition)**: Speed work, very hard repeats (3:12-3:24/km)
+- **E (Easy)**: Recovery runs, aerobic base building (5:17-5:41/km for VDOT 48; 64-70 % of VDOT)
+- **M (Marathon)**: Marathon race pace (4:35-4:47/km)
+- **T (Threshold)**: Lactate threshold, "comfortably hard" (4:18-4:30/km; 88 % of VDOT)
+- **I (Interval)**: VO2max intervals, hard repeats (3:58-4:08/km; 95-100 % of VDOT)
+- **R (Repetition)**: Speed work, very hard repeats (3:39-3:51/km; mile race pace)
+
+Levels, race times and paces come from the published Daniels-Gilbert equations (`resilio/core/vdot/tables.py`). A VDOT
+saved before 2027 with the old table is about 1-5 points too low for the same race: work it out again from the race time
+(`resilio profile set-pb` with the same time and date does it for a personal best).
 
 ---
 
@@ -125,10 +129,11 @@ resilio vdot predict --race-type half_marathon --time 1:30:00
     "confidence": "high",
     "predictions": {
       "mile": "6:00",
-      "5k": "20:15",
+      "5k": "20:30",
       "10k": "42:30",
-      "half_marathon": "1:32:45",
-      "marathon": "3:14:20"
+      "15k": "1:05:23",
+      "half_marathon": "1:34:09",
+      "marathon": "3:15:59"
     }
   }
 }

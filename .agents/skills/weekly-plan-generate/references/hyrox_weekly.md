@@ -27,6 +27,10 @@ not count in `target_volume_km`. Methodology: `docs/coaching/hyrox_methodology.m
 }
 ```
 
+`roxzone` (optional, true / false): the watch times the walk between exercises as its own step. Leave it out for
+`full_sim` / `half_sim` (on by itself); set `true` on a test session. Normal sessions stay off: their watch station
+times include walking and never count.
+
 **Warm-up and cool-down are items, not notes.** Every HYROX session has `warmup` (before the
 rounds) and `cooldown` (after) lists, shown as the WARM-UP and COOL-DOWN sections of the app's
 HYROX workout screen. Item fields: `title` (required), `duration_seconds`, `distance_m`, `reps`,

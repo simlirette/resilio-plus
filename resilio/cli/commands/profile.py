@@ -28,6 +28,9 @@ def profile_create_command(
     age: Optional[int] = typer.Option(None, "--age", help="Age in years"),
     max_hr: Optional[int] = typer.Option(None, "--max-hr", help="Maximum heart rate"),
     resting_hr: Optional[int] = typer.Option(None, "--resting-hr", help="Resting heart rate"),
+    threshold_hr: Optional[int] = typer.Option(
+        None, "--threshold-hr", help="Threshold heart rate from a test; wins over the max for every zone"
+    ),
     run_priority: str = typer.Option(
         "equal",
         "--run-priority",
@@ -118,6 +121,7 @@ def profile_create_command(
         age=age,
         max_hr=max_hr,
         resting_hr=resting_hr,
+        threshold_hr=threshold_hr,
         running_priority=run_priority,
         conflict_policy=conflict_policy,
         min_run_days=min_run_days,
@@ -182,6 +186,9 @@ def profile_set_command(
     ),
     max_hr: Optional[int] = typer.Option(None, "--max-hr", help="Maximum heart rate"),
     resting_hr: Optional[int] = typer.Option(None, "--resting-hr", help="Resting heart rate"),
+    threshold_hr: Optional[int] = typer.Option(
+        None, "--threshold-hr", help="Threshold heart rate from a test; wins over the max for every zone"
+    ),
     vdot: Optional[int] = typer.Option(None, "--vdot", help="VDOT (running fitness level)"),
     running_experience_years: Optional[float] = typer.Option(None, "--running-experience-years", help="Years of consistent running training"),
     run_priority: Optional[str] = typer.Option(
@@ -238,6 +245,7 @@ def profile_set_command(
     Examples:
         resilio profile set --name "Alex" --age 32
         resilio profile set --max-hr 190 --resting-hr 55
+        resilio profile set --threshold-hr 178
         resilio profile set --vdot 42
         resilio profile set --run-priority primary --primary-sport running
         resilio profile set --conflict-policy ask_each_time
@@ -275,6 +283,8 @@ def profile_set_command(
         fields["max_hr"] = max_hr
     if resting_hr is not None:
         fields["resting_hr"] = resting_hr
+    if threshold_hr is not None:
+        fields["threshold_hr"] = threshold_hr
     if vdot is not None:
         fields["vdot"] = vdot
     if running_experience_years is not None:
@@ -405,6 +415,8 @@ def profile_set_command(
         updated_fields.append("max_hr")
     if resting_hr is not None:
         updated_fields.append("resting_hr")
+    if threshold_hr is not None:
+        updated_fields.append("threshold_hr")
     if vdot is not None:
         updated_fields.append("vdot")
     if running_experience_years is not None:

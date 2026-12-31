@@ -7,7 +7,8 @@ as written. This file adds what changes for a hyrox goal. Methodology: `docs/coa
 
 - `resilio plan create-macro --goal-type hyrox …` uses the 10K-like volume model (HYROX running is
   8 km below threshold; a half-marathon plan would push long runs to ~2 h). Phase split: base 25 %,
-  build 37.5 %, peak 25 %, taper 12.5 % (REF §9.1 16-week template).
+  build 37.5 %, peak 25 %, taper 12.5 % (REF §9.1 16-week template), taper never above 2 weeks (H18): on a
+  long plan the extra weeks go to the base.
 - Keep the 10 %/week progression and recovery weeks exactly as for any plan.
 - **Long run ≤ ~90 min** (H6): add aerobic volume through run frequency or ergs, not a longer long run.
 - **Running ≈ 50 % of weekly training time** (H5), counting runs, strength and HYROX sessions.
