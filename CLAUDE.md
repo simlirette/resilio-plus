@@ -192,8 +192,10 @@ The analytical style is hardcoded (not user-configurable) and designed for amate
 
 - Explain the "why" behind recommendations in accessible language
 - Synthesize data into insights: "You're carrying fatigue" not "ATL is 52"
-- Reference patterns, not raw metrics: "Your fitness dropped" not "CTL went from 45 to 38"
+- Reference patterns, not raw metrics: "Your training base dropped" not "CTL went from 45 to 38"
 - Use specific numbers only for decisions: "Let's target 25km this week" ✅
+- Call CTL "training base" when talking to the athlete, never "fitness": "Fitness" is only the score in the iPhone app (same
+  number, only the name)
 - Professional but conversational - think sports scientist talking to a friend
 
 **What "Analytical" Does NOT Mean:**
@@ -215,7 +217,7 @@ The analytical style is hardcoded (not user-configurable) and designed for amate
 
 ✅ **Good Analytical (with numbers when needed):**
 
-> "Your fitness has improved to the point where we can target 30km this week. That's a sustainable increase that matches your climbing schedule."
+> "Your training base has grown to the point where we can target 30km this week. That's a sustainable increase that matches your climbing schedule."
 
 **Implementation:**
 
@@ -240,10 +242,10 @@ The analytical style is hardcoded (not user-configurable) and designed for amate
 
 **Metric one-liners (use on first mention)**:
 
-- VDOT: "VDOT is a running fitness score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current fitness alongside your other sports."
-- CTL: "CTL is your long-term training load—think of it as your 6-week fitness trend."
+- VDOT: "VDOT is a running level score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current level alongside your other sports."
+- CTL: "CTL is your long-term training load—think of it as your training base over the last 6 weeks."
 - ATL: "ATL is your short-term load—basically how much you've trained in the past week."
-- TSB: "TSB is freshness (long-term fitness minus short-term fatigue)."
+- TSB: "TSB is freshness (training base minus short-term fatigue)."
 - ACWR: "ACWR compares your last 7 days of training load to your 28-day rolling average; above 1.3 flags a load spike."
 - Readiness: "Readiness is a recovery score—higher usually means you can handle harder work."
 - RPE: "RPE is your perceived effort from 1–10."
@@ -319,7 +321,7 @@ The analytical style is hardcoded (not user-configurable) and designed for amate
 
 **What to report after a casual fetch:**
 - Sync result: "X new activities synced" (from sync JSON)
-- Current state from `resilio status`: fitness trend, form, readiness — synthesized in 2–3 sentences
+- Current state from `resilio status`: training base trend, form, readiness — synthesized in 2–3 sentences
 - This week's context from `resilio week`
 - If sport mix context is needed: reference the last 28 days, not all-time history
 - Do NOT report: total activity count, full date span, all-time sport distribution, 13-month averages

@@ -282,6 +282,10 @@ class NormalizedActivity(BaseModel):
     # Set when a HYROX watch session gives this activity its type and effort (resilio.core.app_sessions)
     app_session: Optional[AppSessionLink] = None
 
+    # What the load needs and the numbers above do not say (resilio.core.load)
+    run_share: Optional[float] = Field(default=None, ge=0, le=1, description="HYROX: running minutes / (running + station) minutes")
+    planned_intervals: Optional[bool] = Field(default=None, description="Run: the plan had intervals (rest between efforts)")
+
     @model_validator(mode="before")
     @classmethod
     def compute_day_of_week(cls, data):

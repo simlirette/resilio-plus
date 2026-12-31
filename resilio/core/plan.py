@@ -1105,7 +1105,7 @@ def suggest_volume_adjustment(
 
     # Generate rationale
     rationale = (
-        f"CTL {current_ctl:.0f} indicates {level} level fitness. "
+        f"CTL {current_ctl:.0f} indicates {level} level training base. "
         f"Safe starting range: {start_min:.0f}-{start_max:.0f}km/week. "
         f"Peak target: {peak_min:.0f}-{peak_max:.0f}km/week for {goal_distance_km}km race. "
     )
@@ -1656,13 +1656,13 @@ def _explain_ctl_change(ctl_start: float, ctl_end: float) -> str:
     change = ctl_end - ctl_start
 
     if change > 3:
-        return f"Your aerobic fitness is building nicely (fitness score: {ctl_start:.0f} → {ctl_end:.0f})"
+        return f"Your training base is building nicely (training base: {ctl_start:.0f} → {ctl_end:.0f})"
     elif change > 0:
-        return f"Your aerobic fitness is building steadily (fitness score: {ctl_start:.0f} → {ctl_end:.0f})"
+        return f"Your training base is building steadily (training base: {ctl_start:.0f} → {ctl_end:.0f})"
     elif change > -2:
-        return f"Your fitness is holding steady (fitness score: {ctl_end:.0f})"
+        return f"Your training base is holding steady (training base: {ctl_end:.0f})"
     else:
-        return f"Taking a lighter week to absorb training (fitness score: {ctl_start:.0f} → {ctl_end:.0f})"
+        return f"Taking a lighter week to absorb training (training base: {ctl_start:.0f} → {ctl_end:.0f})"
 
 
 def _explain_tsb(tsb_value: float) -> str:
@@ -1681,7 +1681,7 @@ def _explain_tsb(tsb_value: float) -> str:
     elif tsb_value > -10:
         return f"Good training balance - absorbing workload well (recovery score: {tsb_value:+.0f})"
     elif tsb_value > -20:
-        return f"Building fitness with some fatigue - normal for training (recovery score: {tsb_value:+.0f})"
+        return f"Building your training base with some fatigue - normal for training (recovery score: {tsb_value:+.0f})"
     else:
         return f"High training load - watch for signs of overtraining (recovery score: {tsb_value:+.0f})"
 
@@ -2112,7 +2112,7 @@ You completed **{week_data['actual_volume_km']:.1f} km** of your planned {week_d
     acwr_explanation = _explain_acwr(acwr)
 
     week_summary += f"""
-### Fitness Snapshot
+### Training Load Snapshot
 - {ctl_explanation}
 - {tsb_explanation}
 - {acwr_explanation}

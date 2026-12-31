@@ -135,7 +135,7 @@ resilio guardrails feasible-volume --run-days 2 --max-session-minutes 90 --easy-
 
 ## resilio guardrails safe-volume
 
-Calculate safe weekly volume range based on current fitness (CTL) and goals.
+Calculate safe weekly volume range based on the current training base (CTL) and goals.
 
 **Usage:**
 

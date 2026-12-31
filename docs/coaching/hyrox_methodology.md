@@ -73,8 +73,11 @@ lunges (H16). Technique cues are tier E: starting points, not rules.
 ## 8. Load and volume
 
 - Session load = session RPE × duration (TSS-equivalent) × provisional HYROX multipliers (REF §11):
-  simulation 1.00/0.85, station 0.75/0.70, sled 0.65/0.60, lunge/wall-ball 0.70/0.85, SkiErg 0.85/0.20,
+  running 1.00/1.00, station 0.75/0.70, sled 0.65/0.60, lunge/wall-ball 0.70/0.85, SkiErg 0.85/0.20,
   RowErg 0.90/0.40 (systemic / lower body). Calibrate with real RPE and next-day run quality.
+- A session is weighted by its minutes of running and stations (rest and ROXZONE share in proportion): the watch's
+  times, else the phone's when every run and station has one, else the planned minutes, else half and half when both
+  were done. The planned load (`estimate-load`, `validate-week`) uses the planned minutes, so planned and done compare.
 - Station work adds hard sets to lifting volume (1 per segment per round; secondary muscles 0.5).
   Work also logged in Hevy on the same day counts once.
 - The other exercises of a HYROX app session's blocks (strength moves, drills) reach `lift volume` through

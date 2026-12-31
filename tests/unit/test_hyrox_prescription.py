@@ -226,7 +226,6 @@ def test_non_hyrox_goal_without_sessions_adds_nothing():
 @pytest.mark.parametrize(
     ("kind", "segments", "sport"),
     [
-        ("brick", [seg_run(), seg_st("sled_push", distance_m=50)], "hyrox_sim"),
         ("full_sim", [seg_run()], "hyrox_sim"),
         ("sled_intervals", [seg_st("sled_push", distance_m=50)], "hyrox_sled"),
         ("station_capacity", [seg_st("sandbag_lunges", distance_m=50), seg_st("wall_balls", reps=30)], "hyrox_lunge_wb"),

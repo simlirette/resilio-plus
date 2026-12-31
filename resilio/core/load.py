@@ -17,6 +17,7 @@ The two-channel model enables proper multi-sport training:
 - Lower-body load: Leg impact → gates quality/long runs
 """
 
+import re
 from typing import Optional
 
 from resilio.core.repository import RepositoryIO
@@ -87,6 +88,20 @@ DEFAULT_MULTIPLIERS = {
     SportType.ROW_ERG: (0.90, 0.40),  # legs work, no impact
 }
 
+HYROX_SIM_RUN_SHARE = 0.5  # runs and stations both done, no times and no plan: half and half
+
+
+def hyrox_multipliers(run_share: float, station: Optional[tuple[float, float]] = None) -> tuple[float, float]:
+    """Multipliers of a HYROX session by its minutes: running counts as running, the rest as ``station``."""
+    run, other = DEFAULT_MULTIPLIERS[SportType.RUN], station or DEFAULT_MULTIPLIERS[SportType.HYROX_STATION]
+    return tuple(round(run_share * r + (1 - run_share) * s, 4) for r, s in zip(run, other))
+
+
+RUNNING_SPORTS = {SportType.RUN.value, SportType.TRAIL_RUN.value, SportType.TREADMILL_RUN.value, SportType.TRACK_RUN.value}
+INTERVAL_MIN_RPE = 7
+# "Intervals", "Hill repeats", "Fartlek", "6 x 800 m", "8x400m"
+INTERVAL_NAME = re.compile(r"\b(intervals?|repeats?|fartlek|fractionn\w*)\b|\b\d+\s?[x×]\s?\d", re.IGNORECASE)
+
 
 # ============================================================
 # CORE LOAD CALCULATION
@@ -130,6 +145,11 @@ def compute_load(
         sport_type=activity.sport_type,
         surface_type=activity.surface_type,
     )
+    run_share = activity.run_share
+    if run_share is None and activity.sport_type == SportType.HYROX_SIM.value:
+        run_share = HYROX_SIM_RUN_SHARE
+    if run_share is not None and activity.sport_type in (SportType.HYROX_SIM.value, SportType.HYROX_STATION.value):
+        systemic_mult, lower_body_mult = hyrox_multipliers(run_share)
 
     # Apply adjustments
     adjustments = []
@@ -147,7 +167,7 @@ def compute_load(
 
     # Apply interval adjustment if applicable
     base_effort_au, interval_note = adjust_tss_for_intervals(
-        base_effort_au, session_type, activity
+        base_effort_au, session_type, activity, estimated_rpe
     )
     if interval_note != "No interval adjustment":
         adjustments.append(interval_note)
@@ -228,36 +248,26 @@ def adjust_tss_for_intervals(
     base_tss: float,
     session_type: SessionType,
     activity: NormalizedActivity,
+    rpe: Optional[int] = None,
 ) -> tuple[float, str]:
     """
-    Adjust TSS for interval training to account for recovery periods.
+    Take 15 % off an interval run: its effort is felt in the repetitions, not in the rest between them.
 
-    Traditional TSS calculation assumes continuous effort. Interval training
-    and intermittent activities (like climbing) include recovery periods where
-    intensity drops significantly, reducing the effective physiological stress.
+    Only for a run that really is intervals (athlete, 2026-12-31): its name says so, or the plan had intervals and
+    the effort was hard (the warm-up jog of that day keeps its load). Never for a race, a tempo run or another sport.
 
     Args:
         base_tss: TSS calculated from RPE × duration
         session_type: EASY/MODERATE/QUALITY/RACE
         activity: Activity with name/description for interval detection
+        rpe: Effort of the session (1-10)
 
     Returns:
         Tuple of (adjusted_tss, explanation)
-
-    Detection heuristics:
-    - Keywords: "intervals", "repeats", "x", "reps", "@"
-    - Session type: QUALITY or RACE with high RPE
-    - Workout type: Strava structured workout flag
     """
-    # Check for interval indicators
-    text = f"{activity.name} {activity.description or ''}".lower()
-    interval_keywords = ["interval", "repeat", "rep", "x ", "@ "]
-
-    is_intervals = (
-        any(kw in text for kw in interval_keywords)
-        or activity.workout_type == 3  # Strava "workout" type
-        or (session_type in [SessionType.QUALITY, SessionType.RACE])
-    )
+    named = INTERVAL_NAME.search(f"{activity.name} {activity.description or ''}")
+    planned = activity.planned_intervals and (rpe or 0) >= INTERVAL_MIN_RPE
+    is_intervals = activity.sport_type in RUNNING_SPORTS and activity.workout_type != 1 and bool(named or planned)
 
     if not is_intervals:
         return base_tss, "No interval adjustment"

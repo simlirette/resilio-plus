@@ -31,9 +31,9 @@ resilio status
       "value": 44.2,
       "formatted_value": "44",
       "zone": "recreational",
-      "interpretation": "solid recreational fitness level",
+      "interpretation": "solid recreational training base",
       "trend": "+2 from last week",
-      "explanation": "Your fitness has been building steadily..."
+      "explanation": "Your training base has been building steadily..."
     },
     "atl": {
       "value": 52.1,
@@ -65,7 +65,7 @@ resilio status
 
 **Key Metrics:**
 
-- **CTL** (Chronic Training Load): 42-day fitness
+- **CTL** (Chronic Training Load): the 42-day training base
 - **ATL** (Acute Training Load): 7-day fatigue
 - **TSB** (Training Stress Balance): CTL - ATL, represents form
 - **ACWR** (Acute:Chronic Workload Ratio): Load spike indicator
@@ -194,7 +194,7 @@ See a professional if needed." Give no training advice about it in chat either.
         "message": "Elevated lower-body load from yesterday's climbing"
       }
     ],
-    "rationale": "Your form is good (TSB -8), fitness building (CTL +2). Consider easy warm-up given yesterday's climbing."
+    "rationale": "Your form is good (TSB -8), training base growing (CTL +2). Consider easy warm-up given yesterday's climbing."
   }
 }
 ```

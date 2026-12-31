@@ -12,8 +12,8 @@ def test_today_session_and_next(athlete):
 
 def test_today_rings(athlete):
     rings = {r["name"]: r for r in read_model.today_page(TODAY)["rings"]}
-    assert list(rings) == ["Fitness", "Fatigue", "Form", "Last activity"]
-    assert rings["Fitness"]["raw"] == "10.0"
+    assert list(rings) == ["Training base", "Fatigue", "Form", "Last activity"]
+    assert rings["Training base"]["raw"] == "10.0"
     assert rings["Fatigue"]["score"] == 100
     assert rings["Last activity"]["raw"] == "12 Jan"
 

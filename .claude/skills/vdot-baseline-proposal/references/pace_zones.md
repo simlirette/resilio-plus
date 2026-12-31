@@ -12,12 +12,12 @@ Based on Jack Daniels' _Running Formula_. VDOT represents current running fitnes
 Use in athlete-facing outputs. Do not repeat unless the athlete asks. For multi-sport athletes, add a brief clause tying the metric to total work across running + other sports (e.g., climbing/cycling).
 
 **VDOT explainer (use verbatim)**:
-"VDOT is a running fitness score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current fitness alongside your other sports."
+"VDOT is a running level score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current level alongside your other sports."
 
 **Quick defs (when multiple metrics appear)**:
-- CTL: "CTL is your long-term training load—think of it as your 6-week fitness trend."
+- CTL: "CTL is your long-term training load—think of it as your training base over the last 6 weeks."
 - ATL: "ATL is your short-term load—basically how much you've trained in the past week."
-- TSB: "TSB is freshness (long-term fitness minus short-term fatigue)."
+- TSB: "TSB is freshness (training base minus short-term fatigue)."
 - ACWR: "ACWR compares your last 7 days of training load to your 28-day rolling average; above 1.3 flags a load spike."
 - Readiness: "Readiness is a recovery score—higher usually means you can handle harder work."
 - RPE: "RPE is your perceived effort from 1–10."

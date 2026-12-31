@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable, Optional
 from pydantic import BaseModel, Field
 
 from resilio.core.hyrox import data
-from resilio.core.load import calculate_base_effort_tss, get_multipliers
+from resilio.core.load import calculate_base_effort_tss, get_multipliers, hyrox_multipliers
 from resilio.schemas.hyrox import HyroxSession, HyroxTrainingBlock
 
 # ------------------------------------------------------------------ constants (sourced)
@@ -161,8 +161,26 @@ def session_sport(session: HyroxSession) -> str:
     return "hyrox_lunge_wb" if stations and eccentric * 2 >= len(stations) else "hyrox_station"
 
 
+def planned_run_share(session: HyroxSession) -> float:
+    """Running minutes / (running + station) minutes of the plan. Stations without a time get what is left of the
+    session after warm-up, cool-down and rest."""
+    run = session_run_minutes(session)
+    others = [s for s in session.segments if _v(s.segment_type) != "run"]
+    if not run or not others:
+        return 1.0 if run else 0.0
+    if all(s.duration_seconds for s in others):
+        work = run + sum(s.duration_seconds for s in others) * session.rounds / 60
+    else:
+        aside = sum(i.duration_seconds or 0 for i in [*session.warmup, *session.cooldown])
+        aside += sum(s.rest_after_seconds or 0 for s in session.segments) * session.rounds
+        aside += (session.rest_between_rounds_seconds or 0) * (session.rounds - 1)
+        work = session.duration_minutes - aside / 60
+    return min(1.0, run / work) if work > 0 else 1.0
+
+
 def estimate_session_load(session: HyroxSession) -> dict[str, Any]:
-    """Session RPE × duration (TSS-equivalent) × the provisional HYROX multipliers (REF §11)."""
+    """Session RPE × duration (TSS-equivalent) × the provisional HYROX multipliers (REF §11), weighted by the
+    planned minutes of running and stations like the load of a done session (resilio.core.load)."""
     base = calculate_base_effort_tss(session.target_rpe, session.duration_minutes)
     if _v(session.kind) == "erg_threshold":
         segs = _stations(session)
@@ -174,7 +192,9 @@ def estimate_session_load(session: HyroxSession) -> dict[str, Any]:
         else:
             sysm, low = get_multipliers("row_erg")
     else:
-        sysm, low = get_multipliers(session_sport(session))
+        sport = session_sport(session)
+        station = get_multipliers("hyrox_station" if sport == "hyrox_sim" else sport)
+        sysm, low = hyrox_multipliers(planned_run_share(session), station)
     return {"systemic_au": round(base * sysm, 1), "lower_body_au": round(base * low, 1),
             "sport_type": session_sport(session)}
 

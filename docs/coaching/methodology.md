@@ -19,7 +19,7 @@ Comprehensive guide to the training principles, metrics, and methodologies used 
 
 **Definition**: 42-day exponentially weighted average of daily training load
 
-**Represents**: "Fitness" - your aerobic base and training capacity
+**Represents**: "Training base" - your aerobic base and training capacity
 
 | CTL Value | Zone         | Interpretation                   | When to Use             |
 | --------- | ------------ | -------------------------------- | ----------------------- |
@@ -33,10 +33,10 @@ Comprehensive guide to the training principles, metrics, and methodologies used 
 
 **Use for**:
 
-- Assess overall fitness level
+- Assess the overall training base
 - Set volume baselines for training plans
 - Understand training capacity
-- Track long-term fitness trends
+- Track the long-term training base
 
 **Calculation**:
 
@@ -72,7 +72,7 @@ ATL_today = ATL_yesterday + (today_load - ATL_yesterday) / 7
 
 **Definition**: CTL - ATL
 
-**Represents**: "Form" - the balance between fitness and fatigue
+**Represents**: "Form" - the balance between training base and fatigue
 
 | TSB Range   | State            | Interpretation                     | When to Use                         |
 | ---------- | ---------------- | ---------------------------------- | ----------------------------------- |
@@ -90,7 +90,7 @@ ATL_today = ATL_yesterday + (today_load - ATL_yesterday) / 7
 - Decide when to rest vs push
 - Time your peak for race day
 
-**Key insight**: You can't be fit and fresh simultaneously. Training drives TSB negative (fatigue > fitness), rest brings it positive (fitness > fatigue).
+**Key insight**: You can't be fit and fresh simultaneously. Training drives TSB negative (fatigue > training base), rest brings it positive (training base > fatigue).
 
 ---
 
@@ -185,6 +185,10 @@ lower_body_load_au = base_effort_au × lower_body_multiplier
 ```
 
 Example: 60 min at RPE 3 (easy) ≈ 42 AU; 60 min at RPE 8 (threshold) = 100 AU.
+
+An **interval run** gets 15 % off its base effort (its RPE is felt in the repetitions, not in the rest). Only a run that
+really is intervals: its name says so ("6 x 800 m", "intervals", "repeats", "fartlek"), or the plan had intervals that day
+and the effort was 7 or more. Races, tempo runs, gym, HYROX and other sports keep their full load.
 
 ### Sport Multipliers Table
 
@@ -516,7 +520,7 @@ Claude Code: understands intent, uses toolkit to coach
     │
     ▼
 Claude Code: reasons with full context
-    - Metrics show: CTL 44 (solid fitness), TSB -8 (productive zone), ACWR 1.3 (caution)
+    - Metrics show: CTL 44 (solid training base), TSB -8 (productive zone), ACWR 1.3 (caution)
     - Triggers: ACWR elevated, lower-body load high yesterday (climbing)
     - Memories: "Athlete climbs Tuesdays", "Knee history: sensitive after 18km+"
     - Risk: Moderate (heuristic index)
