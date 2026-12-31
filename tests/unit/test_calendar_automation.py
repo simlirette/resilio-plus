@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -119,6 +120,10 @@ def test_plan_populate_automatically_syncs_approved_week(monkeypatch, tmp_path):
         weekly_approval=SimpleNamespace(
             week_number=2,
             approved_file=str(payload_path),
+            file_sha256=hashlib.sha256(payload_path.read_bytes()).hexdigest(),
+            used_at=None,
+            anyway=[],
+            note=None,
         )
     )
     calendar_sync = MagicMock(
@@ -132,8 +137,10 @@ def test_plan_populate_automatically_syncs_approved_week(monkeypatch, tmp_path):
     monkeypatch.setattr(
         plan_commands,
         "populate_plan_workouts",
-        lambda _weeks: {"weeks": [{"week_number": 2}]},
+        lambda _weeks, **_kw: {"weeks": [{"week_number": 2}]},
     )
+    monkeypatch.setattr(plan_commands, "_validate_weekly_plan_file", lambda *_a, **_k: {"is_valid": True})
+    monkeypatch.setattr("resilio.core.state.save_approval_state", lambda _state: None)
     monkeypatch.setattr(plan_commands, "sync_current_plan", calendar_sync)
 
     result = runner.invoke(

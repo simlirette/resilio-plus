@@ -56,11 +56,16 @@ resilio plan validate-week --file <APPROVED_FILE>
 If validation fails (exit code ≠ 0), include the full error output in a blocking
 checklist. Do NOT attempt to fix the JSON — return the error to the coach.
 
+A stop the athlete accepted in chat ("do it anyway") is recorded in the approval: it shows in `data.done_anyway`
+and as a warning, not as an error. Never add one yourself.
+
 **Step 3 — Apply:**
 ```bash
 resilio plan populate --from-json <APPROVED_FILE> --validate
 ```
 If this fails (exit code ≠ 0), include the full error output in a blocking checklist.
+"The file was changed after the approval" or "already used": never approve it yourself, return it to the coach
+(the athlete sees the week again and approves again).
 Google Calendar is off by default (the app shows the plan): `data.calendar_sync` then says
 `ok: true, enabled: false` and there is nothing to report. When it is on, check
 `data.calendar_sync.ok` in the response. If it is `false`, the plan is already

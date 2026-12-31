@@ -194,16 +194,18 @@ class WeeklyProgressionValidation(BaseModel):
 
 
 class LongRunValidation(BaseModel):
-    """Validation of long run against weekly volume and duration limits."""
+    """Validation of a long run against the longest recent run and the duration limit."""
 
     long_run_km: float = Field(..., description="Long run distance")
     long_run_duration_minutes: int = Field(..., description="Long run duration")
     weekly_volume_km: float = Field(..., description="Total weekly volume")
 
-    # Percentage of weekly volume check
+    # Share of the week: information, never a violation (athlete's decision 2026-12-31)
     pct_of_weekly: float = Field(..., description="Long run as % of weekly volume")
     pct_limit: float = Field(default=30.0, description="Safe percentage limit")
-    pct_ok: bool = Field(..., description="Whether percentage is safe")
+    pct_ok: bool = Field(..., description="Whether the share is within pct_limit (information only)")
+
+    longest_recent_km: Optional[float] = Field(default=None, description="Longest run of the last 30 days")
 
     # Duration check (Daniels: max 2.5 hours for most runners)
     duration_limit_minutes: int = Field(default=150, description="Duration limit (150 min)")

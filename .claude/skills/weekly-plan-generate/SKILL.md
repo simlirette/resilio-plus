@@ -369,13 +369,21 @@ resilio plan validate-week --file /tmp/weekly_plan_w<week>.json
 
 This checks:
 
-- Sum-to-target (workouts sum to target_volume_km)
-- Required fields present
-- Date alignment (within week boundaries)
-- No duplicate days
-- Guardrails (quality limits, volume progression, 80/20, etc.)
+- The file: required fields, sum = target_volume_km, dates inside the week, date and weekday match
+- **Stops** (`data.stops`, the week cannot be saved): km more than 10 % **and** more than 3 km above the plan's
+  week; more hard runs than the plan's hints allow; 3 hard running days in a row; an "easy" run at marathon pace or
+  faster; a run on a day off; two runs on one date; a stop of the gym or
+  other session rules; a check that crashed
+- **Warnings** (`data.warnings`): other km differences with the plan; 2 hard days in a row; easy run faster than the
+  easy zone; a run more than 10 % longer than the longest of the last 30 days, or above 2 h 30; a big step up from the
+  km really run; load jump (ACWR); low readiness; sessions missed last week; a session list the file
+  leaves out (the saved sessions stay; `[]` removes them)
 
-If validation fails, fix the issues and re-validate.
+It does not check 80/20 or the interval structure (step 8).
+
+If validation fails, fix the week and re-validate. Never accept a stop yourself: if you think a stop is the right
+choice for this week, return it (id + text) and your reason to the main agent, who asks the athlete. Return every
+warning about the runs, the load and missed sessions too: the athlete must hear them in plain words.
 
 **Before proceeding**, verify your JSON:
 

@@ -47,7 +47,7 @@ AUTO_RUNS = REPO / "data" / "plans" / "auto_runs"
 STANDING_NOTE = "standing approval – automated run"
 VOLUME_TOLERANCE = 0.10
 SYSTEMIC_TOLERANCE = 0.10
-ACWR_LIMIT = 1.5
+ACWR_LIMIT = 1.5  # above: a note for the coach, never a stop (athlete's decision 2026-12-31)
 MISSED_LIMIT = 0.5
 QUALITY_TYPES = {"tempo", "intervals", "fartlek", "race", "strides"}
 HINT_TYPE_MAP = {"strides_only": "strides", "threshold": "tempo", "vo2max": "intervals"}
@@ -165,6 +165,12 @@ def find_week(plan: dict, start: date) -> Optional[dict]:
         if str(week.get("start_date")) == start.isoformat():
             return week
     return None
+
+
+def macro_km(week: dict) -> float:
+    """The macro plan's km of a week, also after a saved week changed its target."""
+    changed = week.get("macro_volume_km")
+    return float((week.get("target_volume_km") if changed is None else changed) or 0)
 
 
 def target_monday(run_date: date) -> date:
@@ -452,13 +458,13 @@ def cmd_precheck(args: argparse.Namespace) -> int:
             "week_number": target.get("week_number"),
             "phase": target.get("phase"),
             "is_recovery_week": target.get("is_recovery_week"),
-            "macro_target_volume_km": target.get("target_volume_km"),
+            "macro_target_volume_km": macro_km(target),
             "macro_target_systemic_load_au": target.get("target_systemic_load_au"),
             "workout_structure_hints": norm(target.get("workout_structure_hints")),
             "already_populated": bool(target.get("workouts") or target.get("strength_sessions") or target.get("hyrox_sessions")),
             "allowed_volume_km": [
-                round((target.get("target_volume_km") or 0) * (1 - VOLUME_TOLERANCE), 1),
-                round((target.get("target_volume_km") or 0) * (1 + VOLUME_TOLERANCE), 1),
+                round(macro_km(target) * (1 - VOLUME_TOLERANCE), 1),
+                round(macro_km(target) * (1 + VOLUME_TOLERANCE), 1),
             ],
         }
         if ctx["target_week"]["already_populated"]:
@@ -474,7 +480,7 @@ def cmd_precheck(args: argparse.Namespace) -> int:
     if acwr is None:
         notes.append("ACWR unavailable from current metrics.")
     elif acwr > ACWR_LIMIT:
-        blockers.append(f"ACWR {acwr:.2f} is above {ACWR_LIMIT}")
+        notes.append(f"Load jump (not a blocker): ACWR {acwr:.2f} is above {ACWR_LIMIT}")
 
     # 4. what the athlete logged in the app last week: missed / flagged sessions and notes
     app = app_signals(monday - timedelta(days=7), run_date)
@@ -585,15 +591,15 @@ def check_week(file_path: Path, ctx: dict) -> dict[str, Any]:
     ):
         violations.append("workout_structure_hints differ from the macro week (copy them verbatim)")
 
-    macro_km = float(macro_week.get("target_volume_km") or 0)
+    target_km = macro_km(macro_week)
     planned_km = float(week.get("target_volume_km") or 0)
     run_km = round(sum(float(w.get("distance_km") or 0) for w in week.get("workouts") or []), 2)
-    summary.update({"macro_target_km": macro_km, "planned_target_km": planned_km, "planned_run_km": run_km})
-    if macro_km > 0:
-        delta = (planned_km - macro_km) / macro_km
+    summary.update({"macro_target_km": target_km, "planned_target_km": planned_km, "planned_run_km": run_km})
+    if target_km > 0:
+        delta = (planned_km - target_km) / target_km
         summary["volume_delta_pct"] = round(delta * 100, 1)
         if abs(delta) > VOLUME_TOLERANCE + 1e-9:
-            violations.append(f"Volume {planned_km} km is {delta * 100:+.1f}% vs macro {macro_km} km (limit +-10%)")
+            violations.append(f"Volume {planned_km} km is {delta * 100:+.1f}% vs macro {target_km} km (limit +-10%)")
     elif planned_km > 0:
         violations.append(f"Macro target is 0 km but the week plans {planned_km} km")
     if abs(run_km - planned_km) > 0.1:
@@ -650,6 +656,8 @@ def check_week(file_path: Path, ctx: dict) -> dict[str, Any]:
         violations.append(f"validate-week failed: {validation['message']}")
         for err in errors[:10]:
             violations.append(f"  - {err.get('message', err) if isinstance(err, dict) else err}")
+    for item in vdata.get("done_anyway") or []:
+        violations.append(f"Accepted in chat only, not possible in this run: {item.get('stop')}")
     for warn in (vdata.get("warnings") or [])[:20]:
         warnings.append(warn.get("message", str(warn)) if isinstance(warn, dict) else str(warn))
 
@@ -750,12 +758,13 @@ def audit(ctx: dict, run_dir: Path) -> dict[str, Any]:
         else:
             approved = json.loads(Path(approval["file"]).read_text(encoding="utf-8"))["weeks"][0]
             applied = weeks_after.get(target_no) or {}
-            km_applied = round(sum(float(w.get("distance_km") or 0) for w in applied.get("workouts") or []), 1)
-            km_approved = round(sum(float(w.get("distance_km") or 0) for w in approved.get("workouts") or []), 1)
+            from resilio.core.week_checks import same_sessions
+
             if not applied.get("workouts") and approved.get("workouts"):
                 problems.append(f"Week {target_no} has no workouts after apply")
-            elif km_applied != km_approved or len(applied.get("workouts") or []) != len(approved.get("workouts") or []):
-                problems.append(f"Applied week {target_no} differs from the approved JSON")
+            else:
+                problems.extend(f"Applied week {target_no} differs from the approved JSON: {p}"
+                                for p in same_sessions(approved, applied))
             for key in FROZEN_WEEK_KEYS:
                 if norm(applied.get(key)) != norm(weeks_before.get(target_no, {}).get(key)):
                     problems.append(f"Week {target_no} {key} changed")

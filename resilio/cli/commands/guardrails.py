@@ -6,6 +6,7 @@ validate long runs, calculate safe volume ranges, and generate recovery protocol
 for breaks, races, and illness.
 """
 
+from datetime import date
 from typing import Optional
 
 import typer
@@ -23,6 +24,7 @@ from resilio.api.guardrails import (
     analyze_weekly_progression_context,
     suggest_weekly_target,
 )
+from resilio.api.week_checks import recent_running
 from resilio.cli.errors import api_result_to_envelope, get_exit_code_from_envelope
 from resilio.cli.output import output_json
 
@@ -367,7 +369,7 @@ def long_run_command(
     pct_limit: float = typer.Option(
         30.0,
         "--pct-limit",
-        help="Percentage limit (default 30%)"
+        help="Share of the week pct_ok reports on (default 30%); information only"
     ),
     duration_limit: Optional[int] = typer.Option(
         None,
@@ -375,18 +377,19 @@ def long_run_command(
         help="Duration limit in minutes (default: profile max or 150)"
     ),
 ) -> None:
-    """Validate long run against weekly volume and duration limits.
+    """Validate a long run against your longest recent run and the duration limit.
 
-    Daniels/Pfitzinger guidelines:
-    - Long run ≤ 25-30% of weekly volume
+    - At most 10 % longer than the longest run of the last 30 days (read from the synced activities)
     - Long run ≤ 2.5 hours (150 minutes) for most runners
+    - The share of the week (pct_of_weekly) is information, never a violation
 
     Examples:
         resilio guardrails long-run --distance 18.0 --duration 135 --weekly-volume 50.0
         resilio guardrails long-run --distance 15.0 --duration 120 --weekly-volume 50.0 --pct-limit 30
 
     Returns:
-        - pct_ok: Whether percentage is within limit
+        - pct_ok: Whether the share of the week is within the limit (information only)
+        - longest_recent_km: Longest run of the last 30 days
         - duration_ok: Whether duration is within limit
         - violations: List of specific violations with recommendations
     """
@@ -409,6 +412,7 @@ def long_run_command(
         weekly_volume_km=weekly_volume,
         pct_limit=pct_limit,
         duration_limit_minutes=resolved_duration_limit,
+        longest_recent_km=recent_running(date.today())[0],
     )
 
     # Build success message

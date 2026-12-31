@@ -262,7 +262,7 @@ resilio dates validate --date 2026-01-20 --must-be monday
       `target_km` set in macro hints)
 - [ ] Cross-week quality boundary checked (no Monday quality if last Sunday was RPE ≥ 6)
 - [ ] Quality volume validated: T≤10%, I≤8%, R≤5%
-- [ ] Long run validated: ≤30% of weekly volume, ≤150 min
+- [ ] Long run validated: at most 10 % longer than the longest run of the last 30 days, ≤150 min
 - [ ] Multi-sport load calculated (if applicable)
 - [ ] 80/20 intensity distribution: ~80% easy, ~20% quality
 - [ ] Quality sessions spaced 48h apart (across all sports)

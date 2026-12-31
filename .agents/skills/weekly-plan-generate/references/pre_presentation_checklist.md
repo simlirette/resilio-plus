@@ -7,7 +7,8 @@
 - [ ] Used `suggest-run-count` recommendation (or documented override)
 - [ ] Workout count in JSON matches suggest-run-count output
 - [ ] Volume sum = target_volume_km (±0.1km tolerance)
-- [ ] No duplicate days, all within week boundaries
+- [ ] One run per date, date and weekday match, all within week boundaries
+- [ ] Warnings of `validate-week` returned to the main agent
 - [ ] Weather advisory context reviewed (`resilio weather week`) and reflected in workout notes
 
 ## Validation Commands

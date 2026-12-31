@@ -276,12 +276,12 @@ resilio guardrails progression --previous 40 --current 48
 
 ### Caps
 - **Duration**: ≤2.5 hours (injury prevention)
-- **% of weekly volume**: ≤25-30%
+- **Longest recent run**: at most 10 % longer than the longest run of the last 30 days (warning above)
 - **Frequency**: Once per week (7 days recovery)
 
 **Command**:
 ```bash
-resilio guardrails long-run --duration 150 --weekly-volume 60 --pct-limit 30
+resilio guardrails long-run --distance 18 --duration 135 --weekly-volume 60
 ```
 
 ### Buildup

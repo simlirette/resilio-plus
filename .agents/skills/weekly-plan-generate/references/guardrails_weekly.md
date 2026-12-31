@@ -93,37 +93,24 @@ resilio guardrails quality-volume --t-pace 6.0 --i-pace 4.0 --r-pace 2.0 --weekl
 
 **Exception**: Marathon-specific training may approach 3 hours, but with caution
 
-### Percentage Limit
-**≤25-30% of weekly volume**
+### Longest Recent Run
+**At most 10 % longer than the longest run of the last 30 days** (any run of the week; a warning, not a stop)
 
-**Rationale**:
-- Prevents one run from dominating the week
-- Ensures balanced load distribution
-- Reduces injury risk from single excessive session
-
-**Example**:
-- 50 km/week → long run ≤12.5-15 km (25-30%)
-- 70 km/week → long run ≤17.5-21 km (25-30%)
+**Rationale**: one run much longer than what the legs know is the injury risk. The share of the week is only
+information: with few runs a week a normal long run is easily above 30 %.
 
 ### Validation
 ```bash
-resilio guardrails long-run --duration 150 --weekly-volume 60 --pct-limit 30
+resilio guardrails long-run --distance 18 --duration 135 --weekly-volume 60
 ```
 
 **Returns**:
-- `pct_ok`: Boolean (within percentage limit)
+- `longest_recent_km`: longest run of the last 30 days
+- `pct_of_weekly`, `pct_ok`: share of the week (information only)
 - `duration_ok`: Boolean (within time limit)
 - `violations`: Specific issues + recommendations
 
-### Enforcement
-- Weekly check during plan design
-- Adjust long run duration or increase weekly volume
-- Taper: Long run can be higher % (40-50%) as volume drops
-
-**Example violation**:
-- 40 km week with 18 km long run (45%) → VIOLATION
-- Solution A: Increase weekly volume to 60 km (18 km = 30%)
-- Solution B: Reduce long run to 12 km (30% of 40 km)
+`plan validate-week` runs the same check on the whole week.
 
 ---
 

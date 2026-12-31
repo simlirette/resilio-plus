@@ -124,7 +124,7 @@ def test_hyrox_athlete_end_to_end(repo, capsys):
     adh = cli("hyrox", "adherence", "--week", 1)["data"]
     rows = {r["kind"]: r for r in adh["sessions"]}
     assert rows["brick"]["match"] == "exact" and rows["brick"]["activity_id"] == "e2e_brick"
-    assert rows["technique"]["status"] in {"matched", "missing"}
+    assert rows["technique"]["status"] in {"matched", "missed"}
 
     from resilio.api.hyrox import completed_station_sets, week_hyrox_sessions
 

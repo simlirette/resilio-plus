@@ -57,7 +57,8 @@ weekly time (H5). Deloads align with the running recovery weeks.
 ## 6. Weekly rules (enforced by `plan validate-week`)
 
 ≤ 3 HYROX sessions/week (H7) · no key run within 48 h after heavy lunges or ≥ 75 wall balls (H10) ·
-same-day sessions ≥ 6 h apart, 3 h minimum (H8) · sled-only work is not a leg day (H11) · explosive
+same-day sessions ≥ 6 h apart, 3 h minimum (H8; up to 15 min of station practice right after a run, or an erg
+right after the gym, is one session) · sled-only work is not a leg day (H11) · explosive
 work apart from long aerobic work (H9) · ≤ 2 hard sessions incl. bricks · ≤ 1 full sim per block and
 ≥ 14 days before the race (H17) · taper −40–60 % (H18) · ACWR > 1.3: cut HYROX first (H25) ·
 knee/tendon complaint: cut lunges and BBJ first (H19) · lunge standard before race day (H15).

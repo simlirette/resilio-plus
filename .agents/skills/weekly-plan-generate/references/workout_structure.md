@@ -351,11 +351,10 @@ M-pace segments in long runs are described in `notes` rather than `intervals` ar
 - Easy runs: 37.0 km @ 6:00/km = 222min easy
 - Total: ~34min quality (10%), ~294min easy (90%) ✓
 
-### Long Run Cap (≤30% of Weekly Volume)
+### Long Run Cap
 
-Use **total `distance_km`** of long run, not work-only:
-- 50 km/week → long run ≤ 15 km
-- 60 km/week → long run ≤ 18 km
+Use **total `distance_km`** of the long run, not work-only: at most 10 % longer than the longest run of the
+last 30 days (longest 12 km → up to 13.2 km), and at most 2 h 30.
 
 ---
 

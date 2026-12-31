@@ -6,6 +6,7 @@ weekly progression (10% rule), and long run limits.
 """
 
 from typing import Optional, Tuple
+from resilio.core.week_checks import LONGER_RUN_FACTOR
 from resilio.schemas.guardrails import (
     QualityVolumeValidation,
     WeeklyProgressionValidation,
@@ -490,20 +491,22 @@ def validate_long_run_limits(
     weekly_volume_km: float,
     pct_limit: float = 30.0,
     duration_limit_minutes: int = 150,
+    longest_recent_km: Optional[float] = None,
 ) -> LongRunValidation:
     """
-    Validate long run against weekly volume and duration limits.
+    Validate a long run against the longest recent run and the duration limit.
 
-    Daniels/Pfitzinger guidelines:
-    - Long run ≤ 25-30% of weekly volume
+    - At most 10 % longer than the longest run of the last 30 days
     - Long run ≤ 2.5 hours (150 minutes) for most runners
+    - The share of the week is reported, never a violation
 
     Args:
         long_run_km: Long run distance in km
         long_run_duration_minutes: Expected long run duration
         weekly_volume_km: Total weekly volume
-        pct_limit: Percentage limit (default 30%)
+        pct_limit: Share of the week that pct_ok reports on (default 30%)
         duration_limit_minutes: Duration limit (default 150 min)
+        longest_recent_km: Longest run of the last 30 days; None or 0 = not compared
 
     Returns:
         LongRunValidation with checks and violations
@@ -520,22 +523,19 @@ def validate_long_run_limits(
     pct_of_weekly = (long_run_km / weekly_volume_km * 100) if weekly_volume_km > 0 else 0
     pct_ok = pct_of_weekly <= pct_limit
 
-    if not pct_ok:
-        safe_max_km = weekly_volume_km * (pct_limit / 100)
+    if longest_recent_km and long_run_km > longest_recent_km * LONGER_RUN_FACTOR + 0.05:
+        safe_max_km = longest_recent_km * LONGER_RUN_FACTOR
         violations.append(
             Violation(
-                type="LONG_RUN_EXCEEDS_WEEKLY_PCT",
+                type="RUN_LONGER_THAN_RECENT",
                 severity=ViolationSeverity.MODERATE,
                 message=(
-                    f"Long run ({long_run_km:.0f}km) is {pct_of_weekly:.0f}% of weekly volume "
-                    f"(safe max: {pct_limit:.0f}%)"
+                    f"Long run ({long_run_km:g}km) is more than 10% longer than the longest run "
+                    f"of the last 30 days ({longest_recent_km:g}km)"
                 ),
-                current_value=pct_of_weekly,
-                limit_value=pct_limit,
-                recommendation=(
-                    f"Reduce long run to {safe_max_km:.0f}km or "
-                    f"increase weekly volume to {long_run_km / (pct_limit / 100):.0f}km"
-                ),
+                current_value=long_run_km,
+                limit_value=round(safe_max_km, 1),
+                recommendation=f"Keep it at {safe_max_km:.1f}km or less",
             )
         )
 
@@ -567,10 +567,11 @@ def validate_long_run_limits(
         pct_of_weekly=pct_of_weekly,
         pct_limit=pct_limit,
         pct_ok=pct_ok,
+        longest_recent_km=longest_recent_km,
         duration_limit_minutes=duration_limit_minutes,
         duration_ok=duration_ok,
         violations=violations,
-        overall_ok=pct_ok and duration_ok,
+        overall_ok=not violations,
     )
 
 

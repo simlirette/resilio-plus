@@ -321,27 +321,29 @@ def validate_long_run_limits(
     weekly_volume_km: float,
     pct_limit: float = 30.0,
     duration_limit_minutes: int = 150,
+    longest_recent_km: Optional[float] = None,
 ) -> Union[LongRunValidation, GuardrailsError]:
     """
-    Validate long run against weekly volume and duration limits.
+    Validate a long run against the longest recent run and the duration limit.
 
-    Daniels/Pfitzinger guidelines:
-    - Long run ≤ 25-30% of weekly volume
+    - At most 10 % longer than the longest run of the last 30 days
     - Long run ≤ 2.5 hours (150 minutes) for most runners
+    - The share of the week is reported, never a violation
 
     Args:
         long_run_km: Long run distance in km
         long_run_duration_minutes: Expected long run duration
         weekly_volume_km: Total weekly volume
-        pct_limit: Percentage limit (default 30%)
+        pct_limit: Share of the week that pct_ok reports on (default 30%)
         duration_limit_minutes: Duration limit (default 150 min)
+        longest_recent_km: Longest run of the last 30 days; None or 0 = not compared
 
     Returns:
         LongRunValidation on success, GuardrailsError on failure
 
     Examples:
         >>> validate_long_run_limits(18.0, 135, 50.0)
-        LongRunValidation(pct_ok=False, duration_ok=True, ...)
+        LongRunValidation(pct_ok=False, overall_ok=True, ...)
 
         >>> validate_long_run_limits(15.0, 120, 50.0)
         LongRunValidation(overall_ok=True, violations=[])
@@ -391,6 +393,7 @@ def validate_long_run_limits(
             weekly_volume_km,
             pct_limit,
             duration_limit_minutes,
+            longest_recent_km,
         )
         return result
 
