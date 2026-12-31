@@ -5,6 +5,7 @@ View current plan or regenerate based on goal.
 """
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -492,16 +493,17 @@ def plan_populate_command(
         help="Path to JSON file with weekly workout data"
     ),
     validate: bool = typer.Option(
-        False,
+        True,
         "--validate",
-        help="Validate weekly plan JSON before populating (blocks on errors)"
+        help="Kept for older instructions: the week is always validated before it is saved"
     ),
 ) -> None:
     """Add or update weekly workouts in the training plan.
 
     Merges weeks into the plan: updates existing weeks (same week_number) or
     adds new weeks. Safe to call multiple times - existing weeks are preserved.
-    Requires approval state for the exact weekly JSON payload.
+    Requires an approval of this exact file, not used yet, and a week without stops
+    (`plan validate-week`), except the stops accepted with `approve-week --anyway`.
 
     Progressive workflow:
         resilio plan populate --from-json /tmp/week1.json   # Add week 1
@@ -525,18 +527,6 @@ def plan_populate_command(
           ]
         }
     """
-    # Optional validation gate (reuses same rules as plan validate-week)
-    if validate:
-        is_valid, errors, warnings = _validate_weekly_plan_file(from_json, verbose=False)
-        if not is_valid:
-            envelope = create_error_envelope(
-                error_type="validation",
-                message=f"Weekly plan validation failed: {len(errors)} error(s)",
-                data={"file": from_json, "errors": errors, "warnings": warnings}
-            )
-            output_json(envelope)
-            raise typer.Exit(code=1)
-
     # Validate file exists
     json_path = Path(from_json)
     if not json_path.exists():
@@ -549,10 +539,10 @@ def plan_populate_command(
         raise typer.Exit(code=2)
 
     # Load JSON
+    payload = json_path.read_bytes()
     try:
-        with open(json_path, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-    except json.JSONDecodeError as e:
+        data = json.loads(payload.decode("utf-8"))
+    except ValueError as e:
         envelope = create_error_envelope(
             error_type="validation",
             message=f"Invalid JSON: {str(e)}",
@@ -582,7 +572,8 @@ def plan_populate_command(
         raise typer.Exit(code=5)
 
     # Approval gate: require exact approved weekly JSON file before writing
-    from resilio.core.state import load_approval_state
+    from resilio.core.state import load_approval_state, save_approval_state
+    from resilio.core.week_checks import file_sha256
     from resilio.schemas.repository import RepoError
 
     approval_state = load_approval_state()
@@ -649,14 +640,53 @@ def plan_populate_command(
         output_json(envelope)
         raise typer.Exit(code=5)
 
+    problem = None
+    if approved.used_at:
+        problem = f"This approval was already used on {approved.used_at}: approve the week again"
+    elif not approved.file_sha256:
+        problem = "This approval has no fingerprint of the file: approve the week again"
+    elif approved.file_sha256 != file_sha256(payload):
+        problem = "The file was changed after the approval: show the week again and approve it again"
+    if problem:
+        output_json(create_error_envelope(
+            error_type="validation",
+            message=problem,
+            data={"file": from_json,
+                  "next_steps": "Run: resilio approvals approve-week --week <N> --file <approved_json>"},
+        ))
+        raise typer.Exit(code=5)
+
+    checked = _validate_weekly_plan_file(from_json, accepted={a.id: a.reason for a in approved.anyway})
+    if not checked["is_valid"]:
+        output_json(create_error_envelope(
+            error_type="validation",
+            message=f"Weekly plan validation failed: {len(checked['errors'])} error(s)",
+            data={"file": from_json, **checked},
+        ))
+        raise typer.Exit(code=1)
+
+    # An approval works once: mark it before the save, give it back when nothing was saved
+    approved.used_at = datetime.now(timezone.utc).isoformat()
+    save_error = save_approval_state(approval_state)
+    if save_error:
+        output_json(create_error_envelope(
+            error_type="validation", message=f"Failed to save approvals state: {save_error}",
+            data={"path": getattr(save_error, "path", None)}))
+        raise typer.Exit(code=5)
+
     # Call API
-    result = populate_plan_workouts(weeks_data)
+    result = populate_plan_workouts(weeks_data, done_anyway=checked.get("done_anyway"))
+    if isinstance(result, PlanError):
+        approved.used_at = None
+        save_approval_state(approval_state)
 
     # Convert to envelope
     envelope = api_result_to_envelope(
         result,
         success_message=f"Populated {len(weeks_data)} weeks with workouts",
     )
+    if envelope.ok and checked.get("done_anyway"):
+        envelope.data = {**to_json_serializable(envelope.data), "done_anyway": checked["done_anyway"]}
 
     envelope = _auto_sync_calendar_after_plan_change(
         ctx,
@@ -692,7 +722,9 @@ def plan_validate_week_command(
     1. Syntax check: JSON structure, required fields, date alignment
     2. Semantic check: Guardrails, minimum durations, volume limits
 
-    This unified command automatically runs both checks.
+    This unified command automatically runs both checks. `stops` lists the errors the
+    athlete can accept in chat (`approvals approve-week --anyway "ID=reason"`); the other
+    errors are mistakes in the file. Stops accepted for this exact file count as warnings.
 
     Returns exit code 0 if valid, 1 if errors found.
 
@@ -736,7 +768,7 @@ def plan_validate_week_command(
     # STAGE 2: Semantic validation (guardrails, minimums, etc.)
     from resilio.api.plan import validate_week_plan
 
-    semantic_result = validate_week_plan(weekly_plan_path=file, verbose=verbose)
+    semantic_result = validate_week_plan(weekly_plan_path=file, verbose=verbose, accepted=_accepted_in_chat(json_path))
 
     # Check result type
     if isinstance(semantic_result, PlanError):
@@ -765,7 +797,7 @@ def plan_validate_week_command(
                 "warnings_count": len(all_warnings)
             }
         }
-        for key in ("lifting_planned_volume", "week_planned_load", "hyrox"):
+        for key in ("lifting_planned_volume", "week_planned_load", "hyrox", "done_anyway"):
             if key in semantic_result:
                 result["data"][key] = semantic_result[key]
         print(json_module.dumps(result, indent=2))
@@ -784,7 +816,7 @@ def plan_validate_week_command(
                 "warnings_count": len(all_warnings)
             }
         }
-        for key in ("week_planned_load", "hyrox"):
+        for key in ("stops", "done_anyway", "week_planned_load", "hyrox"):
             if key in semantic_result:
                 result["data"][key] = semantic_result[key]
         print(json_module.dumps(result, indent=2))
@@ -896,6 +928,7 @@ def plan_update_from_command(
     """Update plan from a specific week onwards.
 
     Preserves earlier weeks, replaces weeks from the specified week onwards.
+    Only for weeks without sessions: sessions are saved with approve-week + populate.
     Useful for "replan the rest of the season" scenarios.
 
     JSON Format (array of weeks):
@@ -955,6 +988,15 @@ def plan_update_from_command(
         raise typer.Exit(code=5)
 
     weeks_data = data["weeks"]
+
+    # Sessions are saved one approved week at a time: this command has no approval and no checks
+    if any(w.get(k) for w in weeks_data for k in ("workouts", "strength_sessions", "hyrox_sessions")):
+        output_json(create_error_envelope(
+            error_type="validation",
+            message="update-from only changes weeks without sessions",
+            data={"next_steps": "Save sessions with: resilio approvals approve-week, then resilio plan populate"},
+        ))
+        raise typer.Exit(code=5)
 
     # Call API
     result = update_plan_from_week(week, weeks_data)
@@ -1328,24 +1370,27 @@ def _build_week_message(result: any) -> str:
         return f"{result.week_range}: {len(result.weeks)} weeks retrieved"
 
 
-def _validate_weekly_plan_file(file_path: str, verbose: bool) -> tuple[bool, list[str], list[str]]:
-    """Validate weekly plan JSON file; return (is_valid, errors, warnings)."""
-    # Stage 1: Syntax validation
-    is_syntax_valid, syntax_errors, syntax_warnings = validate_plan_json_structure(file_path, verbose)
+def _accepted_in_chat(path: Path) -> dict[str, str]:
+    """Stops accepted with ``approve-week --anyway`` for exactly this file: {id: reason}."""
+    from resilio.core.state import load_approval_state
+    from resilio.core.week_checks import file_sha256
+
+    approval = getattr(load_approval_state(), "weekly_approval", None)
+    if approval is None or approval.file_sha256 != file_sha256(path.read_bytes()):
+        return {}
+    return {a.id: a.reason for a in approval.anyway}
+
+
+def _validate_weekly_plan_file(file_path: str, accepted: Optional[dict[str, str]] = None) -> dict:
+    """Same checks as validate-week: is_valid, errors, warnings (+ stops, done_anyway when there are some)."""
+    is_syntax_valid, errors, warnings = validate_plan_json_structure(file_path, False)
     if not is_syntax_valid:
-        return False, syntax_errors, syntax_warnings
-
-    # Stage 2: Semantic validation
-    semantic_result = validate_week_plan(weekly_plan_path=file_path, verbose=verbose)
-    if isinstance(semantic_result, PlanError):
-        return False, [semantic_result.message], []
-
-    is_semantic_valid = semantic_result.get("is_valid", False)
-    semantic_errors = semantic_result.get("errors", [])
-    semantic_warnings = semantic_result.get("warnings", [])
-    all_warnings = syntax_warnings + semantic_warnings
-
-    return is_semantic_valid, semantic_errors, all_warnings
+        return {"is_valid": False, "errors": errors, "warnings": warnings}
+    result = validate_week_plan(weekly_plan_path=file_path, accepted=accepted)
+    if isinstance(result, PlanError):
+        return {"is_valid": False, "errors": [result.message], "warnings": []}
+    out = {k: result[k] for k in ("is_valid", "errors", "stops", "done_anyway") if k in result}
+    return {**out, "warnings": warnings + result["warnings"]}
 
 
 @app.command(name="save-review")

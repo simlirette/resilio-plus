@@ -306,10 +306,8 @@ poetry run resilio dates week-boundaries --start 2026-01-20
 
 `resilio plan validate-week --file <json>` checks:
 
-1. **Volume discrepancy**: Sum of workout distances vs target_volume_km
-   - <5%: Acceptable
-   - 5-10%: Warning
-   - >10%: Error
+1. **Volume**: sum of workout distances vs target_volume_km (more than 0.5 km apart = error), and vs the macro
+   plan's week (more than 10 % and more than 3 km above = stop; other differences = warning)
 
 2. **Minimum durations**:
    - Easy runs: ≥5km (or 80% of athlete's typical_easy_distance_km)

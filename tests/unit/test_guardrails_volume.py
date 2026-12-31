@@ -317,20 +317,17 @@ class TestLongRunValidation:
         assert result.duration_ok is True
         assert len(result.violations) == 0
 
-    def test_long_run_exceeds_percentage_limit(self):
-        """Long run exceeding 30% of weekly volume should create violation."""
-        result = validate_long_run_limits(
-            long_run_km=18.0,               # 36% of weekly
-            long_run_duration_minutes=135,  # 2h 15min (ok)
-            weekly_volume_km=50.0,
-        )
+    def test_share_of_the_week_is_only_information(self):
+        """36 % of the week is reported and is no violation (athlete's decision 2026-12-31)."""
+        result = validate_long_run_limits(18.0, 135, 50.0)
+        assert result.pct_of_weekly == 36.0 and result.pct_ok is False
+        assert result.violations == [] and result.overall_ok is True
 
-        assert result.overall_ok is False
-        assert result.pct_ok is False
-        assert result.duration_ok is True
-        assert result.pct_of_weekly == 36.0
-        assert len(result.violations) == 1
-        assert result.violations[0].type == "LONG_RUN_EXCEEDS_WEEKLY_PCT"
+    def test_more_than_ten_percent_longer_than_the_longest_recent_run(self):
+        result = validate_long_run_limits(18.0, 135, 50.0, longest_recent_km=16.0)
+        assert result.overall_ok is False and result.longest_recent_km == 16.0
+        assert [v.type for v in result.violations] == ["RUN_LONGER_THAN_RECENT"]
+        assert validate_long_run_limits(17.6, 135, 50.0, longest_recent_km=16.0).overall_ok is True
 
     def test_long_run_exceeds_duration_limit(self):
         """Long run exceeding 150 minutes should create violation."""
@@ -346,31 +343,9 @@ class TestLongRunValidation:
         assert len(result.violations) == 1
         assert result.violations[0].type == "LONG_RUN_EXCEEDS_DURATION"
 
-    def test_long_run_exceeds_both_limits(self):
-        """Long run exceeding both limits should create two violations."""
-        result = validate_long_run_limits(
-            long_run_km=20.0,               # 40% of weekly (> 30%)
-            long_run_duration_minutes=165,  # 2h 45min (> 150min)
-            weekly_volume_km=50.0,
-        )
-
-        assert result.overall_ok is False
-        assert result.pct_ok is False
-        assert result.duration_ok is False
-        assert len(result.violations) == 2
-
-    def test_custom_percentage_limit(self):
-        """Custom percentage limit (25%) should be applied."""
-        result = validate_long_run_limits(
-            long_run_km=14.0,               # 28% of weekly
-            long_run_duration_minutes=120,
-            weekly_volume_km=50.0,
-            pct_limit=25.0,                 # Custom stricter limit
-        )
-
-        assert result.overall_ok is False
-        assert result.pct_ok is False
-        assert result.pct_limit == 25.0
+    def test_too_long_in_km_and_in_time(self):
+        result = validate_long_run_limits(20.0, 165, 50.0, longest_recent_km=15.0)
+        assert result.overall_ok is False and result.duration_ok is False and len(result.violations) == 2
 
     def test_custom_duration_limit(self):
         """Custom duration limit (180 min) should be applied."""

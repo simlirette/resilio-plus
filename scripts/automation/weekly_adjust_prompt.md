@@ -12,7 +12,8 @@ The launch message gives `MODE` (`dry` or `live`), `RUN_DATE` and `RUN_DIR`.
 The wrapper ran `scripts/automation/weekly_gate.py precheck` before you started:
 Strava sync, `lift sync` (HYROX app logs -> lifting history), a
 snapshot of the plan, what the athlete logged in the HYROX app last week, and every stop
-condition (ACWR, missed sessions, injury/illness/pain notes, macro coverage).
+condition (missed sessions, injury/illness/pain notes, macro coverage). A load jump (ACWR) or low readiness is a
+note, never a reason to block: name it in the summary.
 Read `RUN_DIR/context.json` first. It holds the target week, the macro target, the
 allowed volume range, `blockers`, and `app`.
 
@@ -52,7 +53,7 @@ for `lift suggest-loads` and the next mesocycle, not a load you type; an equipme
   macro intent: no more quality sessions than `workout_structure_hints.quality.max_sessions`,
   only the quality types it lists, `target_systemic_load_au` not above the macro value + 10 %.
 - Loads only from the tools (`lift suggest-loads`); never type a load yourself.
-- `plan validate-week` must pass with no errors.
+- `plan validate-week` must pass with no errors. Accepting a stop (`--anyway`) is only possible in chat.
 - Hevy: never push. The Hevy program stays fixed for the mesocycle.
 
 If you cannot meet a limit, do not stretch it: write the decision as `blocked` and say why.

@@ -104,7 +104,7 @@ resilio guardrails analyze-progression \
 
 ## resilio guardrails long-run
 
-Validate long run against weekly volume (≤30%) and duration limits.
+Validate a long run against the longest run of the last 30 days (at most 10 % longer) and the duration limit.
 
 **Usage:**
 
@@ -112,7 +112,7 @@ Validate long run against weekly volume (≤30%) and duration limits.
 resilio guardrails long-run --distance 18.0 --duration 135 --weekly-volume 50.0
 ```
 
-**Returns:** `pct_ok`, `duration_ok`, `violations[]` with recommendations.
+**Returns:** `longest_recent_km`, `duration_ok`, `violations[]` with recommendations; `pct_of_weekly` and `pct_ok` are information only.
 **Duration default:** profile `max_time_per_session_minutes` if available, otherwise 150 minutes.
 
 ---

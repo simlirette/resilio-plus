@@ -89,7 +89,7 @@
       "category": "Session Placement",
       "condition": "Strength or station work and a run are planned on the same day",
       "action": "Separate them and put the priority session first",
-      "formula_or_value": ">= 6 h apart (3 h absolute minimum); priority session first",
+      "formula_or_value": ">= 6 h apart (3 h absolute minimum); priority session first. Up to 15 min of station practice right after a run, or an erg right after the gym, is part of the same session",
       "priority": "high",
       "confidence": "moderate",
       "source": "Schumann22 (tier B); FTL-Seiler (tier C)",

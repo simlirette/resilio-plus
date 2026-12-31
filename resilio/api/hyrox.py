@@ -318,7 +318,7 @@ def is_hyrox_week(week: dict) -> bool:
     if week.get("hyrox_sessions"):
         return True
     p = _athlete()
-    return not is_hyrox_error(p) and getattr(p.goal, "type", None) == "hyrox"
+    return not is_hyrox_error(p) and getattr(getattr(p, "goal", None), "type", None) == "hyrox"
 
 
 def _lifting_mrv_check():
@@ -371,14 +371,14 @@ def build_week_context(week: dict):
 
 
 def validate_week_hyrox(week: dict) -> dict:
-    """HYROX checks for one week JSON. Never raises."""
+    """HYROX checks for one week JSON. Never raises: a crash is an error, an unchecked week must not look checked."""
     from resilio.core.hyrox.prescription import validate_hyrox_week
 
     try:
         res = validate_hyrox_week(week, build_week_context(week))
-    except Exception as exc:  # defensive: HYROX must never break run validation
-        return {"errors": [], "warnings": [f"HYROX checks skipped: {exc}"], "week_planned_load": {},
-                "station_sets": {}}
+    except Exception as exc:
+        return {"errors": [f"The HYROX checks crashed, the week is not checked: {exc}"], "warnings": [],
+                "week_planned_load": {}, "station_sets": {}}
     return res.model_dump()
 
 

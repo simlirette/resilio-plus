@@ -25,6 +25,8 @@ MAX_HYROX_SESSIONS_PER_WEEK = 3  # H7 / Ketzer26
 WALL_BALL_ECCENTRIC_REPS = 75  # H10
 ECCENTRIC_GAP_DAYS = (1, 2)  # H10: no key run within 48 h after heavy lunges / >= 75 wall balls
 SEPARATION_MIN_H, SEPARATION_TARGET_H = 3, 6  # H8
+SAME_SESSION_STATION_MIN = 15  # station practice this short, right after a run, is part of the run
+RIGHT_AFTER_MIN = 15  # minutes between the end of one and the start of the other
 FULL_SIM_MIN_DAYS_BEFORE_RACE = 14  # H17
 TAPER_DAYS = 14  # H18: last 1-2 weeks
 TAPER_CUT = (0.40, 0.60)  # H18: volume -40-60 %
@@ -576,23 +578,39 @@ def validate_hyrox_week(week: dict, ctx: HyroxContext) -> HyroxValidation:
     return res
 
 
+def _one_session(sess: HyroxSession, what: str, gap_min: float, other_minutes: float) -> bool:
+    """Up to 15 min of station practice right after a run, or an erg right after the gym: one session, H8 is off."""
+    after_end = gap_min - other_minutes
+    if not -5 <= after_end <= RIGHT_AFTER_MIN:  # planned minutes are rounded
+        return False
+    work = [s for s in sess.segments if _v(s.segment_type) != "rest"]
+    if not work or any(_v(s.segment_type) == "run" for s in work):
+        return False
+    if what == "run":
+        return sess.duration_minutes <= SAME_SESSION_STATION_MIN
+    return all(_v(s.station) in ERG_STATIONS for s in work)
+
+
 def _check_separation(sess: HyroxSession, label: str, workouts: list[dict], strength: list[dict],
                       ctx: HyroxContext, res: HyroxValidation) -> None:
     others = []
     for w in workouts:
         if _as_date(w.get("date")) == sess.date:
-            others.append(("run", ctx.run_time_by_day.get(str(sess.date.weekday()))))
+            others.append(("run", ctx.run_time_by_day.get(str(sess.date.weekday())), run_minutes(w)))
     for st in strength:
         if _as_date(st.get("date")) == sess.date:
-            others.append(("strength", st.get("time_of_day") or ctx.strength_time_by_day.get(str(sess.date.weekday()))))
+            others.append(("strength", st.get("time_of_day") or ctx.strength_time_by_day.get(str(sess.date.weekday())),
+                           float(st.get("duration_minutes") or 60)))
     if not others:
         return
     mine = _hours(sess.time_of_day)
-    for what, when in others:
+    for what, when, minutes in others:
         theirs = _hours(when)
         if mine is None or theirs is None:
             res.warnings.append(f"{label}: same day as a {what} session; times missing, cannot check the "
                                 f"{SEPARATION_TARGET_H} h gap (H8)")
+            continue
+        if _one_session(sess, what, (mine - theirs) * 60, minutes):
             continue
         gap = abs(mine - theirs)
         if gap < SEPARATION_MIN_H:
@@ -732,7 +750,7 @@ def adherence(sessions: list[HyroxSession], activities: list[dict]) -> dict[str,
                 best, best_rank = act, rank
         if best is None:
             rows.append({"date": sess.date.isoformat(), "kind": _v(sess.kind), "title": sess.title,
-                         "status": "missing"})
+                         "status": "missed"})
             continue
         used.add(best["id"])
         rows.append({

@@ -74,7 +74,7 @@ More examples:
 |---|---|
 | ≤ 3 HYROX sessions per week (H7) | error |
 | Heavy lunges (≥ race load) or ≥ 75 wall balls: no key run within the next 48 h (H10) | error |
-| Same day as a run or a gym session: < 3 h apart = error; 3–6 h = warning; quality session first (H8) | error/warning |
+| Same day as a run or a gym session: < 3 h apart = error; 3–6 h = warning; quality session first (H8). Not for up to 15 min of station practice right after a run, or an erg right after the gym: that is one session (set `time_of_day`) | error/warning |
 | Full simulation < 14 days before the race, or a 2nd in the block (H17) | error |
 | `target_systemic_load_au` 0 with HYROX sessions | error |
 | Sled-only session the day before a key run: allowed at moderate volume (H11) | warning |

@@ -1330,7 +1330,7 @@ def validate_week(
     Checks:
     - Max quality sessions (≤2-3/week)
     - Hard/easy separation (no back-to-back hard days)
-    - Long run caps (≤30% volume, ≤2.5h)
+    - Long run cap (≤2.5h; vs the longest recent run: core/week_checks.py)
 
     Args:
         week_plan: Week to validate
@@ -1401,22 +1401,8 @@ def validate_week(
 
     # Check long run cap
     long_runs = [w for w in week_plan.workouts if w.workout_type == WorkoutType.LONG_RUN]
-    if long_runs and week_plan.target_volume_km > 0:
+    if long_runs:
         long_run = long_runs[0]
-        long_run_km = long_run.distance_km or (long_run.duration_minutes / 60 * 6)  # Assume 10min/km
-        long_run_pct = (long_run_km / week_plan.target_volume_km) * 100
-
-        if long_run_pct > 30:
-            violations.append(GuardrailViolation(
-                rule="long_run_cap_pct",
-                week=week_plan.week_number,
-                severity="warning",
-                actual=long_run_pct,
-                target=30,
-                message=f"Long run is {long_run_pct:.0f}% of weekly volume (recommended max: 30%)",
-                suggestion=f"Consider shortening long run or increasing weekly volume"
-            ))
-
         if long_run.duration_minutes > 150:  # 2.5 hours
             violations.append(GuardrailViolation(
                 rule="long_run_cap_duration",
@@ -1539,7 +1525,7 @@ def validate_guardrails(
     Checks:
     - 80/20 intensity distribution (for ≥3 run days/week)
     - Max quality sessions (≤2-3/week)
-    - Long run caps (≤30% volume, ≤2.5h)
+    - Long run cap (≤2.5h; vs the longest recent run: core/week_checks.py)
     - ACWR safety (weekly volume changes)
     - Hard/easy separation (no back-to-back hard days)
     - T/I/R volume limits (threshold ≤10%, intervals ≤8%, reps ≤5%)

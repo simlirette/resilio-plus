@@ -288,7 +288,7 @@ Evidence-based training rules provided as **validation tools**. Claude Code deci
 | ---------------------------- | --------------------------------------------- | ----------------------------------------------- | ---------------------------- |
 | 80/20 intensity distribution | ~80% low intensity, ≤20% moderate+high        | Maximizes aerobic development, minimizes injury | ≥3 run days/week             |
 | ACWR safety                  | ACWR > 1.5 = significant load spike           | Load spike indicator (not a prediction)         | M11 detects → Claude decides |
-| Long run caps                | ≤25-30% of weekly run volume, ≤2.5 hours      | Prevents overuse injuries                       | Weekly validation            |
+| Long run caps                | ≤10% longer than the longest of 30 days, ≤2.5 h| Prevents overuse injuries                       | Weekly validation            |
 | Max session duration         | ≤ athlete's `max_time_per_session_minutes`    | Keeps training feasible + respects constraints  | Weekly validation            |
 | Hard/easy separation         | No back-to-back high-intensity (RPE ≥7)       | Recovery between quality sessions               | Across all sports            |
 | T/I/R volume limits          | Threshold ≤10%, Intervals ≤8%, Repetition ≤5% | Prevents excessive intensity                    | Of weekly mileage            |

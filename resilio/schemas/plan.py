@@ -500,6 +500,10 @@ class WeekPlan(BaseModel):
     # Metadata
     is_recovery_week: bool = Field(False, description="Is this a scheduled recovery week?")
     notes: Optional[str] = Field(None, description="Week-level notes or adjustments")
+    macro_volume_km: Optional[float] = Field(
+        None, ge=0, description="The macro plan's km, set at save time when target_volume_km was changed from it")
+    done_anyway: list[dict[str, str]] = Field(
+        default_factory=list, description="Stops the athlete accepted in chat for this week: {stop, reason}")
 
     model_config = ConfigDict(
         use_enum_values=True,
@@ -509,8 +513,12 @@ class WeekPlan(BaseModel):
     @model_serializer(mode="wrap")
     def _omit_empty_hyrox(self, handler):
         data = handler(self)
-        if isinstance(data, dict) and not data.get("hyrox_sessions"):
-            data.pop("hyrox_sessions", None)
+        if isinstance(data, dict):
+            for key in ("hyrox_sessions", "done_anyway"):
+                if not data.get(key):
+                    data.pop(key, None)
+            if data.get("macro_volume_km") is None:
+                data.pop("macro_volume_km", None)
         return data
 
 

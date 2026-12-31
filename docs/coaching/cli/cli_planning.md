@@ -144,13 +144,19 @@ resilio approvals approve-macro
 
 ## resilio approvals approve-week
 
-Record weekly plan approval with the exact JSON file path.
+Record weekly plan approval for this exact file (path + fingerprint). It works for one save: a changed file or a
+second save needs a new approval.
 
 **Usage:**
 
 ```bash
 resilio approvals approve-week --week 1 --file /tmp/weekly_plan_w1.json
+resilio approvals approve-week --week 1 --file /tmp/weekly_plan_w1.json --anyway "3fa91c=Training camp, two free days"
 ```
+
+`--anyway "ID=reason"` (repeat per stop): the athlete accepts one stop of `plan validate-week` in chat, with the
+reason. The id comes from `data.stops`; it changes with the text of the stop, so it never covers another week. The
+stop and the reason are saved with the week (`done_anyway`). Refused with a standing-approval note.
 
 ---
 
@@ -518,7 +524,12 @@ resilio plan populate --from-json /tmp/weekly_plan_w1.json --validate
 
 **Notes:**
 - Safe to call repeatedly; existing weeks are preserved and updated by week_number.
-- Requires weekly approval in `data/state/approvals.json` (set via `resilio approvals approve-week`).
+- Requires weekly approval in `data/state/approvals.json` (set via `resilio approvals approve-week`) of this exact file, not used yet.
+- Always runs the checks of `plan validate-week` first; a stop means nothing is saved.
+- A file without `strength_sessions` / `hyrox_sessions` keeps the saved ones (warning); an empty list removes them.
+- Reads the week back after the save: if it is not the approved week, the old plan is restored.
+- When the week's km differ from the macro plan, the macro km are kept in `macro_volume_km`: the checks and
+  `plan revert-week` use them. The macro plan's `workout_structure_hints` are always kept.
 - Automatically synchronizes the added or modified week to Google Calendar.
 - The response contains `calendar_sync`; no separate sync command is required when
   `calendar_sync.ok` is `true`.
@@ -538,10 +549,25 @@ resilio plan validate-week --file /tmp/weekly_plan_w1.json --verbose
 ```
 
 **What it checks:**
-- JSON structure + required fields
-- Date alignment (week start Monday, end Sunday)
-- Volume accuracy + minimum workout durations
-- Guardrails and safety constraints
+- The file: JSON structure, required fields, week Monday to Sunday, date and weekday match, km = `target_volume_km`
+- Gym (`strength_sessions`) and HYROX (`hyrox_sessions`) rules
+- The runs, below
+
+| Check | Level |
+|---|---|
+| Km above the macro plan's week: more than 10 % **and** more than 3 km | stop (else warning) |
+| Km more than 10 % below it | warning |
+| More hard runs than `quality.max_sessions` (tempo, intervals, fartlek, race or RPE ≥ 7; not strides, the long run or the goal race) | stop |
+| Hard running days in a row, last week included | 3 = stop, 2 = warning |
+| Easy run at marathon pace or faster / faster than the easy zone | stop / warning |
+| Run on a day off (profile), two runs on one date | stop |
+| A run more than 10 % longer than the longest of the last 30 days, or above 2 h 30 | warning |
+| Week above 1.3 × the average km really run in the last 4 weeks, and more than 3 km | warning |
+| ACWR above 1.3, readiness below 40, HYROX sessions missed last week | warning, never a stop |
+| A run, gym or HYROX check that crashes | stop |
+
+`data.stops` lists the errors the athlete can accept in chat (`approve-week --anyway`), each with an `id`. Errors
+that are not in it are mistakes in the file.
 
 ---
 
@@ -678,7 +704,8 @@ resilio plan export-structure --out-dir /tmp
 
 ## resilio plan update-from
 
-Replace plan weeks from a specific week onward.
+Replace plan weeks from a specific week onward. Only for weeks without sessions: sessions are saved with
+`approvals approve-week` + `plan populate`.
 
 **Usage:**
 

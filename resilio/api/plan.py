@@ -572,7 +572,7 @@ def _validate_explicit_workouts(
     - Required fields on each workout
     - Date alignment (within week boundaries)
     - Sum-to-target (workouts sum to target_volume_km ± tolerance)
-    - No duplicate days
+    - Date and weekday match (two runs on one date: core/week_checks.py)
 
     Args:
         week_data: Week dictionary with explicit workouts
@@ -612,6 +612,14 @@ def _validate_explicit_workouts(
                         "date": str(workout_date),
                         "message": f"Workout {i}: date {workout_date} not in week {start} to {end}"
                     })
+                if workout.get("day_of_week") not in (None, workout_date.weekday()):
+                    errors.append({
+                        "type": "weekday_mismatch",
+                        "workout_index": i,
+                        "date": str(workout_date),
+                        "message": f"Workout {i}: {workout_date} is a {workout_date:%A} (day_of_week "
+                                   f"{workout_date.weekday()}), the file says {workout['day_of_week']}"
+                    })
     except (ValueError, KeyError) as e:
         errors.append({
             "type": "date_parse_error",
@@ -641,16 +649,6 @@ def _validate_explicit_workouts(
             "target_km": target,
             "diff_km": diff,
             "message": f"Workouts sum to {actual:.1f}km, target is {target:.1f}km (diff: {diff:.1f}km, within tolerance but noticeable)"
-        })
-
-    # Duplicate day check
-    days_used = [w.get("day_of_week") for w in week_data.get("workouts", []) if "day_of_week" in w]
-    duplicates = [d for d in set(days_used) if days_used.count(d) > 1]
-    if duplicates:
-        errors.append({
-            "type": "duplicate_days",
-            "days": duplicates,
-            "message": f"Multiple workouts scheduled on same day(s): {duplicates}"
         })
 
     return ValidationResult(
@@ -793,7 +791,9 @@ def _workout_hr_range(workout_type: str) -> tuple[int, int]:
     return hr_range(low, high, max_hr, threshold_hr)
 
 
-def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanError]:
+def populate_plan_workouts(
+    weeks_data: list[dict], done_anyway: Optional[list[dict[str, str]]] = None
+) -> Union[MasterPlan, PlanError]:
     """
     Add or update weekly workouts in the current training plan.
 
@@ -809,6 +809,7 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
 
     Args:
         weeks_data: List of week dictionaries matching WeekPlan schema
+        done_anyway: Stops the athlete accepted for the week, {stop, reason}: saved with it
 
     Returns:
         Updated MasterPlan with merged weeks
@@ -875,7 +876,8 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
             )
 
         # Enrich workouts with HR zones and parent context
-        week_data_copy = week_data.copy()
+        week_data_copy = {k: v for k, v in week_data.items()
+                          if v is not None or k not in ("strength_sessions", "hyrox_sessions")}
         for workout in week_data_copy["workouts"]:
             # Copy parent phase (used by enrichment.py for phase-specific guidance)
             if "phase" not in workout and "phase" in week_data_copy:
@@ -939,15 +941,24 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
             logger.warning(f"Week {v.week}: {v.message}")
 
     # 3. Merge weeks (upsert: update existing, add new)
-    for new_week in validated_weeks:
+    before = plan.model_copy(deep=True)
+    for new_week, raw in zip(validated_weeks, weeks_data):
+        new_week.done_anyway = list(done_anyway or [])
+        new_week.macro_volume_km = None
         existing_idx = next((i for i, w in enumerate(plan.weeks) if w.week_number == new_week.week_number), None)
         if existing_idx is not None:
-            # Preserve previously scheduled strength sessions when a run-only
-            # update omits them (run regeneration must not wipe the gym schedule)
-            if not new_week.strength_sessions and plan.weeks[existing_idx].strength_sessions:
-                new_week.strength_sessions = plan.weeks[existing_idx].strength_sessions
-            if not new_week.hyrox_sessions and plan.weeks[existing_idx].hyrox_sessions:
-                new_week.hyrox_sessions = plan.weeks[existing_idx].hyrox_sessions
+            existing = plan.weeks[existing_idx]
+            # A file that says nothing about gym or HYROX keeps the saved sessions (validate_week_plan warns);
+            # an empty list removes them.
+            if raw.get("strength_sessions") is None:
+                new_week.strength_sessions = existing.strength_sessions
+            if raw.get("hyrox_sessions") is None:
+                new_week.hyrox_sessions = existing.hyrox_sessions
+            # The macro plan's km and hints stay the reference for the next save of this week
+            macro_km = existing.target_volume_km if existing.macro_volume_km is None else existing.macro_volume_km
+            if macro_km != new_week.target_volume_km:
+                new_week.macro_volume_km = macro_km
+            new_week.workout_structure_hints = existing.workout_structure_hints
             plan.weeks[existing_idx] = new_week
         else:
             plan.weeks.append(new_week)
@@ -971,8 +982,18 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
             message=f"Failed to save plan: {str(write_result)}",
         )
 
-    # 6. Log success
-    total_workouts = sum(len(w.workouts) for w in validated_weeks)
+    # 6. The saved week must be the approved one: read it back
+    from resilio.core.week_checks import same_sessions
+
+    stored = repo.read_yaml(plan_path, MasterPlan, ReadOptions(should_validate=True))
+    weeks_now = {w.week_number: w.model_dump(mode="json") for w in getattr(stored, "weeks", None) or []}
+    problems = [p for raw in weeks_data for p in same_sessions(raw, weeks_now.get(raw["week_number"], {}))]
+    if problems:
+        repo.write_yaml(plan_path, before)
+        return PlanError(
+            error_type="validation",
+            message=f"The saved week was not the approved week, the old plan is back: {'; '.join(problems)}",
+        )
 
     return complete_plan
 
@@ -2343,7 +2364,8 @@ def suggest_optimal_run_count(
 
 def validate_week_plan(
     weekly_plan_path: str,
-    verbose: bool = False
+    verbose: bool = False,
+    accepted: Optional[dict[str, str]] = None,
 ) -> Union[dict, PlanError]:
     """
     Validate a single week's workout plan before saving.
@@ -2355,10 +2377,12 @@ def validate_week_plan(
     - Quality volume limits (T≤10%, I≤8%, R≤5%)
     - Date alignment (start=Monday, end=Sunday)
     - workout_pattern field presence (intent-based format required)
+    - Runs vs the macro plan, the profile and the last weeks (core/week_checks.py)
 
     Args:
         weekly_plan_path: Path to weekly plan JSON file
         verbose: Show detailed validation output
+        accepted: Stops the athlete accepted in chat, {stop id: reason}. They become warnings.
 
     Returns:
         dict: Validation result
@@ -2366,7 +2390,9 @@ def validate_week_plan(
             "is_valid": bool,
             "errors": list[str],
             "warnings": list[str],
-            "summary": str
+            "summary": str,
+            "stops": [{"id", "message"}],         # errors that can be accepted; only when there are some
+            "done_anyway": [{"stop", "reason"}],  # accepted stops; only when there are some
         }
 
         PlanError on failure
@@ -2412,7 +2438,8 @@ def validate_week_plan(
         )
 
     week = weeks[0]
-    errors = []
+    errors = []  # the file is broken: fix it
+    choices = []  # stops the athlete can accept in chat ("do it anyway")
     warnings = []
 
     # Check required fields
@@ -2520,19 +2547,41 @@ def validate_week_plan(
                     )
                     continue
                 if duration > max_session_minutes:
-                    errors.append(
+                    choices.append(
                         f"Workout {i}: duration {duration}min exceeds max session limit "
                         f"({max_session_minutes}min)"
                     )
+
+    # Runs vs the macro plan, the profile and the last weeks (a broken file is fixed first)
+    from resilio.api.week_checks import check_week_runs, saved_week
+    from resilio.core.week_checks import silent_groups, stop_id
+
+    current = get_current_plan()
+    current = None if isinstance(current, PlanError) else current
+    if not errors:
+        run_stops, run_warnings = check_week_runs(week, current)
+        choices.extend(run_stops)
+        warnings.extend(run_warnings)
+
+    # Gym / HYROX sessions the file leaves out stay in the saved week: check them with it
+    saved = saved_week(current, week)
+    if saved is not None:
+        kept = saved.model_dump(mode="json")
+        for group, text in silent_groups(week, kept).items():
+            warnings.append(text)
+            week = {**week, group: kept[group]}
 
     # Strength sessions (lifting prescription + placement vs runs)
     lifting_result = None
     if week.get("strength_sessions"):
         from resilio.api.lifting import validate_week_lifting
 
-        lifting_result = validate_week_lifting(week)
-        errors.extend(lifting_result["errors"])
-        warnings.extend(lifting_result["warnings"])
+        try:
+            lifting_result = validate_week_lifting(week)
+            choices.extend(lifting_result["errors"])
+            warnings.extend(lifting_result["warnings"])
+        except Exception as exc:
+            choices.append(f"The gym checks crashed, the week is not checked: {exc}")
 
     # HYROX add-on: only for weeks with HYROX sessions or a hyrox goal (otherwise output is unchanged)
     hyrox_result = None
@@ -2541,10 +2590,10 @@ def validate_week_plan(
 
         if is_hyrox_week(week):
             hyrox_result = validate_week_hyrox(week)
-    except Exception as exc:  # defensive: HYROX must never break run validation
-        warnings.append(f"HYROX checks skipped: {exc}")
+    except Exception as exc:
+        choices.append(f"The HYROX checks crashed, the week is not checked: {exc}")
     if hyrox_result is not None:
-        errors.extend(hyrox_result["errors"])
+        choices.extend(hyrox_result["errors"])
         warnings.extend(hyrox_result["warnings"])
 
     # Check date alignment
@@ -2573,6 +2622,16 @@ def validate_week_plan(
                 f"Invalid phase '{week['phase']}', must be one of: {', '.join(valid_phases)}"
             )
 
+    stops, done_anyway = [], []
+    for text in choices:
+        sid = stop_id(text)
+        if sid in (accepted or {}):
+            done_anyway.append({"stop": text, "reason": accepted[sid]})
+            warnings.append(f"Done anyway: {text}. Reason: {accepted[sid]}")
+        else:
+            stops.append({"id": sid, "message": text})
+            errors.append(text)
+
     is_valid = len(errors) == 0
     summary = "Weekly plan validation passed" if is_valid else f"Found {len(errors)} error(s)"
 
@@ -2582,6 +2641,10 @@ def validate_week_plan(
         "warnings": warnings,
         "summary": summary
     }
+    if stops:
+        result["stops"] = stops
+    if done_anyway:
+        result["done_anyway"] = done_anyway
     if lifting_result is not None:
         result["lifting_planned_volume"] = lifting_result["planned_volume"]
     if hyrox_result is not None:
@@ -2656,11 +2719,15 @@ def revert_week_plan(week_number: int) -> Union[dict, PlanError]:
             message=f"Week {week_number} not found in plan"
         )
 
-    # Store target volume before modification
+    # Back to the macro plan's km when a saved week changed them
+    if week_to_revert.macro_volume_km is not None:
+        week_to_revert.target_volume_km = week_to_revert.macro_volume_km
+        week_to_revert.macro_volume_km = None
     target_volume = week_to_revert.target_volume_km
 
     # Revert week by clearing workouts
     week_to_revert.workouts = []
+    week_to_revert.done_anyway = []
 
     # Save updated plan
     write_result = repo.write_yaml(plan_path, plan)

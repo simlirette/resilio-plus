@@ -266,6 +266,72 @@ def test_audit_accepts_approved_target_week(run_env):
     assert result["ok"], result["problems"]
 
 
+def _applied(run_env, approved: dict, saved: dict) -> dict:
+    path = _write_week(run_env, {"weeks": [approved]})
+    (run_env.run_dir / "approval.json").write_text(
+        json.dumps({"week_number": 8, "file": str(path), "file_sha256": gate.sha256(path), "note": gate.STANDING_NOTE}),
+        encoding="utf-8")
+    run_env.approvals_path.write_text(
+        json.dumps({"macro_approved": True, "weekly_approval": {"week_number": 8, "note": gate.STANDING_NOTE}}),
+        encoding="utf-8")
+    plan = _plan()
+    plan["weeks"][1].update(saved)
+    run_env.plan_path.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    return gate.audit(run_env.ctx, run_env.run_dir)
+
+
+def test_audit_compares_every_session_with_the_approved_week(run_env):
+    runs = [_easy("2026-12-08", 9.0), _easy("2026-12-13", 9.0)]
+    gym = [{"date": "2026-12-09", "title": "Upper", "exercises": [{"title": "Bench", "sets": 3}]}]
+    approved = {**_week_json(18.0, runs)["weeks"][0], "strength_sessions": gym, "hyrox_sessions": []}
+    assert _applied(run_env, approved, {"workouts": runs, "strength_sessions": gym})["ok"]
+    moved = [_easy("2026-12-10", 9.0), _easy("2026-12-13", 9.0)]                      # same km, same count
+    assert not _applied(run_env, approved, {"workouts": moved, "strength_sessions": gym})["ok"]
+    assert not _applied(run_env, approved, {"workouts": runs, "strength_sessions": []})["ok"]
+    back = [{"date": "2026-12-10", "kind": "brick"}]                                  # a removed session came back
+    assert not _applied(run_env, approved, {"workouts": runs, "strength_sessions": gym, "hyrox_sessions": back})["ok"]
+
+
+def test_check_never_accepts_do_it_anyway(run_env, monkeypatch):
+    done = {"errors": [], "warnings": [], "done_anyway": [{"stop": "too many km", "reason": "camp"}]}
+    monkeypatch.setattr(gate, "run_cli", lambda args, timeout=900: {"rc": 0, "ok": True, "message": "valid", "data": done})
+    week = _week_json(18.0, [_easy("2026-12-08", 9.0), _easy("2026-12-13", 9.0)])
+    result = gate.check_week(_write_week(run_env, week), run_env.ctx)
+    assert not result["passed"] and any("too many km" in v for v in result["violations"])
+
+
+def test_check_uses_the_macro_km_when_the_week_was_already_changed(run_env):
+    snap = run_env.run_dir / "snapshot" / "current_plan.yaml"
+    plan = _plan()
+    plan["weeks"][1].update(target_volume_km=19.5, macro_volume_km=18.0)
+    snap.write_text(yaml.safe_dump(plan), encoding="utf-8")
+    week = _week_json(21.0, [_easy("2026-12-08", 10.5), _easy("2026-12-13", 10.5)])
+    assert not gate.check_week(_write_week(run_env, week), run_env.ctx)["passed"]
+
+
+def test_missed_hyrox_sessions_count(monkeypatch):
+    replies = {"plan": {"executions": []}, "hyrox": {"sessions": [
+        {"date": "2026-12-02", "kind": "brick", "status": "missed"}, {"date": "2026-12-04", "kind": "brick", "status": "matched"}]}}
+    monkeypatch.setattr(gate, "run_cli", lambda args, timeout=900: {"rc": 0, "ok": True, "message": "", "data": replies[args[0]]})
+    out = gate.missed_sessions({"week_number": 7, "hyrox_sessions": [{}, {}]}, date(2026, 12, 6))
+    assert (out["due"], out["missed"]) == (2, 1)
+
+
+def test_precheck_acwr_is_a_note_never_a_stop(run_env, monkeypatch):
+    def fake_cli(args, timeout=900, env=None):
+        data = {("status",): {"acwr": {"value": 2.4}}, ("profile", "get"): {"constraints": {}}}.get(tuple(args), {})
+        return {"rc": 0, "ok": True, "message": "ok", "data": data}
+
+    monkeypatch.setattr(gate, "run_cli", fake_cli)
+    monkeypatch.setattr(gate, "AUTO_RUNS", run_env.tmp / "auto")
+    monkeypatch.setattr(gate, "google_enabled", lambda: False)
+    monkeypatch.setattr(gate, "app_signals", lambda *_a: {"ok": True})
+    assert gate.main(["precheck", "--run-date", "2026-12-06", "--mode", "dry"]) == 0
+    ctx = json.loads((run_env.tmp / "auto" / "2026-12-06.dry-run" / "context.json").read_text(encoding="utf-8"))
+    assert ctx["acwr"] == 2.4
+    assert not any("ACWR" in b for b in ctx["blockers"]) and any("ACWR 2.40" in n for n in ctx["notes"])
+
+
 def test_restore_snapshot_rolls_back(run_env):
     original = run_env.plan_path.read_text()
     run_env.plan_path.write_text("tampered: true\n", encoding="utf-8")

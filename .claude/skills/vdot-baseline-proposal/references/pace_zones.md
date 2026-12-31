@@ -239,7 +239,7 @@ resilio vdot adjust --pace 5:00 --condition altitude --severity 7000
 
 **Progression rate**: +10-15 minutes every 2-3 weeks (NOT every week)
 
-**Weekly volume cap**: Long run ≤ 30% of weekly volume (injury prevention)
+**Cap**: at most 10 % longer than the longest run of the last 30 days (injury prevention)
 
 **Example progression** (half marathon plan, 50 km/week peak):
 - Week 1: 90 min (18 km)

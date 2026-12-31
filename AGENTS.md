@@ -266,6 +266,8 @@ If the current week's Monday is not yet known, run `resilio dates today` first t
 4. **Athlete approval** → `resilio approvals approve-macro`, then `resilio plan save-review --from-file <review_path> --approved`
 5. **Weekly plan**: `weekly-plan-generate` (weekly JSON + review)
 6. **Athlete approval** → `resilio approvals approve-week --week <N> --file /tmp/weekly_plan_wN.json`
+   - One approval = this exact file, saved once. A stop the athlete accepts in chat, with the athlete's reason:
+     `--anyway "<stop id>=<reason>"` (ids: `data.stops` of `plan validate-week`). Never for a changed or used approval.
 7. **Apply**: `weekly-plan-apply` → `resilio plan populate --from-json /tmp/weekly_plan_wN.json --validate`
 
 ---

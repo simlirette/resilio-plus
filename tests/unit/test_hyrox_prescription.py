@@ -111,6 +111,37 @@ def test_v5_same_day_separation(hyrox_time, level):
     assert has(res.warnings, "H8") is (level == "warning")
 
 
+def _erg():
+    return [seg_st("row_erg", distance_m=1000)]
+
+
+def _stations():
+    return [seg_st("wall_balls", reps=20)]
+
+
+@pytest.mark.parametrize("start, minutes, segments, h8", [
+    ("07:50", 15, _stations(), False),   # 7 km easy from 07:00 (about 45 min), then stations
+    ("07:50", 20, _stations(), True),    # too long to be part of the run
+    ("09:30", 15, _stations(), True),    # not right after
+    ("06:30", 15, _stations(), True),    # before the run
+    ("07:50", 15, _erg() + [seg_run()], True),  # running again is not station practice
+])
+def test_h8_short_station_practice_right_after_a_run_is_one_session(start, minutes, segments, h8):
+    s = {**sess(day=1, kind="technique", minutes=minutes, segments=segments), "time_of_day": start}
+    w = {**run(1), "distance_km": 7.0, "duration_minutes": 45}
+    res = check(week(hyrox=[s], workouts=[w]), run_time_by_day={"1": "07:00"})
+    assert has(res.errors + res.warnings, "H8") is h8
+
+
+@pytest.mark.parametrize("start, segments, h8", [
+    ("18:05", _erg(), False), ("18:05", _stations(), True), ("16:30", _erg(), True)])
+def test_h8_erg_right_after_the_gym_is_one_session(start, segments, h8):
+    s = {**sess(day=1, kind="erg_threshold", minutes=25, segments=segments), "time_of_day": start}
+    gym = {"date": s["date"], "time_of_day": "17:00", "duration_minutes": 60, "title": "Upper"}
+    res = check(week(hyrox=[s], workouts=[], strength=[gym]))
+    assert has(res.errors + res.warnings, "H8") is h8
+
+
 def test_v5_missing_time_warns():
     s = sess(day=1, time_of_day=None)
     assert has(check(week(hyrox=[s], workouts=[run(1)])).warnings, "cannot check")
@@ -403,5 +434,5 @@ def test_adherence_matching():
     rows = {r["kind"]: r for r in out["sessions"]}
     assert rows["brick"]["match"] == "exact" and rows["brick"]["activity_id"] == "a"
     assert rows["sled_intervals"]["match"] == "generic" and rows["sled_intervals"]["activity_id"] == "b"
-    assert rows["technique"]["status"] == "missing"
+    assert rows["technique"]["status"] == "missed"  # the word the Sunday gate and the gym report use
     assert [u["id"] for u in out["unplanned_hyrox_activities"]] == ["d"]

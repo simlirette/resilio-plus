@@ -397,8 +397,14 @@ If the current week's Monday is not yet known, run `resilio dates today` first t
      Build the presentation table EXCLUSIVELY from this jq output. Do NOT relay the
      skill's verbal summary — it may differ from the JSON if workouts were revised
      during validation.
+   - Tell the athlete the warnings of `resilio plan validate-week` about the runs, the load and missed sessions, in
+     plain words. A stop (`data.stops`) means the week is not saved: change the week, or ask the athlete about that one point.
    - After presenting, use the `athlete_prompt` to ask for approval
 6. **Athlete approval** → `resilio approvals approve-week --week <N> --file /tmp/weekly_plan_wN.json`
+   - One approval = this exact file, saved once. A changed file or a second save needs a new yes.
+   - "Do it anyway": only when the athlete says it in chat, for one stop, with the athlete's reason:
+     add `--anyway "<stop id>=<reason>"` (repeat per stop). It is saved with the week (`done_anyway`). Never for a
+     changed or used approval, never in the automated run, never your own idea.
 7. **Apply**: Run `weekly-plan-apply`. Immediately verify the result:
    - Output MUST contain `applied_file` and `week_number`. If it contains
      `weekly_json_path` or `athlete_prompt` instead, the skill ran the generate
@@ -630,7 +636,8 @@ resilio hyrox adherence --week N
 - Never invent a load, pace or benchmark: loads come from `divisions.json`, paces from VDOT or the goal
   bracket, erg splits from the athlete's tests (`fill-targets`).
 - ≤ 3 HYROX sessions/week; no key run within 48 h after heavy lunges or ≥ 75 wall balls; same-day
-  sessions ≥ 6 h apart (3 h minimum); ≤ 1 full simulation per block, ≥ 14 days before the race;
+  sessions ≥ 6 h apart (3 h minimum; up to 15 min of station practice right after a run, or an erg right after the
+  gym, is one session); ≤ 1 full simulation per block, ≥ 14 days before the race;
   taper −40–60 %; long run ≤ ~90 min; running ≈ 50 % of weekly time.
 - `target_systemic_load_au` includes HYROX work (never 0 for a HYROX week). Station sets count in
   lifting volume (Hevy-logged station work counts once).
@@ -668,11 +675,12 @@ from the tools; `plan validate-week` clean. **No Hevy push, ever** (program fixe
 
 **Stop conditions** (nothing applied, current plan kept, reason in the report; BASE shows "Next week isn't planned
 yet" on Today from Sunday noon): sync/auth failure (Strava, lifting/app); app logs
-unreadable; validate-week errors or limits exceeded; ACWR > 1.5; injury/illness/pain note in memory
+unreadable; validate-week errors or limits exceeded ("do it anyway" is impossible here); injury/illness/pain note in memory
 or activity notes (last 7 days); an app session flagged for the coach whose note has a health word
 (unflagged app notes go to the coach, who blocks on a real problem); more than half of last week's
-due sessions missed; no approved macro plan or next week beyond it; an injury in the app Profile; a HYROX goal with a
+due sessions missed (runs, gym, HYROX); no approved macro plan or next week beyond it; an injury in the app Profile; a HYROX goal with a
 Normal gym; effective training days below the minimum run days (the app profile pull itself failing is only a note).
+A load jump (ACWR) and low readiness never stop a week, here or in chat: they are notes the coach must tell.
 
 Dry run: `.\scripts\automation\weekly_adjust.ps1 -DryRun` (no approval, no apply; the generated week is pushed to the app as a preview only, or for real to a staging login
 when `RESILIO_APP_STAGING_EMAIL` is set; report `YYYY-MM-DD.dry-run.md`). Register/remove the task:
