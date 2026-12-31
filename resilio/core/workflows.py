@@ -57,6 +57,7 @@ from resilio.core.strava import (
 from resilio.core.normalization import normalize_activity
 from resilio.core.notes import analyze_activity
 from resilio.core.load import compute_load
+from resilio.core.planned import planned_interval_run
 from resilio.core.metrics import compute_daily_metrics, compute_weekly_summary, first_day_to_recompute, _read_activities_for_date
 from resilio.core.app_sessions import is_app_activity_file, rebuild_app_activities
 from resilio.core.adaptation import (
@@ -1359,6 +1360,7 @@ def run_manual_activity_workflow(
             estimated_rpe = rpe
 
         # M8: Compute loads
+        normalized.planned_intervals = planned_interval_run(normalized, repo) or None
         load_result = compute_load(normalized, estimated_rpe, repo)
         normalized.calculated = load_result
 
@@ -1547,6 +1549,7 @@ def _process_and_save_activity(
         estimated_rpe = select_best_rpe_estimate(analysis.rpe_estimates)
 
         # Step 5: Compute loads (M8)
+        normalized.planned_intervals = planned_interval_run(normalized, repo) or None
         load_result = compute_load(normalized, estimated_rpe, repo)
         normalized.calculated = load_result
 
@@ -1673,6 +1676,47 @@ def refresh_metrics(repo: RepositoryIO, changed_days: list[date]) -> int:
     if start is None:
         return 0
     return recompute_all_metrics(repo, start_date=start, end_date=today)["metrics_computed"]
+
+
+def recompute_loads(repo: RepositoryIO) -> int:
+    """Compute the load of every stored session again with today's rules (after a rule change), then the metrics.
+
+    The effort of each session stays as stored. Returns how many sessions changed."""
+    from resilio.core.app_sessions import is_app_activity_file
+
+    def read_all() -> dict[str, NormalizedActivity]:
+        found = {}
+        for path in repo.list_files("data/activities/**/*.yaml"):
+            a = repo.read_yaml(path, NormalizedActivity)
+            if isinstance(a, NormalizedActivity) and a.calculated is not None:
+                found[str(path)] = a
+        return found
+
+    with WorkflowLock(operation="recompute loads", repo=repo):
+        before = read_all()
+        for path, a in before.items():
+            if is_app_activity_file(path):
+                continue  # rebuilt below
+            # A copy of a watch session keeps Strava's own values aside: correct those, the session's follow.
+            link = a.app_session
+            own = a if link is None else a.model_copy(update={"sport_type": link.sport_type, "calculated": link.calculated, "run_share": None})
+            if own.calculated is None:
+                continue
+            own.planned_intervals = own.planned_intervals or planned_interval_run(own, repo) or None
+            load = compute_load(own, own.calculated.estimated_rpe, repo)
+            if load == own.calculated:
+                continue
+            new = a.model_copy(update={"calculated": load, "planned_intervals": own.planned_intervals} if link is None
+                               else {"app_session": link.model_copy(update={"calculated": load})})
+            error = repo.write_yaml(path, new)
+            if error is not None:
+                raise OSError(f"could not write {path}: {error.message}")
+        rebuild_app_activities(repo)
+        after = read_all()
+        changed = [a.date for path, a in after.items() if path in before and a.calculated != before[path].calculated]
+        if changed and min(changed) <= date.today():
+            recompute_all_metrics(repo, start_date=min(changed), end_date=date.today())
+    return len(changed)
 
 
 def recompute_all_metrics(

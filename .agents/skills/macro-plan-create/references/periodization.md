@@ -44,7 +44,7 @@ Periodization structures training into distinct phases, each with specific adapt
 - Tempo + intervals in same week
 - No recovery weeks (maintain load)
 
-**CTL targets**: Hold steady or +1 point (peak fitness)
+**CTL targets**: Hold steady or +1 point (peak training base)
 
 ### 4. Taper Phase
 **Duration**: 8-12% of total training weeks (typically 2-3 weeks)

@@ -60,8 +60,8 @@ class InvalidMetricNameError(EnrichmentError):
 # CTL (Chronic Training Load) interpretation
 # Based on typical recreational to elite fitness levels
 CTL_CONTEXT: list[tuple[float, float, str, str]] = [
-    (0, 20, "building base fitness", "beginner"),
-    (20, 40, "developing fitness", "developing"),
+    (0, 20, "starting to build a training base", "beginner"),
+    (20, 40, "developing training base", "developing"),
     (40, 60, "solid recreational level", "recreational"),
     (60, 80, "well-trained", "trained"),
     (80, 100, "competitive amateur", "competitive"),
@@ -82,7 +82,7 @@ TSB_CONTEXT: list[tuple[float, float, str, str]] = [
 # ACWR (Acute:Chronic Workload Ratio) interpretation
 # Load spike indicator (not a medical prediction)
 ACWR_CONTEXT: list[tuple[float, float, str, str]] = [
-    (0, 0.8, "undertrained - fitness declining", "undertrained"),
+    (0, 0.8, "undertrained - training base shrinking", "undertrained"),
     (0.8, 1.3, "stable training load", "safe"),
     (1.3, 1.5, "caution - recent load elevated", "caution"),
     (1.5, 3.0, "significant load spike - reduce stress if needed", "high_risk"),
@@ -134,7 +134,7 @@ def interpret_metric(
     """
     # Map metric names to context tables and display names
     context_map = {
-        "ctl": (CTL_CONTEXT, "Fitness (CTL)"),
+        "ctl": (CTL_CONTEXT, "Training base (CTL)"),
         "atl": (None, "Fatigue (ATL)"),  # ATL doesn't have zones
         "tsb": (TSB_CONTEXT, "Form (TSB)"),
         "acwr": (ACWR_CONTEXT, "ACWR"),
@@ -180,9 +180,9 @@ def interpret_metric(
 
     # Educational explanations
     explanations = {
-        "ctl": "Long-term fitness level based on 42-day training load average",
+        "ctl": "Training base: 42-day average of the training load",
         "atl": "Short-term fatigue based on 7-day training load average",
-        "tsb": "Balance between fitness and fatigue - higher means fresher",
+        "tsb": "Balance between training base and fatigue - higher means fresher",
         "acwr": "Ratio of recent load to chronic load - load spike indicator",
         "readiness": "Overall readiness score combining form and recent trends",
     }

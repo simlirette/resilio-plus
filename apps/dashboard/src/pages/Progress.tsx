@@ -46,7 +46,7 @@ export function Progress() {
       </section>
       <section className="block two">
         <div>
-          <h2>Fitness and fatigue</h2><p className="sub">Training load per day</p>
+          <h2>Training base and fatigue</h2><p className="sub">Training load per day</p>
           <Section<Load[]> value={data.load}>
             {(load) => (
               <ResponsiveContainer width="100%" height={220}>
@@ -56,12 +56,12 @@ export function Progress() {
                   <YAxis tick={AXIS} axisLine={false} tickLine={false} />
                   <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v: unknown) => Number(v).toFixed(1)} />
                   <Line type="linear" dataKey="fatigue" name="Fatigue" stroke="#999" strokeWidth={1.5} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-                  <Line type="linear" dataKey="fitness" name="Fitness" stroke="#111" strokeWidth={2} dot={false} isAnimationActive={false} />
+                  <Line type="linear" dataKey="fitness" name="Training base" stroke="#111" strokeWidth={2} dot={false} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             )}
           </Section>
-          <p className="key" style={{ marginTop: 4 }}>Solid: Fitness. Dashed: Fatigue.</p>
+          <p className="key" style={{ marginTop: 4 }}>Solid: Training base. Dashed: Fatigue.</p>
         </div>
         <div>
           <h2>Running</h2><p className="sub">km per week</p>

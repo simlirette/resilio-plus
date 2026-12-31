@@ -484,7 +484,7 @@ def get_training_status() -> Union[EnrichedMetrics, CoachError]:
         >>> if isinstance(status, CoachError):
         ...     print(f"Error: {status.message}")
         ... else:
-        ...     print(f"Fitness (CTL): {status.ctl.interpretation}")
+        ...     print(f"Training base (CTL): {status.ctl.interpretation}")
         ...     print(f"Form (TSB): {status.tsb.interpretation}")
         ...     print(f"Readiness: {status.readiness.formatted_value}/100")
     """

@@ -94,7 +94,7 @@ def _today_rings(today: date) -> list[dict]:
     change = load.get("ctl_change_7d")
     activities = loaders.load_activities()
     rings = [
-        scores.ring("Fitness", f"{fitness:.1f}" if fitness is not None else "—",
+        scores.ring("Training base", f"{fitness:.1f}" if fitness is not None else "—",
                     scores.fitness_score(change) if change is not None else None),
         scores.ring("Fatigue", f"{fatigue:.1f}" if fatigue is not None else "—",
                     scores.fatigue_score(fatigue / fitness) if fitness and fatigue is not None else None),
@@ -479,9 +479,9 @@ def progress_page(today: date) -> dict:
 
 
 CALCULATIONS = [
-    ("Fitness", "42-day weighted average of daily load", "Change over 7 days", "metrics/daily/DATE.yaml"),
-    ("Fatigue", "7-day weighted average of daily load", "Fatigue ÷ fitness", "metrics/daily/DATE.yaml"),
-    ("Form", "Fitness − fatigue", "Distance from +5", "metrics/daily/DATE.yaml"),
+    ("Training base", "42-day weighted average of daily load", "Change over 7 days", "metrics/daily/DATE.yaml"),
+    ("Fatigue", "7-day weighted average of daily load", "Fatigue ÷ training base", "metrics/daily/DATE.yaml"),
+    ("Form", "Training base − fatigue", "Distance from +5", "metrics/daily/DATE.yaml"),
     ("Last activity", "Latest Strava or Hevy session", "Days since", "activities/"),
     ("Readiness", "Form and load trend, from the coach", "The value itself", "metrics/daily/DATE.yaml"),
     ("Load ratio", "7-day load ÷ 28-day load", "Distance from 1.05", "metrics/daily/DATE.yaml"),

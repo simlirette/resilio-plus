@@ -29,7 +29,7 @@ All `resilio` commands return JSON with this consistent structure:
 - **error_type**: Error category (see Exit Codes below)
 - **message**: Human-readable description of result or error
 - **data**: Command-specific payload
-  - Contains rich interpretations (e.g., "CTL 44 = solid recreational fitness")
+  - Contains rich interpretations (e.g., "CTL 44 = solid recreational training base")
   - Includes zone classifications, trend indicators, recommendations
 
 ### Using Rich Interpretations
@@ -45,7 +45,7 @@ result=$(resilio status)
 ctl=$(echo "$result" | jq -r '.data.ctl.value')
 interpretation=$(echo "$result" | jq -r '.data.ctl.interpretation')
 echo "Your CTL is $ctl ($interpretation)"
-# Output: "Your CTL is 44 (solid recreational fitness level)"
+# Output: "Your CTL is 44 (solid recreational training base)"
 ```
 
 ---

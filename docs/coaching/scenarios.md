@@ -161,7 +161,7 @@ resilio week    # Review recent activity density
 # 2. If gap detected, ask context-aware question
 Coach: "I noticed your CTL dropped from 44 to 22 in mid-November.
        Was that a planned break or due to injury?"
-Coach: "Quick note: CTL is your long-term training load—think of it as your 6-week fitness trend. For multi-sport athletes, it reflects total work across running + other sports."
+Coach: "Quick note: CTL is your long-term training load—think of it as your training base over the last 6 weeks. For multi-sport athletes, it reflects total work across running + other sports."
 
 Athlete: "Actually, I had some left knee pain. Took a few weeks off."
 
@@ -647,7 +647,7 @@ resilio plan validate-week --file /tmp/weekly_plan_w2.json
 ```
 "Great week! You completed all 4 runs and maintained excellent 80/20 intensity
 distribution. Your CTL increased by 2.2 points to 46.2 - right on target.
-Quick defs (first mention only): CTL is your long-term training load—think of it as your 6-week fitness trend. ACWR compares this week to your recent average; high values mean a sudden spike. Readiness is a recovery score—higher usually means you can handle harder work. For multi-sport athletes, these reflect total work across running + other sports.
+Quick defs (first mention only): CTL is your long-term training load—think of it as your training base over the last 6 weeks. ACWR compares this week to your recent average; high values mean a sudden spike. Readiness is a recovery score—higher usually means you can handle harder work. For multi-sport athletes, these reflect total work across running + other sports.
 ACWR is 1.05 (safe zone) and your readiness score is 72 (good), so you're
 ready for Week 2's progression.
 
@@ -773,7 +773,7 @@ resilio plan generate-week \
 **Coach explains**:
 ```
 "Congratulations on that 10K! 42:00 is a significant breakthrough - your
-VDOT is a running fitness score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current fitness alongside your other sports.
+VDOT is a running level score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current level alongside your other sports.
 VDOT is now 49 (up from 48). This means your training paces will be about
 5 seconds per km faster going forward.
 
@@ -819,7 +819,7 @@ resilio plan generate-week \
 The 16-week macro plan remains critical:
 - **Phase boundaries**: When to introduce tempo runs, intervals, peak volume, taper
 - **Volume trajectory**: Where we're headed (23 km → 55 km → 18 km)
-- **CTL projections**: Expected fitness at key milestones
+- **CTL projections**: Expected training base at key milestones
 - **Recovery week schedule**: Every 4th week at 70% volume
 
 **Weekly planning executes the macro structure with real-time adaptation.**
@@ -905,7 +905,7 @@ resilio status
 **Step 6: Explain impact**:
 ```
 Coach: "Now I see the full picture. Your true CTL is 56 (not 34), and ACWR is 1.38
-Quick defs (first mention only): CTL is your long-term training load—think of it as your 6-week fitness trend. ACWR compares this week to your recent average; high values mean a sudden spike. For multi-sport athletes, these reflect total work across running + other sports.
+Quick defs (first mention only): CTL is your long-term training load—think of it as your training base over the last 6 weeks. ACWR compares this week to your recent average; high values mean a sudden spike. For multi-sport athletes, these reflect total work across running + other sports.
 (caution zone). This explains the fatigue. Let's adjust this week's plan to account
 for your Monday climbing session - I'll move the tempo run to Wednesday instead."
 ```

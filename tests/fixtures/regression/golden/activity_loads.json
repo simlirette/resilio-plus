@@ -19,20 +19,20 @@
   },
   {
     "activity": "reg_lift_1",
-    "lower_body_load_au": 49.9,
+    "lower_body_load_au": 58.6,
     "lower_body_multiplier": 0.65,
     "session_type": "quality",
     "sport_type": "strength",
-    "systemic_load_au": 42.2,
+    "systemic_load_au": 49.6,
     "systemic_multiplier": 0.55
   },
   {
     "activity": "reg_hiit_1",
-    "lower_body_load_au": 23.4,
+    "lower_body_load_au": 27.5,
     "lower_body_multiplier": 0.55,
     "session_type": "quality",
     "sport_type": "crossfit",
-    "systemic_load_au": 31.9,
+    "systemic_load_au": 37.5,
     "systemic_multiplier": 0.75
   },
   {

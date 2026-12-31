@@ -237,7 +237,7 @@ class TestMetricInterpretation:
         # Beginner zone
         result = interpret_metric("ctl", 15.0)
         assert result.zone == "beginner"
-        assert result.interpretation == "building base fitness"
+        assert result.interpretation == "starting to build a training base"
         assert result.value == 15.0
 
         # Recreational zone
@@ -333,7 +333,7 @@ class TestMetricInterpretation:
         """Explanations should be present for key metrics."""
         result = interpret_metric("ctl", 44.0)
         assert result.explanation is not None
-        assert "fitness" in result.explanation.lower()
+        assert "training base" in result.explanation.lower()
 
         result = interpret_metric("tsb", 6.0)
         assert result.explanation is not None

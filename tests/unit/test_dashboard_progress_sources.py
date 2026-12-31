@@ -100,7 +100,7 @@ def test_sources_lists_malformed_files_and_calculations(athlete):
     data = read_model.sources_page(TODAY, False)
     assert data["malformed"] == ["data/metrics/daily/bad.yaml"]
     names = [c["number"] for c in data["calculations"]]
-    assert names[:3] == ["Fitness", "Fatigue", "Form"]
+    assert names[:3] == ["Training base", "Fatigue", "Form"]
     assert "VO2max" in names
 
 

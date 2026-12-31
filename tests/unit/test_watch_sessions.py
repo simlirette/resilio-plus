@@ -72,7 +72,7 @@ def run(repo, logs, zones=PRAGUE):
     return rebuild_app_activities(repo)
 
 
-BOTH = (1, 57.5)  # HYROX with runs and stations, 45 min at effort 7
+BOTH = (1, 64.9)  # HYROX, 45 min at effort 7 (67.7), 278 s of running and 54 s of stations: x 0.959
 
 
 def test_the_watch_first_then_strava(repo):
@@ -112,7 +112,7 @@ def test_two_sessions_on_the_same_day(repo):
 def test_two_sessions_on_the_same_day_with_one_strava_copy(repo):
     strava(repo)
     run(repo, [watch("2026-12-30T07:00:00", ident="log_h_1"), watch(ident="log_h_2")])
-    assert day(repo) == (2, 115.0)
+    assert day(repo) == (2, 129.8)
 
 
 def test_another_sport_just_before_or_after_is_left_alone(repo):
@@ -120,7 +120,7 @@ def test_another_sport_just_before_or_after_is_left_alone(repo):
     strava(repo)
     run(repo, [watch()])
     assert {f["id"]: f["sport_type"] for f in files(repo).values()} == {"strava_run": "run", "strava_1": "hyrox_sim"}
-    assert day(repo) == (2, 97.5)
+    assert day(repo) == (2, 104.9)
 
 
 def test_a_strava_copy_whose_real_start_is_not_known_still_matches(repo):
@@ -170,7 +170,7 @@ def test_no_station_times_keeps_the_load(repo):
 
 def test_stations_only_is_the_station_type(repo):
     run(repo, [watch(steps=FULL[1:])])
-    assert day(repo) == (1, 43.1)
+    assert day(repo) == (1, 50.8)
 
 
 def test_the_sync_still_knows_the_strava_activity(repo):

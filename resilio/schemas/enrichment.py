@@ -38,7 +38,7 @@ class MetricInterpretation(BaseModel):
     """A metric value with interpretive context for natural language responses."""
 
     name: str                        # "ctl", "tsb", "acwr", etc.
-    display_name: str                # "Fitness (CTL)", "Form (TSB)"
+    display_name: str                # "Training base (CTL)", "Form (TSB)"
     value: float                     # Raw numeric value
     formatted_value: str             # "44", "+8", "1.15"
     zone: str                        # Classification zone

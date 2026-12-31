@@ -80,12 +80,12 @@ resilio profile analyze
     "cycling": 0.12
   },
   "ctl_current": 52.3,
-  "ctl_interpretation": "competitive fitness level"
+  "ctl_interpretation": "competitive training base"
 }
 ```
 
 **Coach**: "I can see:
-- Your CTL is 52 (competitive fitness level)
+- Your CTL is 52 (competitive training base)
 - You average 48 km/week running
 - You also do occasional cycling (12% of activities)
 - Your peak HR is 194 bpm
@@ -144,7 +144,7 @@ resilio vdot calculate --race-type 10k --time 41:15
 # VDOT: 51.2
 ```
 
-**Coach**: "Your current VDOT is 51.2. VDOT is a running fitness score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current fitness alongside your other sports. To run sub-40 (3:59/km pace), you'd need a VDOT of 53.5 - a 2.3 point improvement over 12 weeks. That's realistic with focused training."
+**Coach**: "Your current VDOT is 51.2. VDOT is a running level score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current level alongside your other sports. To run sub-40 (3:59/km pace), you'd need a VDOT of 53.5 - a 2.3 point improvement over 12 weeks. That's realistic with focused training."
 
 ```bash
 resilio goal --type 10k --date 2026-03-15 --time "39:59"
@@ -193,10 +193,10 @@ resilio profile add-sport --sport cycling --frequency 2 --duration 60 --intensit
 **Coach**: "Excellent! Here's what I have:
 
 **Your Profile**:
-Quick defs (first mention only): CTL is your long-term training load—think of it as your 6-week fitness trend. For multi-sport athletes, it reflects total work across running + other sports.
+Quick defs (first mention only): CTL is your long-term training load—think of it as your training base over the last 6 weeks. For multi-sport athletes, it reflects total work across running + other sports.
 - Jordan, 28M, max HR 194 bpm
 - Running primary, cycling for recovery
-- CTL 52 (competitive fitness)
+- CTL 52 (competitive training base)
 - VDOT 51.2
 
 **Your Goal**:
@@ -226,7 +226,7 @@ Would you like me to design your full 12-week plan now?"
 - Profile data
 - Goal (10K, 2026-03-15, 39:59)
 - Constraints (5 days, 90min max, Tues track club)
-- Current fitness (CTL 52, VDOT 51.2)
+- Training base and running level (CTL 52, VDOT 51.2)
 ]
 
 ---

@@ -267,18 +267,18 @@ def _generate_interpretation(
     """Generate human-readable interpretation of performance baseline."""
 
     if not current_vdot:
-        return "Unable to estimate current fitness. No quality workouts found in recent training."
+        return "Unable to estimate the current running level. No quality workouts found in recent training."
 
     if not peak_vdot:
-        return f"Current fitness estimated at VDOT {current_vdot}. No historical peak data available."
+        return f"Current running level estimated at VDOT {current_vdot}. No historical peak data available."
 
     if regression_vdot is not None and regression_percentage is not None:
         if regression_vdot > 0:
-            return f"Current fitness (VDOT {current_vdot}) is {abs(regression_percentage):.1f}% above peak (VDOT {peak_vdot}). Excellent progression!"
+            return f"Current running level (VDOT {current_vdot}) is {abs(regression_percentage):.1f}% above peak (VDOT {peak_vdot}). Excellent progression!"
         elif regression_vdot < 0:
             ctl_note = f" CTL: {current_ctl:.0f}" if current_ctl else ""
-            return f"Current fitness (VDOT {current_vdot}) is {abs(regression_percentage):.1f}% below peak (VDOT {peak_vdot}).{ctl_note}"
+            return f"Current running level (VDOT {current_vdot}) is {abs(regression_percentage):.1f}% below peak (VDOT {peak_vdot}).{ctl_note}"
         else:
-            return f"Current fitness (VDOT {current_vdot}) matches historical peak (VDOT {peak_vdot}). Excellent consistency!"
+            return f"Current running level (VDOT {current_vdot}) matches historical peak (VDOT {peak_vdot}). Excellent consistency!"
 
-    return f"Current fitness estimated at VDOT {current_vdot}."
+    return f"Current running level estimated at VDOT {current_vdot}."

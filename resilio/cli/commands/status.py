@@ -1,7 +1,7 @@
 """
 resilio status - Get current training metrics.
 
-Shows CTL (fitness), ATL (fatigue), TSB (form), ACWR (load spike), and readiness
+Shows CTL (training base), ATL (fatigue), TSB (form), ACWR (load spike), and readiness
 with interpretations and trends.
 """
 
@@ -16,7 +16,7 @@ def status_command(ctx: typer.Context) -> None:
     """Get current training metrics with interpretations.
 
     Returns:
-    - CTL (Chronic Training Load): 42-day weighted average, represents fitness
+    - CTL (Chronic Training Load): 42-day weighted average, the training base
     - ATL (Acute Training Load): 7-day weighted average, represents fatigue
     - TSB (Training Stress Balance): CTL - ATL, represents form/freshness
     - ACWR (Acute:Chronic Workload Ratio): Load spike indicator

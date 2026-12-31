@@ -26,18 +26,18 @@ from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from resilio.core.load import compute_load
 from resilio.core.notes import analyze_activity
 from resilio.core.paths import get_activities_dir
+from resilio.core.planned import RUNS, planned_items
 from resilio.core.repository import RepositoryIO
 from resilio.schemas.activity import AppSessionLink, NormalizedActivity, SportType
 
 APP_FILE_SUFFIX = "_app.yaml"
 SESSIONS_FILE = "data/lifting/app_sessions.json"
 
-RUNS = {"run", "trail_run", "treadmill_run", "track_run"}
 MIN_REST_MINUTES = 5  # fewer uncovered minutes than this are a watch started late, not training
 MIN_REST_SHARE = 0.25  # same, as a share of the session
 COPY_MIN_OVERLAP = 0.5  # a watch session and its Strava copy share at least half of the longer one
@@ -56,6 +56,8 @@ class AppSession(BaseModel):
     sport: str
     source: str = "app"  # "app" | "hevy" | "watch"
     test: bool = False  # marked as an app test: counts for nothing
+    run_share: Optional[float] = None  # HYROX: running minutes / (running + station) minutes, None = not known
+    planned_intervals: Optional[bool] = None  # typed run: the plan had intervals
 
 
 class AppNote(BaseModel):
@@ -112,6 +114,40 @@ def _hyrox_sport(payload: dict) -> str:
     return (SportType.HYROX_SIM if {"run", "station"} <= done else SportType.HYROX_STATION).value
 
 
+def _run_share(payload: dict) -> Optional[float]:
+    """Share of the running minutes: the watch's times, or the phone's when every run and station has one.
+    None when both were done and the times are not known."""
+    done = [("run" if s.get("k") == "run" else "station", s.get("s")) for s in payload.get("steps") or [] if s.get("k") not in ("rest", "rox")]
+    done += [("run" if i.get("segment_type") == "run" else "station", i.get("duration_seconds")) for i in payload.get("items") or []
+             if i.get("done") and not i.get("section") and i.get("segment_type") != "prep"]
+    kinds = {k for k, _ in done}
+    if not kinds:
+        return None
+    if len(kinds) == 1:
+        return 1.0 if kinds == {"run"} else 0.0
+    if not all(s for _, s in done):
+        return None
+    return round(sum(s for k, s in done if k == "run") / sum(s for _, s in done), 4)
+
+
+def _from_plan(log: dict, s: AppSession, plan: dict[str, dict], before: Optional[AppSession]) -> AppSession:
+    """What only the plan knows. A new plan replaces the file, so a value found once is kept."""
+    from resilio.core.hyrox.prescription import planned_run_share
+    from resilio.schemas.hyrox import HyroxSession
+
+    planned = plan.get(log.get("planned_session_id") or "")
+    if s.kind == "run":
+        known = planned.get("workout_type") == "intervals" if planned else before and before.planned_intervals
+        return s.model_copy(update={"planned_intervals": known or None})
+    if s.kind != "hyrox" or s.run_share is not None or s.sport != SportType.HYROX_SIM.value:
+        return s
+    try:
+        share = round(planned_run_share(HyroxSession.model_validate(planned)), 4) if planned else None
+    except ValidationError:
+        share = None
+    return s.model_copy(update={"run_share": share if share is not None else before and before.run_share})
+
+
 def session_from_log(log: dict) -> Optional[AppSession]:
     """A done app or watch log as a session; None when it is not one or has no duration (never guessed)."""
     kind = log.get("kind")
@@ -133,6 +169,7 @@ def session_from_log(log: dict) -> Optional[AppSession]:
         started_at=None if kind == "run" else start,
         duration_seconds=round(seconds), distance_km=payload.get("distance_km") if kind == "run" else None,
         rpe=log.get("rpe"), sport=sport, source=log["source"], test=payload.get("mark") == "test",
+        run_share=_run_share(payload) if kind == "hyrox" else None,
     )
 
 
@@ -165,7 +202,10 @@ def save_app_sessions(repo: RepositoryIO, logs: list[dict], zones: Optional[dict
     without the network. ``zones``: ``{"base": <IANA>, "changes": [{"from", "zone"}]}``; None keeps the known ones.
 
     Returns the first day whose notes changed (its readiness must be computed again)."""
-    sessions = [s for s in map(session_from_log, logs) if s is not None]
+    raw = repo.read_json(SESSIONS_FILE) if repo.file_exists(SESSIONS_FILE) else None
+    known = {s["id"]: AppSession.model_validate(s) for s in raw.get("sessions") or []} if isinstance(raw, dict) else {}
+    plan = {x["id"]: x for group in ("workouts", "hyrox_sessions") for x in planned_items(repo, group) if x.get("id")}
+    sessions = [_from_plan(log, s, plan, known.get(s.id)) for log in logs if (s := session_from_log(log)) is not None]
     notes = sorted((n for n in map(note_from_log, logs) if n is not None), key=lambda n: (n.day, n.title, n.text))
     before = _load_notes(repo)
     error = repo.write_json(SESSIONS_FILE, {
@@ -297,13 +337,13 @@ def _own_values(a: NormalizedActivity) -> NormalizedActivity:
         return a
     link = a.app_session
     return a.model_copy(update={"sport_type": link.sport_type, "perceived_exertion": link.perceived_exertion,
-                                "calculated": link.calculated, "app_session": None})
+                                "calculated": link.calculated, "app_session": None, "run_share": None})
 
 
 def _with_session(a: NormalizedActivity, s: AppSession, repo: RepositoryIO, profile) -> NormalizedActivity:
     """Strava's activity with the type and effort of the watch session it is a copy of. A test has no load."""
     out = a.model_copy(update={
-        "sport_type": s.sport, "perceived_exertion": s.rpe or a.perceived_exertion,
+        "sport_type": s.sport, "perceived_exertion": s.rpe or a.perceived_exertion, "run_share": s.run_share,
         "app_session": AppSessionLink(id=s.id, sport_type=a.sport_type, perceived_exertion=a.perceived_exertion, calculated=a.calculated),
     })
     named = out.model_copy(update={"name": s.title or a.name})  # the load looks at the title: same load with or without a copy
@@ -341,7 +381,7 @@ def _to_activity(
         id=f"{s.source}_{s.id}", source="hevy" if s.source == "hevy" else "app", sport_type=s.sport, name=s.title or s.kind.capitalize(), date=s.day,
         start_time=stamp if start else None, duration_minutes=max(1, round(rest)), duration_seconds=seconds,
         distance_km=s.distance_km, distance_meters=s.distance_km * 1000 if s.distance_km else None,
-        perceived_exertion=s.rpe, created_at=stamp, updated_at=stamp,
+        perceived_exertion=s.rpe, created_at=stamp, updated_at=stamp, run_share=s.run_share, planned_intervals=s.planned_intervals,
     )
     activity.calculated = _load_of(activity, s.rpe, repo, profile)
     return activity

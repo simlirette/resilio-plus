@@ -127,12 +127,12 @@ class TestLoadCalculation:
         load = compute_load(activity, estimated_rpe=7)
 
         # 60min, RPE 7 (IF 0.95): 1.0h × 0.95² × 100 = 90.25 TSS
-        # QUALITY session (RPE 7) gets -15% interval adjustment: 90.25 × 0.85 = 76.7125
-        assert load.base_effort_au == pytest.approx(76.7, rel=0.01)
+        # Not an interval run: no cut
+        assert load.base_effort_au == pytest.approx(90.25, rel=0.01)
         assert load.systemic_multiplier == 1.05
         assert load.lower_body_multiplier == 1.10
-        assert load.systemic_load_au == pytest.approx(80.5, rel=0.01)  # 76.7 × 1.05
-        assert load.lower_body_load_au == pytest.approx(84.4, rel=0.01)  # 76.7 × 1.10
+        assert load.systemic_load_au == pytest.approx(94.8, rel=0.01)  # 90.25 × 1.05
+        assert load.lower_body_load_au == pytest.approx(99.3, rel=0.01)  # 90.25 × 1.10
 
     def test_climbing_is_mostly_upper_body(self):
         """Climbing should have low lower-body multiplier."""
@@ -492,8 +492,8 @@ class TestBatchOperations:
         assert loads[0].base_effort_au == pytest.approx(58.08, rel=0.01)
         assert loads[1].activity_id == "climb_1"
         # 120min, RPE 7 (QUALITY): 2.0h × 0.95² × 100 = 180.5 TSS
-        # QUALITY session gets -15% interval adjustment: 180.5 × 0.85 = 153.425
-        assert loads[1].base_effort_au == pytest.approx(153.4, rel=0.01)
+        # Climbing: no interval cut
+        assert loads[1].base_effort_au == pytest.approx(180.5, rel=0.01)
 
     def test_batch_skips_invalid_activities(self):
         """Batch should skip activities with invalid data."""
@@ -571,16 +571,16 @@ class TestLoadIntegration:
         # Verify all transformations
         assert load.activity_id == "integration_test"
         # 90min, RPE 7 (IF 0.95): 1.5h × 0.95² × 100 = 135.375 TSS
-        # QUALITY session (RPE 7) gets -15% interval adjustment: 135.375 × 0.85 = 115.06875
-        assert load.base_effort_au == pytest.approx(115.1, rel=0.01)
+        # Not an interval run: no cut
+        assert load.base_effort_au == pytest.approx(135.4, rel=0.01)
         assert load.session_type == SessionType.QUALITY
         # Trail base (1.05, 1.10) + elevation adjustment
         assert load.systemic_multiplier == pytest.approx(1.10)  # 1.05 + 0.05
         assert load.lower_body_multiplier == pytest.approx(1.20)  # 1.10 + 0.10
-        # 115.1 × 1.10 = 126.61
-        assert load.systemic_load_au == pytest.approx(126.6, rel=0.01)
-        # 115.1 × 1.20 = 138.12
-        assert load.lower_body_load_au == pytest.approx(138.1, rel=0.01)
+        # 135.4 × 1.10 = 148.9
+        assert load.systemic_load_au == pytest.approx(148.9, rel=0.01)
+        # 135.4 × 1.20 = 162.5
+        assert load.lower_body_load_au == pytest.approx(162.5, rel=0.01)
         assert len(load.multiplier_adjustments) > 0
 
         # Validate

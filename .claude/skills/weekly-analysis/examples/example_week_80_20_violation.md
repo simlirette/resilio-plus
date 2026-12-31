@@ -183,7 +183,7 @@ Here's what happened:
 **Your easy runs are actually tempo pace.** This is super common - most runners make this mistake. The fix is simple but will feel uncomfortable at first.
 
 **VDOT Pace Zones** (based on your VDOT 48):
-VDOT is a running fitness score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current fitness alongside your other sports.
+VDOT is a running level score based on your recent race or hard-effort times. I use it to set your training paces so your running stays matched to your current level alongside your other sports.
 - **Easy**: 6:45-7:15/km ← Target this
 - **Tempo/LT**: 5:15-5:30/km
 - **Intervals**: 4:25-4:35/km
@@ -191,7 +191,7 @@ VDOT is a running fitness score based on your recent race or hard-effort times. 
 You're running easy at 5:50-6:05/km - that's between easy and tempo (the gray zone).
 
 **Metrics**:
-Quick defs (first mention only): CTL is your long-term training load—think of it as your 6-week fitness trend. ACWR compares this week to your recent average; high values mean a sudden spike. Readiness is a recovery score—higher usually means you can handle harder work. For multi-sport athletes, these reflect total work across running + other sports.
+Quick defs (first mention only): CTL is your long-term training load—think of it as your training base over the last 6 weeks. ACWR compares this week to your recent average; high values mean a sudden spike. Readiness is a recovery score—higher usually means you can handle harder work. For multi-sport athletes, these reflect total work across running + other sports.
 - CTL: 36 → 38 (+2, steady)
 - ACWR: 1.18 → 1.25 (+0.07, approaching caution zone)
 - Readiness: 68 → 52 (-16, concerning drop)
