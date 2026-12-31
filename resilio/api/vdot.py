@@ -80,7 +80,7 @@ def calculate_vdot_from_race(
         VDOTResult(vdot=48, source_race='10k', ...)
 
         >>> calculate_vdot_from_race("half_marathon", "1:30:00", "2026-01-01")
-        VDOTResult(vdot=52, source_race='half_marathon', confidence='high', ...)
+        VDOTResult(vdot=51, source_race='half_marathon', confidence='high', ...)
     """
     try:
         # Validate and convert race distance
@@ -146,7 +146,7 @@ def get_training_paces(
 
     Examples:
         >>> get_training_paces(48)
-        TrainingPaces(vdot=48, easy_pace_range=(306, 330), ...)
+        TrainingPaces(vdot=48, easy_pace_range=(317, 341), ...)
 
         >>> get_training_paces(55, unit="min_per_mile")
         TrainingPaces(vdot=55, unit="min_per_mile", ...)
@@ -394,6 +394,8 @@ def estimate_current_vdot(
         candidate_max_hr = getattr(vital_signs, "max_hr", None) if vital_signs else None
         if isinstance(candidate_max_hr, (int, float)) and candidate_max_hr > 0:
             max_hr = int(candidate_max_hr)
+        candidate_threshold = getattr(vital_signs, "threshold_hr", None) if vital_signs else None
+        threshold_hr = int(candidate_threshold) if isinstance(candidate_threshold, (int, float)) else None
 
         # Step 1: Check for recent PB (<90 days)
         if profile.personal_bests:
@@ -446,7 +448,8 @@ def estimate_current_vdot(
                 pace_analysis = analyze_recent_paces(
                     all_activities,
                     lookback_days=lookback_days,
-                    max_hr=max_hr
+                    max_hr=max_hr,
+                    threshold_hr=threshold_hr,
                 )
 
                 # Adjust upward if pace data suggests higher fitness
@@ -478,7 +481,8 @@ def estimate_current_vdot(
         pace_analysis = analyze_recent_paces(
             all_activities,
             lookback_days=lookback_days,
-            max_hr=max_hr
+            max_hr=max_hr,
+            threshold_hr=threshold_hr,
         )
 
         # Quality workouts (best signal)

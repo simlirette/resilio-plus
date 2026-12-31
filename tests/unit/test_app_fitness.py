@@ -45,14 +45,13 @@ def test_race_distance_is_the_goals_or_10k(goal, expected):
     assert race_distance(goal) == expected
 
 
-def test_race_time_reads_the_vdot_table_and_interpolates_between_its_rows():
+def test_race_time_matches_the_vdot_table_and_moves_between_its_rows():
     from resilio.core.applink.fitness import race_time_s
     from resilio.core.vdot.tables import VDOT_BY_VALUE
 
     assert race_time_s(48, "10k") == VDOT_BY_VALUE[48].ten_k_seconds
     assert race_time_s(45, "marathon") == VDOT_BY_VALUE[45].marathon_seconds
-    lo, hi = VDOT_BY_VALUE[45].five_k_seconds, VDOT_BY_VALUE[48].five_k_seconds
-    assert race_time_s(46, "5k") == round(lo + (hi - lo) / 3)
+    assert VDOT_BY_VALUE[47].five_k_seconds < race_time_s(46.5, "5k") < VDOT_BY_VALUE[46].five_k_seconds
 
 
 def test_max_hr_is_the_second_highest_session_max_of_12_months():

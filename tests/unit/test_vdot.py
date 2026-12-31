@@ -120,20 +120,11 @@ class TestTrainingPaces:
         """VDOT 48 should generate correct pace ranges."""
         paces = calculate_training_paces(48, PaceUnit.MIN_PER_KM)
 
-        # E-pace: 5:06-5:30/km (306-330 sec/km)
-        assert paces.easy_pace_range == (306, 330)
-
-        # M-pace: 4:18-4:30/km (258-270 sec/km)
-        assert paces.marathon_pace_range == (258, 270)
-
-        # T-pace: 4:00-4:12/km (240-252 sec/km)
-        assert paces.threshold_pace_range == (240, 252)
-
-        # I-pace: 3:36-3:48/km (216-228 sec/km)
-        assert paces.interval_pace_range == (216, 228)
-
-        # R-pace: 3:12-3:24/km (192-204 sec/km)
-        assert paces.repetition_pace_range == (192, 204)
+        assert paces.format_range(paces.easy_pace_range) == "5:17-5:41"
+        assert paces.format_range(paces.marathon_pace_range) == "4:35-4:47"
+        assert paces.format_range(paces.threshold_pace_range) == "4:18-4:30"
+        assert paces.format_range(paces.interval_pace_range) == "3:58-4:08"
+        assert paces.format_range(paces.repetition_pace_range) == "3:39-3:51"
 
     def test_vdot_55_paces(self):
         """VDOT 55 should generate faster paces than VDOT 48."""
@@ -182,8 +173,7 @@ class TestTrainingPaces:
         """TrainingPaces.format_range should format range correctly."""
         paces = calculate_training_paces(48)
 
-        # E-pace: 306-330 = 5:06-5:30
-        assert paces.format_range(paces.easy_pace_range) == "5:06-5:30"
+        assert paces.format_range((306, 330)) == "5:06-5:30"
 
 
 # ============================================================
@@ -399,7 +389,7 @@ class TestVDOTAPIFunctions:
         result = get_training_paces(48)
 
         assert hasattr(result, "easy_pace_range")
-        assert result.easy_pace_range == (306, 330)
+        assert result.easy_pace_range == (317, 341)
 
     def test_api_predict_race_times(self):
         """API function should predict race times."""

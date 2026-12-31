@@ -102,6 +102,15 @@ class VitalSigns(BaseModel):
 
     resting_hr: Optional[int] = Field(default=None, ge=30, le=100)
     max_hr: Optional[int] = Field(default=None, ge=120, le=220)
+    # From a test (30 min alone, average of the last 20). Wins over max_hr for every zone (core/hr_zones.py).
+    threshold_hr: Optional[int] = Field(default=None, ge=100, le=210)
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_threshold(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("threshold_hr") is None:
+            data.pop("threshold_hr", None)  # absent stays absent in profile.yaml
+        return data
 
 
 class Goal(BaseModel):

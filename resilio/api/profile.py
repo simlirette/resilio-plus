@@ -53,11 +53,29 @@ class ProfileError:
 # ============================================================
 
 
+def _checked_vital_signs(values: Dict[str, Any]) -> Union[VitalSigns, ProfileError]:
+    """Heart rates that make sense together: each in its range, the threshold below the max."""
+    try:
+        vitals = VitalSigns.model_validate(values)
+    except Exception as e:
+        return ProfileError(error_type="validation", message=f"Invalid heart rate: {str(e)}")
+    if vitals.threshold_hr and vitals.max_hr and vitals.threshold_hr >= vitals.max_hr:
+        return ProfileError(
+            error_type="validation",
+            message=(
+                f"Threshold heart rate {vitals.threshold_hr} must be below the max heart rate {vitals.max_hr}. "
+                "If the test is right, the max is too low: set both."
+            ),
+        )
+    return vitals
+
+
 def create_profile(
     name: str,
     age: Optional[int] = None,
     max_hr: Optional[int] = None,
     resting_hr: Optional[int] = None,
+    threshold_hr: Optional[int] = None,
     running_experience_years: Optional[int] = None,
     current_weekly_run_km: Optional[float] = None,
     vdot: Optional[float] = None,
@@ -90,6 +108,7 @@ def create_profile(
         age: Age in years (optional)
         max_hr: Maximum heart rate (optional)
         resting_hr: Resting heart rate (optional)
+        threshold_hr: Threshold heart rate from a test (optional; wins over max_hr for the zones)
         running_experience_years: Years of running experience (optional)
         current_weekly_run_km: Current weekly run volume baseline (optional)
         vdot: Jack Daniels VDOT (optional, 30.0-85.0)
@@ -155,11 +174,11 @@ def create_profile(
 
     # Create vital signs if any HR values provided
     vital_signs = None
-    if max_hr is not None or resting_hr is not None:
-        vital_signs = VitalSigns(
-            max_hr=max_hr,
-            resting_hr=resting_hr,
-        )
+    given = {"max_hr": max_hr, "resting_hr": resting_hr, "threshold_hr": threshold_hr}
+    if any(value is not None for value in given.values()):
+        vital_signs = _checked_vital_signs(given)
+        if isinstance(vital_signs, ProfileError):
+            return vital_signs
 
     # Create constraints
     # Schema provides default for unavailable_run_days (empty list)
@@ -351,6 +370,14 @@ def update_profile(**fields: Any) -> Union[AthleteProfile, ProfileError]:
                 message="weather_location must be a string",
             )
 
+    # Heart rates live in vital_signs: a flat max_hr would be ignored by the schema, without an error
+    heart_rates = {k: fields.pop(k) for k in ("max_hr", "resting_hr", "threshold_hr") if k in fields}
+    if heart_rates:
+        vitals = _checked_vital_signs({**(profile_dict.get("vital_signs") or {}), **heart_rates})
+        if isinstance(vitals, ProfileError):
+            return vitals
+        fields["vital_signs"] = vitals.model_dump(mode="json")
+
     # Merge updates into profile dict
     profile_dict.update(fields)
 
@@ -392,6 +419,7 @@ def set_personal_best(
         Dict with PB info on success, ProfileError on failure.
     """
     from resilio.api.vdot import calculate_vdot_from_race, VDOTError
+    from resilio.core.vdot import parse_time_string
 
     # Handle the 'date' parameter being passed as kwarg (from CLI)
     pb_date = date_str or kwargs.get("date", "")
@@ -442,8 +470,9 @@ def set_personal_best(
     existing = profile.personal_bests.get(dist_key)
     is_new = existing is None
 
-    # Only replace if the new time is faster (higher VDOT)
-    if existing and existing.vdot > vdot_value:
+    # Only replace if the new time is not slower. Times, not VDOT: bests saved before the published formula
+    # hold a lower VDOT for the same race.
+    if existing and parse_time_string(existing.time) < parse_time_string(time):
         return ProfileError(
             error_type="validation",
             message=f"Existing {dist_key} PB ({existing.time}, VDOT {existing.vdot:.1f}) is faster than {time} (VDOT {vdot_value:.1f}). Use a faster time to update your PB.",

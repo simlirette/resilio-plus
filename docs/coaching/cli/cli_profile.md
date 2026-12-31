@@ -29,6 +29,7 @@ Create a new athlete profile.
 - `--age` - Age in years
 - `--max-hr` - Maximum heart rate
 - `--resting-hr` - Resting heart rate
+- `--threshold-hr` - Threshold heart rate from a test
 - `--weather-location` - Default weather lookup location (e.g., `"Paris, France"`)
 - `--run-priority` - `primary|secondary|equal` (default: `equal`)
 - `--primary-sport` - Primary sport name if not running
@@ -68,11 +69,17 @@ Update profile fields. Only specified fields are updated.
 
 ```bash
 resilio profile set --max-hr 190 --resting-hr 55
+resilio profile set --threshold-hr 178
 resilio profile set --min-run-days 3 --max-run-days 4 --unavailable-days "tuesday,thursday"
 resilio profile set --run-priority primary --conflict-policy running_goal_wins
 resilio profile set --detail-level detailed --coaching-style analytical --intensity-metric hr
 resilio profile set --weather-location "Paris, France"
 ```
+
+**Threshold heart rate** (`--threshold-hr`, from a test: 30 min alone, average of the last 20). When it is stored, it
+wins over the max heart rate for every zone, for the effort estimated from heart rate and for finding easy runs. The
+zone table stays the same: the threshold takes the place of 90 % of max, and no zone goes above the measured max. It must
+be below the max heart rate. Not stored: zones are a percentage of max, as before.
 
 **App Profile:** `--birth-date YYYY-MM-DD` (sets `birth_date` and `age`) and `--max-session-minutes` also update the
 athlete's row in the HYROX app; `--age` alone does not (the app works the age out from the birthday). The app is the
@@ -113,7 +120,7 @@ resilio app fitness
 - `vdot`, `confidence`: the current running estimate (`estimate_current_vdot()`), shown in the app as VO2max
   ("Estimated from your runs"). No estimate: nothing is written, the reason is returned (`insufficient_data`).
 - `race_distance`: the goal's distance (5k, 10k, half_marathon, marathon); 10k for a HYROX goal, general fitness or no
-  goal. `race_time_s`: the VDOT table at that distance (linear between its rows).
+  goal. `race_time_s`: the published equations at that distance.
 - `max_hr`, `max_hr_day`: the second-highest session maximum of the last 12 months between 120 and 220 bpm (all
   sports), so one wrist-sensor spike is ignored; fewer than 3 sessions with heart rate → null.
 - `source`: `coach_estimate` (Garmin arrives in phase 4).

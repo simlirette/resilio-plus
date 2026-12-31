@@ -11,14 +11,10 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any, Iterable, Optional
 
-from resilio.core.vdot.tables import VDOT_BY_VALUE, get_nearest_vdot_values, linear_interpolate
+from resilio.core.vdot.tables import RACE_DISTANCE_KM, race_seconds
+from resilio.schemas.vdot import RaceDistance
 
-RACE_FIELDS = {
-    "5k": "five_k_seconds",
-    "10k": "ten_k_seconds",
-    "half_marathon": "half_marathon_seconds",
-    "marathon": "marathon_seconds",
-}
+RACE_GOALS = ("5k", "10k", "half_marathon", "marathon")
 DEFAULT_DISTANCE = "10k"
 HR_MIN, HR_MAX = 120, 220
 HR_DAYS = 365
@@ -29,17 +25,12 @@ SOURCE = "coach_estimate"
 def race_distance(goal_type: object) -> str:
     """The goal's race distance (a GoalType or its value); 10 km for a HYROX goal, general fitness or no goal."""
     g = str(getattr(goal_type, "value", goal_type) or "").lower()
-    return g if g in RACE_FIELDS else DEFAULT_DISTANCE
+    return g if g in RACE_GOALS else DEFAULT_DISTANCE
 
 
 def race_time_s(vdot: float, distance: str) -> int:
-    """Race time (s) at ``distance`` for ``vdot``, from the VDOT table, linear between its rows."""
-    field = RACE_FIELDS[distance]
-    if float(vdot).is_integer() and int(vdot) in VDOT_BY_VALUE:
-        return int(getattr(VDOT_BY_VALUE[int(vdot)], field))
-    lo, hi = get_nearest_vdot_values(float(vdot))
-    a, b = getattr(VDOT_BY_VALUE[lo], field), getattr(VDOT_BY_VALUE[hi], field)
-    return round(linear_interpolate(float(vdot), lo, hi, a, b))
+    """Race time (s) at ``distance`` for ``vdot``, from the published equations."""
+    return round(race_seconds(float(vdot), RACE_DISTANCE_KM[RaceDistance(distance)]))
 
 
 def second_max_hr(sessions: Iterable[tuple[date, Optional[float]]], today: date) -> Optional[tuple[int, date]]:

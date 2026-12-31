@@ -10,6 +10,7 @@ from typing import Optional, Union
 from dataclasses import dataclass
 import uuid
 
+from resilio.core.hr_zones import hr_range
 from resilio.core.paths import current_plan_path, athlete_profile_path
 from resilio.core.repository import RepositoryIO, ReadOptions
 from resilio.schemas.repository import RepoError
@@ -766,6 +767,32 @@ def validate_plan_json_structure(
     return is_valid, errors, warnings
 
 
+# Heart rate by workout type, share of max (the threshold is at 0.90: core/hr_zones.py)
+WORKOUT_HR_SHARES = {
+    "easy": (0.65, 0.75),
+    "long_run": (0.70, 0.78),
+    "tempo": (0.85, 0.90),
+    "intervals": (0.90, 0.95),
+    "fartlek": (0.75, 0.85),
+    "strides": (0.90, 0.95),
+    "race": (0.90, 0.98),
+    "rest": (0.50, 0.65),
+}
+DEFAULT_MAX_HR = 189  # no heart rate in the profile
+
+
+def _workout_hr_range(workout_type: str) -> tuple[int, int]:
+    """Heart rate range of a workout from the athlete's profile: threshold heart rate first, else max."""
+    profile = get_profile()
+    vitals = None if isinstance(profile, ProfileError) else profile.vital_signs
+    max_hr = vitals.max_hr if vitals else None
+    threshold_hr = vitals.threshold_hr if vitals else None
+    low, high = WORKOUT_HR_SHARES.get(workout_type, (0.65, 0.75))
+    if threshold_hr is None and max_hr is None:
+        max_hr = DEFAULT_MAX_HR
+    return hr_range(low, high, max_hr, threshold_hr)
+
+
 def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanError]:
     """
     Add or update weekly workouts in the current training plan.
@@ -818,12 +845,6 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
 
     plan = result
 
-    # 2. Get athlete profile for HR zone calculation
-    profile_result = get_profile()
-    max_hr = 189  # default fallback
-    if not isinstance(profile_result, ProfileError):
-        max_hr = profile_result.vital_signs.max_hr
-
     # 3. Validate explicit workout format and enrich
     processed_weeks_data = []
     week_hint_map = {w.week_number: w.workout_structure_hints for w in plan.weeks}
@@ -862,20 +883,7 @@ def populate_plan_workouts(weeks_data: list[dict]) -> Union[MasterPlan, PlanErro
 
             # Calculate HR zones if not provided
             if "hr_range_low" not in workout and "workout_type" in workout:
-                workout_type = workout["workout_type"]
-                hr_zones = {
-                    "easy": (0.65, 0.75),
-                    "long_run": (0.70, 0.78),
-                    "tempo": (0.85, 0.90),
-                    "intervals": (0.90, 0.95),
-                    "fartlek": (0.75, 0.85),
-                    "strides": (0.90, 0.95),
-                    "race": (0.90, 0.98),
-                    "rest": (0.50, 0.65),
-                }
-                low_pct, high_pct = hr_zones.get(workout_type, (0.65, 0.75))
-                workout["hr_range_low"] = int(max_hr * low_pct)
-                workout["hr_range_high"] = int(max_hr * high_pct)
+                workout["hr_range_low"], workout["hr_range_high"] = _workout_hr_range(workout["workout_type"])
 
         # Add hints if missing
         if "workout_structure_hints" not in week_data_copy:

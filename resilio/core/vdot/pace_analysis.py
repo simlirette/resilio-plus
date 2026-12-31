@@ -20,42 +20,46 @@ from resilio.schemas.vdot import (
     PaceAnalysisResult,
 )
 from resilio.schemas.activity import NormalizedActivity
+from resilio.core.hr_zones import hr_range
 from resilio.core.vdot.tables import VDOT_TABLE
 
 
-def calculate_easy_hr_range(max_hr: int) -> Tuple[int, int]:
+def calculate_easy_hr_range(
+    max_hr: Optional[int], threshold_hr: Optional[int] = None
+) -> Optional[Tuple[int, int]]:
     """
-    Calculate easy HR zone (65-78% max HR).
+    Calculate easy HR zone (65-78% max HR; a threshold heart rate wins over the max).
 
     Based on Daniels' E-pace: conversational effort, aerobic development.
 
     Args:
         max_hr: Maximum heart rate
+        threshold_hr: Threshold heart rate, if known
 
     Returns:
-        Tuple of (min_hr, max_hr) for easy zone
+        Tuple of (min_hr, max_hr) for easy zone, None without any heart rate anchor
     """
-    min_hr = int(max_hr * 0.65)
-    max_hr_zone = int(max_hr * 0.78)
-    return (min_hr, max_hr_zone)
+    return hr_range(0.65, 0.78, max_hr, threshold_hr)
 
 
-def is_easy_effort_by_hr(activity: NormalizedActivity, max_hr: int) -> bool:
+def is_easy_effort_by_hr(
+    activity: NormalizedActivity, max_hr: Optional[int], threshold_hr: Optional[int] = None
+) -> bool:
     """
     Check if activity is an easy effort based on heart rate.
 
     Args:
         activity: Activity to check
         max_hr: Athlete's max HR
+        threshold_hr: Athlete's threshold HR, if known (wins over the max)
 
     Returns:
         True if average HR falls in easy zone (65-78% max)
     """
-    if not activity.average_hr or not max_hr:
+    zone = calculate_easy_hr_range(max_hr, threshold_hr)
+    if not activity.average_hr or zone is None:
         return False
-
-    min_hr, max_hr_zone = calculate_easy_hr_range(max_hr)
-    return min_hr <= activity.average_hr <= max_hr_zone
+    return zone[0] <= activity.average_hr <= zone[1]
 
 
 def is_quality_workout(activity: NormalizedActivity) -> bool:
@@ -81,7 +85,7 @@ def find_vdot_from_pace(pace_sec_per_km: int, zone_type: str = "threshold") -> O
     """
     Find VDOT that corresponds to a given pace.
 
-    Searches VDOT table for entry where pace falls within zone range (±5 sec tolerance).
+    The VDOT whose zone is centred closest to the pace, among those whose range holds it (±5 s).
 
     Args:
         pace_sec_per_km: Pace in seconds per km
@@ -102,16 +106,12 @@ def find_vdot_from_pace(pace_sec_per_km: int, zone_type: str = "threshold") -> O
 
     min_field, max_field = pace_field_map[zone_type]
 
-    # Find VDOT where pace falls within range
-    for entry in VDOT_TABLE:
-        min_pace = getattr(entry, min_field)
-        max_pace = getattr(entry, max_field)
-
-        # Check if pace falls within this VDOT's range (with tolerance)
-        if min_pace - 5 <= pace_sec_per_km <= max_pace + 5:
-            return entry.vdot
-
-    return None
+    fits = [
+        (abs(pace_sec_per_km - (getattr(e, min_field) + getattr(e, max_field)) / 2), e.vdot)
+        for e in VDOT_TABLE
+        if getattr(e, min_field) - 5 <= pace_sec_per_km <= getattr(e, max_field) + 5
+    ]
+    return min(fits)[1] if fits else None
 
 
 def find_vdot_from_easy_pace(pace_sec_per_km: int) -> Optional[int]:
@@ -132,7 +132,8 @@ def find_vdot_from_easy_pace(pace_sec_per_km: int) -> Optional[int]:
 def analyze_recent_paces(
     activities: List[NormalizedActivity],
     lookback_days: int,
-    max_hr: Optional[int] = None
+    max_hr: Optional[int] = None,
+    threshold_hr: Optional[int] = None,
 ) -> PaceAnalysisResult:
     """
     Analyze recent running paces for VDOT estimation.
@@ -144,7 +145,8 @@ def analyze_recent_paces(
     Args:
         activities: Recent activities (pre-filtered to runs)
         lookback_days: Days to look back from today
-        max_hr: Athlete's max HR (required for HR-based easy detection)
+        max_hr: Athlete's max HR (this or threshold_hr is required for HR-based easy detection)
+        threshold_hr: Athlete's threshold HR, if known (wins over the max)
 
     Returns:
         PaceAnalysisResult with detected workouts and easy runs
@@ -190,14 +192,14 @@ def analyze_recent_paces(
 
     # Detect easy runs by HR (NEW)
     detection_method = "none"
-    if max_hr:
+    if max_hr or threshold_hr:
         for activity in recent_runs:
             # Skip if already classified as quality workout
             if any(qw.date == activity.date.isoformat() for qw in quality_workouts):
                 continue
 
             # Check if easy effort by HR
-            if is_easy_effort_by_hr(activity, max_hr):
+            if is_easy_effort_by_hr(activity, max_hr, threshold_hr):
                 avg_pace_sec_per_km = int(activity.duration_seconds / activity.distance_km)
                 implied_vdot = find_vdot_from_easy_pace(avg_pace_sec_per_km)
 
@@ -226,5 +228,5 @@ def analyze_recent_paces(
         implied_vdot_range=implied_vdot_range,
         detected_easy_pace_range=detected_easy_pace_range,
         detection_method=detection_method,
-        no_hr_data=(max_hr is None)
+        no_hr_data=(max_hr is None and threshold_hr is None)
     )

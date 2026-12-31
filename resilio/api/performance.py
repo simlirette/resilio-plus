@@ -159,17 +159,17 @@ def api_get_performance_baseline(
     if current_vdot:
         # Use VDOT table to get equivalent race times
         try:
-            from resilio.core.vdot.tables import VDOT_TABLE
+            from resilio.core.vdot.tables import get_vdot_entry
 
             # Find VDOT entry
-            vdot_entry = next((entry for entry in VDOT_TABLE if entry.vdot == current_vdot), None)
+            vdot_entry = get_vdot_entry(current_vdot)
 
             if vdot_entry:
                 equivalent_times = {
-                    "5k": _format_time(vdot_entry.race_5k_seconds),
-                    "10k": _format_time(vdot_entry.race_10k_seconds),
-                    "half_marathon": _format_time(vdot_entry.race_half_marathon_seconds),
-                    "marathon": _format_time(vdot_entry.race_marathon_seconds),
+                    "5k": _format_time(vdot_entry.five_k_seconds),
+                    "10k": _format_time(vdot_entry.ten_k_seconds),
+                    "half_marathon": _format_time(vdot_entry.half_marathon_seconds),
+                    "marathon": _format_time(vdot_entry.marathon_seconds),
                 }
         except Exception:
             # If VDOT table lookup fails, leave equivalent_times empty

@@ -5,9 +5,6 @@ Implements VDOT (V-dot-O2-max) calculations based on race performance and
 training pace generation based on Jack Daniels' methodology.
 """
 
-from typing import Tuple, Optional
-from datetime import timedelta
-
 from resilio.schemas.vdot import (
     RaceDistance,
     VDOTResult,
@@ -18,26 +15,13 @@ from resilio.schemas.vdot import (
     PaceUnit,
 )
 from resilio.core.vdot.tables import (
-    VDOT_TABLE,
+    RACE_DISTANCE_KM,
     VDOT_BY_VALUE,
-    get_nearest_vdot_values,
-    linear_interpolate,
+    VDOT_MAX,
+    VDOT_MIN,
+    race_seconds,
+    vdot_from_race,
 )
-
-
-# ============================================================
-# RACE DISTANCE CONVERSIONS
-# ============================================================
-
-
-RACE_DISTANCE_KM: dict[RaceDistance, float] = {
-    RaceDistance.MILE: 1.609344,
-    RaceDistance.FIVE_K: 5.0,
-    RaceDistance.TEN_K: 10.0,
-    RaceDistance.FIFTEEN_K: 15.0,
-    RaceDistance.HALF_MARATHON: 21.0975,
-    RaceDistance.MARATHON: 42.195,
-}
 
 
 # ============================================================
@@ -48,8 +32,7 @@ RACE_DISTANCE_KM: dict[RaceDistance, float] = {
 def calculate_vdot(race_distance: RaceDistance, race_time_seconds: int) -> VDOTResult:
     """Calculate VDOT from race performance.
 
-    Uses lookup table with linear interpolation to find the VDOT value
-    corresponding to a race time.
+    Published Daniels-Gilbert equations, rounded to a whole VDOT and kept within 30-85.
 
     Args:
         race_distance: Race distance (mile, 5K, 10K, half, marathon)
@@ -64,61 +47,8 @@ def calculate_vdot(race_distance: RaceDistance, race_time_seconds: int) -> VDOTR
     if race_time_seconds <= 0:
         raise ValueError(f"Race time must be positive, got {race_time_seconds}")
 
-    # Get field name for this distance in table
-    field_map = {
-        RaceDistance.MILE: "mile_seconds",
-        RaceDistance.FIVE_K: "five_k_seconds",
-        RaceDistance.TEN_K: "ten_k_seconds",
-        RaceDistance.FIFTEEN_K: "fifteen_k_seconds",
-        RaceDistance.HALF_MARATHON: "half_marathon_seconds",
-        RaceDistance.MARATHON: "marathon_seconds",
-    }
-
-    field_name = field_map.get(race_distance)
-    if not field_name:
-        raise ValueError(f"Unsupported race distance: {race_distance}")
-
-    # Find the two closest VDOT entries by race time
-    best_vdot = None
-    min_diff = float("inf")
-
-    for entry in VDOT_TABLE:
-        time_value = getattr(entry, field_name, None)
-        if time_value is None:
-            continue
-
-        diff = abs(time_value - race_time_seconds)
-        if diff < min_diff:
-            min_diff = diff
-            best_vdot = entry.vdot
-
-    if best_vdot is None:
-        raise ValueError(f"Could not find VDOT for {race_distance.value} @ {race_time_seconds}s")
-
-    # For more accurate results, interpolate between two nearest VDOTs
-    # if race time falls between two table entries
-    vdot_lower, vdot_upper = get_nearest_vdot_values(best_vdot)
-
-    entry_lower = VDOT_BY_VALUE[vdot_lower]
-    entry_upper = VDOT_BY_VALUE[vdot_upper]
-
-    time_lower = getattr(entry_lower, field_name)
-    time_upper = getattr(entry_upper, field_name)
-
-    # Check if we need interpolation
-    if time_lower and time_upper and time_lower != time_upper:
-        # Interpolate VDOT based on race time
-        vdot_interpolated = linear_interpolate(
-            race_time_seconds,
-            time_lower,
-            time_upper,
-            vdot_lower,
-            vdot_upper,
-        )
-        # Round to nearest integer
-        vdot_final = max(30, min(85, round(vdot_interpolated)))
-    else:
-        vdot_final = best_vdot
+    exact = vdot_from_race(RACE_DISTANCE_KM[race_distance], race_time_seconds)
+    vdot_final = max(VDOT_MIN, min(VDOT_MAX, round(exact)))
 
     # Format race time
     formatted_time = format_time_seconds(race_time_seconds)
@@ -153,42 +83,10 @@ def calculate_training_paces(vdot: int, unit: PaceUnit = PaceUnit.MIN_PER_KM) ->
     if vdot < 30 or vdot > 85:
         raise ValueError(f"VDOT must be between 30 and 85, got {vdot}")
 
-    # Check if exact entry exists
-    if vdot in VDOT_BY_VALUE:
-        entry = VDOT_BY_VALUE[vdot]
-    else:
-        # Interpolate between two nearest VDOTs
-        vdot_lower, vdot_upper = get_nearest_vdot_values(vdot)
-        entry_lower = VDOT_BY_VALUE[vdot_lower]
-        entry_upper = VDOT_BY_VALUE[vdot_upper]
-
-        # Interpolate all pace fields
-        entry_data = {}
-        for field in [
-            "easy_min_sec_per_km",
-            "easy_max_sec_per_km",
-            "marathon_min_sec_per_km",
-            "marathon_max_sec_per_km",
-            "threshold_min_sec_per_km",
-            "threshold_max_sec_per_km",
-            "interval_min_sec_per_km",
-            "interval_max_sec_per_km",
-            "repetition_min_sec_per_km",
-            "repetition_max_sec_per_km",
-        ]:
-            val_lower = getattr(entry_lower, field)
-            val_upper = getattr(entry_upper, field)
-            entry_data[field] = round(
-                linear_interpolate(vdot, vdot_lower, vdot_upper, val_lower, val_upper)
-            )
-
-        # Create a minimal entry object for pace extraction
-        from resilio.schemas.vdot import VDOTTableEntry
-
-        entry = VDOTTableEntry(vdot=vdot, **entry_data)
+    entry = VDOT_BY_VALUE[round(vdot)]
 
     return TrainingPaces(
-        vdot=vdot,
+        vdot=entry.vdot,
         unit=unit,
         easy_pace_range=(entry.easy_min_sec_per_km, entry.easy_max_sec_per_km),
         marathon_pace_range=(entry.marathon_min_sec_per_km, entry.marathon_max_sec_per_km),
@@ -208,8 +106,7 @@ def calculate_race_equivalents(
 ) -> RaceEquivalents:
     """Predict equivalent race times for other distances.
 
-    First calculates VDOT from input race, then uses that VDOT to
-    predict times for all other distances.
+    Uses the race's exact VDOT (not the rounded one), so the source distance gives back the source time.
 
     Args:
         race_distance: Source race distance
@@ -220,75 +117,14 @@ def calculate_race_equivalents(
     """
     # Calculate VDOT from race performance
     vdot_result = calculate_vdot(race_distance, race_time_seconds)
-    vdot = vdot_result.vdot
-
-    # Get or interpolate table entry
-    if vdot in VDOT_BY_VALUE:
-        entry = VDOT_BY_VALUE[vdot]
-    else:
-        vdot_lower, vdot_upper = get_nearest_vdot_values(vdot)
-        entry_lower = VDOT_BY_VALUE[vdot_lower]
-        entry_upper = VDOT_BY_VALUE[vdot_upper]
-
-        # Interpolate race times
-        entry_data = {"vdot": vdot}
-        for dist in RaceDistance:
-            field_map = {
-                RaceDistance.MILE: "mile_seconds",
-                RaceDistance.FIVE_K: "five_k_seconds",
-                RaceDistance.TEN_K: "ten_k_seconds",
-                RaceDistance.FIFTEEN_K: "fifteen_k_seconds",
-                RaceDistance.HALF_MARATHON: "half_marathon_seconds",
-                RaceDistance.MARATHON: "marathon_seconds",
-            }
-            field = field_map[dist]
-            val_lower = getattr(entry_lower, field, None)
-            val_upper = getattr(entry_upper, field, None)
-            if val_lower and val_upper:
-                entry_data[field] = round(
-                    linear_interpolate(vdot, vdot_lower, vdot_upper, val_lower, val_upper)
-                )
-
-        # Fill in missing pace fields (required by VDOTTableEntry)
-        for field in [
-            "easy_min_sec_per_km",
-            "easy_max_sec_per_km",
-            "marathon_min_sec_per_km",
-            "marathon_max_sec_per_km",
-            "threshold_min_sec_per_km",
-            "threshold_max_sec_per_km",
-            "interval_min_sec_per_km",
-            "interval_max_sec_per_km",
-            "repetition_min_sec_per_km",
-            "repetition_max_sec_per_km",
-        ]:
-            val_lower = getattr(entry_lower, field)
-            val_upper = getattr(entry_upper, field)
-            entry_data[field] = round(
-                linear_interpolate(vdot, vdot_lower, vdot_upper, val_lower, val_upper)
-            )
-
-        from resilio.schemas.vdot import VDOTTableEntry
-
-        entry = VDOTTableEntry(**entry_data)
-
-    # Build predictions dictionary
-    predictions = {}
-    for dist in RaceDistance:
-        field_map = {
-            RaceDistance.MILE: "mile_seconds",
-            RaceDistance.FIVE_K: "five_k_seconds",
-            RaceDistance.TEN_K: "ten_k_seconds",
-            RaceDistance.FIFTEEN_K: "fifteen_k_seconds",
-            RaceDistance.HALF_MARATHON: "half_marathon_seconds",
-            RaceDistance.MARATHON: "marathon_seconds",
-        }
-        time_val = getattr(entry, field_map[dist], None)
-        if time_val:
-            predictions[dist] = format_time_seconds(time_val)
+    exact = vdot_from_race(RACE_DISTANCE_KM[race_distance], race_time_seconds)
+    exact = max(VDOT_MIN, min(VDOT_MAX, exact))
+    predictions = {
+        dist: format_time_seconds(round(race_seconds(exact, km))) for dist, km in RACE_DISTANCE_KM.items()
+    }
 
     return RaceEquivalents(
-        vdot=vdot,
+        vdot=vdot_result.vdot,
         source_race=race_distance,
         source_time_formatted=vdot_result.source_time_formatted,
         confidence=vdot_result.confidence,

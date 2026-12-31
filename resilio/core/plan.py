@@ -48,6 +48,7 @@ from resilio.schemas.plan import (
     StrengthType,
 )
 from resilio.core.guardrails.volume import validate_workout_minimums
+from resilio.core.hr_zones import hr_range
 from resilio.core.paths import (
     current_plan_path,
     get_plans_dir,
@@ -66,6 +67,16 @@ from resilio.core.repository import RepositoryIO
 # ============================================================
 
 
+# Longest taper by race (weeks), same as PHASE_STANDARDS in core/validation: HYROX rule H18, 1-2 weeks
+MAX_TAPER_WEEKS = {
+    GoalType.FIVE_K: 2,
+    GoalType.TEN_K: 3,
+    GoalType.HALF_MARATHON: 3,
+    GoalType.MARATHON: 3,
+    GoalType.HYROX: 2,
+}
+
+
 def calculate_periodization(
     goal: GoalType,
     weeks_available: int,
@@ -80,6 +91,8 @@ def calculate_periodization(
     - 10K (8+ weeks): Base 30% → Build 45% → Peak 15% → Taper 10%
     - 5K (6+ weeks): Base 25% → Build 50% → Peak 15% → Taper 10%
     - General Fitness: Rolling 4-week cycles (3 build + 1 recovery)
+
+    The taper never goes past MAX_TAPER_WEEKS: on a long plan the extra weeks go to the base.
 
     Args:
         goal: Training goal type (5k, 10k, half_marathon, marathon, general_fitness)
@@ -119,13 +132,17 @@ def calculate_periodization(
     current_week = 0
     current_date = start_date
 
-    # Build phase definitions
-    for phase_name, percentage in phase_percentages.items():
-        phase_weeks = max(1, round(weeks_available * percentage))
+    # The taper has a maximum length; its extra weeks, and any week lost by rounding, go to the base
+    weeks_by_phase = {name: max(1, round(weeks_available * share)) for name, share in phase_percentages.items()}
+    weeks_by_phase["taper"] = min(weeks_by_phase["taper"], MAX_TAPER_WEEKS[goal])
+    weeks_by_phase["base"] = max(
+        1, weeks_available - sum(n for name, n in weeks_by_phase.items() if name != "base")
+    )
 
-        # Ensure we don't exceed total weeks (rounding adjustment)
-        if current_week + phase_weeks > weeks_available:
-            phase_weeks = weeks_available - current_week
+    # Build phase definitions
+    for phase_name, phase_weeks in weeks_by_phase.items():
+        # Plans shorter than one week per phase: stop at the last week
+        phase_weeks = min(phase_weeks, weeks_available - current_week)
 
         if phase_weeks > 0:
             end_week = current_week + phase_weeks - 1
@@ -886,9 +903,9 @@ def _estimate_duration(
 
                 if intensity_zone:
                     # Use existing VDOT to pace conversion
-                    pace_seconds = _vdot_to_pace(vdot, intensity_zone)
-                    if pace_seconds:
-                        pace_min_km = pace_seconds / 60.0
+                    pace_range = _vdot_pace_range(vdot, intensity_zone)
+                    if pace_range:
+                        pace_min_km = sum(pace_range) / 2 / 60.0
 
     # Calculate duration
     duration_minutes = int(distance_km * pace_min_km)
@@ -923,21 +940,13 @@ def _calculate_pace_ranges(
     if not vdot:
         return {}
 
-    # VDOT pace tables (simplified - would use full Jack Daniels tables in production)
-    # These are approximate values per km for different VDOTs and zones
-    pace_seconds_per_km = _vdot_to_pace(vdot, intensity_zone)
-
-    if pace_seconds_per_km:
-        # Add ±5 seconds for range
-        min_pace_sec = pace_seconds_per_km - 5
-        max_pace_sec = pace_seconds_per_km + 5
-
-        return {
-            "min_pace": _seconds_to_pace_string(min_pace_sec),
-            "max_pace": _seconds_to_pace_string(max_pace_sec),
-        }
-
-    return {}
+    pace_range = _vdot_pace_range(vdot, intensity_zone)
+    if pace_range is None:
+        return {}
+    return {
+        "min_pace": _seconds_to_pace_string(pace_range[0]),
+        "max_pace": _seconds_to_pace_string(pace_range[1]),
+    }
 
 
 def _calculate_hr_ranges(intensity_zone: IntensityZone, profile: dict) -> dict:
@@ -945,13 +954,9 @@ def _calculate_hr_ranges(intensity_zone: IntensityZone, profile: dict) -> dict:
     Calculate HR ranges from profile vital signs.
 
     Returns dict with "low" and "high" HR values (int).
-    Returns empty dict if max_hr not available.
+    A threshold heart rate wins over the max (core/hr_zones.py). Empty dict if neither is available.
     """
-    vital_signs = profile.get("vital_signs", {})
-    max_hr = vital_signs.get("max_hr")
-
-    if not max_hr:
-        return {}
+    vital_signs = profile.get("vital_signs") or {}
 
     # HR zone percentages based on max HR
     zone_percentages = {
@@ -964,10 +969,8 @@ def _calculate_hr_ranges(intensity_zone: IntensityZone, profile: dict) -> dict:
 
     low_pct, high_pct = zone_percentages.get(intensity_zone, (0.65, 0.75))
 
-    return {
-        "low": int(max_hr * low_pct),
-        "high": int(max_hr * high_pct),
-    }
+    zone = hr_range(low_pct, high_pct, vital_signs.get("max_hr"), vital_signs.get("threshold_hr"))
+    return {"low": zone[0], "high": zone[1]} if zone else {}
 
 
 def _calculate_vdot_from_race(recent_race: dict) -> Optional[float]:
@@ -981,25 +984,18 @@ def _calculate_vdot_from_race(recent_race: dict) -> Optional[float]:
     return None
 
 
-def _vdot_to_pace(vdot: float, intensity_zone: IntensityZone) -> Optional[int]:
-    """
-    Convert VDOT to pace per km for given intensity zone.
+def _vdot_pace_range(vdot: float, intensity_zone: IntensityZone) -> Optional[tuple[int, int]]:
+    """Pace range (fast, slow) in s/km of an intensity zone, from the VDOT table. None outside VDOT 30-85."""
+    from resilio.core.vdot import get_vdot_entry
 
-    Returns seconds per km. Simplified lookup - production would use full tables.
-    """
-    # Simplified mapping: VDOT 45 ≈ 5:30/km easy, 5:00/km tempo, 4:30/km intervals
-    # Scale linearly for other VDOTs
-    if intensity_zone == IntensityZone.ZONE_2:
-        # Easy pace: VDOT 40→6:00, 45→5:30, 50→5:00, 55→4:40
-        return int(960 - (vdot - 40) * 4)
-    elif intensity_zone == IntensityZone.ZONE_4:
-        # Tempo pace: VDOT 40→5:30, 45→5:00, 50→4:40, 55→4:15
-        return int(870 - (vdot - 40) * 3.6)
-    elif intensity_zone == IntensityZone.ZONE_5:
-        # Interval pace: VDOT 40→5:00, 45→4:30, 50→4:05, 55→3:45
-        return int(780 - (vdot - 40) * 3.0)
-
-    return None
+    entry = get_vdot_entry(round(vdot))
+    if entry is None:
+        return None
+    return {
+        IntensityZone.ZONE_2: (entry.easy_min_sec_per_km, entry.easy_max_sec_per_km),
+        IntensityZone.ZONE_4: (entry.threshold_min_sec_per_km, entry.threshold_max_sec_per_km),
+        IntensityZone.ZONE_5: (entry.interval_min_sec_per_km, entry.interval_max_sec_per_km),
+    }.get(intensity_zone)
 
 
 def _seconds_to_pace_string(seconds: int) -> str:
